@@ -1,3 +1,73 @@
+import uuid
+
+from django.contrib.auth.base_user import BaseUserManager, AbstractBaseUser
+from django.contrib.auth.models import PermissionsMixin, Group, Permission
 from django.db import models
 
-# Create your models here.
+class UserGroup(Group):
+
+    class Meta:
+        verbose_name = 'Группа'
+        verbose_name_plural = 'Группы'
+
+
+class UserManager(BaseUserManager):
+
+    def create_user(self, login, password=None, **extra_fields):
+        if not login:
+            raise ValueError('User must have a login')
+
+        user = self.model(login=login, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, login, password=None, **extra_fields):
+        extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_active', True)
+        return self.create_user(login, password, **extra_fields)
+
+
+class UserAccounts(AbstractBaseUser, PermissionsMixin):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    first_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Имя')
+    last_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Фамилия')
+    patronymic_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Отчество')
+
+    login = models.CharField(max_length=30, unique=True, verbose_name='Псевдоним')
+    email = models.CharField(max_length=64, blank=True, null=True, unique=True, verbose_name='Эл.почта')
+    birthday = models.DateField(blank=True, null=True, verbose_name='День рождения')
+
+    objects = UserManager()
+
+    is_active = models.BooleanField(default=False, verbose_name='Пользователь активирован?')
+    is_confirmed = models.BooleanField(default=False, verbose_name='Подтверждено?',
+                                       help_text='Пользователь подтвердил что использует учетную запись')
+    is_staff = models.BooleanField(default=False, verbose_name='Сотрудник?',
+                                   help_text='Позволяет пользоваться Django админкой')
+
+    groups = models.ManyToManyField(
+        Group,
+        verbose_name='Группы',
+        blank=True,
+        related_name="user_accounts_groups",
+        related_query_name="user_accounts",
+    )
+    user_permissions = models.ManyToManyField(
+        Permission,
+        verbose_name='Права пользователя',
+        blank=True,
+        related_name="user_accounts_permissions",
+        related_query_name="user_accounts",
+    )
+
+    USERNAME_FIELD = 'login' 
+    REQUIRED_FIELDS = []
+
+    def __str__(self):
+        return f'{self.login} - {self.email}'
+
+    class Meta:
+        verbose_name = 'Пользователь'
+        verbose_name_plural = 'Пользователи'
