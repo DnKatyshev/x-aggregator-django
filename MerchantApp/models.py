@@ -5,13 +5,6 @@ from decimal import Decimal
 
 from config import settings
 
-import uuid
-import hashlib
-from django.db import models
-from decimal import Decimal
-
-from config import settings
-
 class Merchant(models.Model):
     id = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
@@ -58,6 +51,14 @@ class Merchant(models.Model):
         default=150, verbose_name='Максимальная сумма SLA'
     )  # Максимальная сумма для SLA
 
+    commission_trader = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal('0.00'), verbose_name='Комиссия трейдера (%)'
+    )  # Комиссия трейдера в процентах
+
+    commission_merchant = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal('0.00'), verbose_name='Комиссия мерчанта (%)'
+    )  # Комиссия мерчанта в процентах
+
     created_at = models.DateTimeField(
         auto_now_add=True, verbose_name="Дата создания"
     )  # Дата и время создания записи
@@ -77,5 +78,3 @@ class Merchant(models.Model):
         if self.balance is not None:
             self.balance = round(self.balance, 6)
         super().save(*args, **kwargs)
-
-          
