@@ -4,8 +4,8 @@ from django.contrib.auth.base_user import BaseUserManager, AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin, Group, Permission
 from django.db import models
 
-class UserGroup(Group):
 
+class UserGroup(Group):
     class Meta:
         verbose_name = 'Группа'
         verbose_name_plural = 'Группы'

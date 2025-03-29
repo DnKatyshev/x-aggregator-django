@@ -136,6 +136,8 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+important/.env*
+!important/.env.example
 
 # Spyder project settings
 .spyderproject
