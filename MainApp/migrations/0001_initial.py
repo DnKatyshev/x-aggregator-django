@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(help_text='Пример: Рубль', max_length=32, verbose_name='Название')),
                 ('code', models.CharField(help_text='Пример: RUB', max_length=12, unique=True, verbose_name='Код актива')),
                 ('readable', models.CharField(blank=True, help_text='Пример: ₽', max_length=12, null=True, verbose_name='Символ')),
-                ('logo', models.ImageField(blank=True, null=True, upload_to=functools.partial(MainApp.models.upload_path, *(), **{'folder': 'assets'}), verbose_name='Логотип актива')),
+                ('logo', models.ImageField(blank=True, null=True, upload_to=functools.partial(TraderApp.models.upload_path, *(), **{'folder': 'assets'}), verbose_name='Логотип актива')),
                 ('accuracy', models.SmallIntegerField(default=2, help_text='Количество символов после запятой', verbose_name='Точность')),
                 ('group', models.CharField(choices=[('fiat', 'Fiat'), ('stable', 'Stable'), ('base crypto', 'Crypto'), ('de-fi', 'Defi'), ('game-fi', 'Gamefi')], default='fiat', max_length=12, verbose_name='Группа актива')),
             ],
@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(max_length=32, verbose_name='Название')),
                 ('code', models.CharField(max_length=16, unique=True, verbose_name='Код банка')),
                 ('code_nspk', models.CharField(blank=True, max_length=12, null=True, verbose_name='Код НСПК')),
-                ('logo', models.ImageField(blank=True, null=True, upload_to=functools.partial(MainApp.models.upload_path, *(), **{'folder': 'banks'}), verbose_name='Логотип')),
+                ('logo', models.ImageField(blank=True, null=True, upload_to=functools.partial(TraderApp.models.upload_path, *(), **{'folder': 'banks'}), verbose_name='Логотип')),
             ],
             options={
                 'verbose_name': 'Банк',
@@ -51,8 +51,13 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(max_length=32, verbose_name='Название')),
                 ('code', models.CharField(max_length=3, unique=True, verbose_name='Код (3-буквенный)')),
                 ('tel_code', models.CharField(blank=True, max_length=12, null=True, verbose_name='Маска телефона')),
+<<<<<<< HEAD
                 ('flag', models.ImageField(blank=True, null=True, upload_to=functools.partial(MainApp.models.upload_path, *(), **{'folder': 'countries'}), verbose_name='Флаг страны')),
                 ('default_asset', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='MainApp.assets', verbose_name='Основной актив в стране')),
+=======
+                ('flag', models.ImageField(blank=True, null=True, upload_to=functools.partial(TraderApp.models.upload_path, *(), **{'folder': 'countries'}), verbose_name='Флаг страны')),
+                ('default_asset', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='MainApp.assets', verbose_name='Основной актив в стране')),
+>>>>>>> 98d0d8e (added Trader)
             ],
             options={
                 'verbose_name': 'Страна',
@@ -103,7 +108,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('name', models.CharField(max_length=32, verbose_name='Название')),
-                ('logo', models.ImageField(blank=True, null=True, upload_to=functools.partial(MainApp.models.upload_path, *(), **{'folder': 'stock_markets'}), verbose_name='Логотип биржы')),
+                ('logo', models.ImageField(blank=True, null=True, upload_to=functools.partial(TraderApp.models.upload_path, *(), **{'folder': 'stock_markets'}), verbose_name='Логотип биржы')),
                 ('symbols', models.ManyToManyField(blank=True, help_text='Символы используемые на этой бирже', to='MainApp.symbols', verbose_name='Симолы')),
             ],
             options={

@@ -33,7 +33,6 @@ class Trader(models.Model):
     def __str__(self):
         return f"{self.user_account.login}"
 
-
 class TraderContract(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")

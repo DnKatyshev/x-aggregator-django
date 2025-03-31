@@ -41,8 +41,12 @@ INSTALLED_APPS = [
     'MainApp',
     'UsersApp',
     'MerchantApp',
+<<<<<<< HEAD
     'FinanceApp',
     'TraderApp'
+=======
+    'TraderApp',
+>>>>>>> 98d0d8e (added Trader)
 ]
 
 MIDDLEWARE = [
@@ -186,7 +190,7 @@ LOGGING = {
             'handlers': ['file', 'console'],
             'level': 'DEBUG',
             'propagate': False,
-        },
+        }
     },
 }
 
