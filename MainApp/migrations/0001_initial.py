@@ -4,7 +4,7 @@ import MainApp.models
 import django.db.models.deletion
 import functools
 from django.db import migrations, models
-
+import TraderApp.models
 
 class Migration(migrations.Migration):
 

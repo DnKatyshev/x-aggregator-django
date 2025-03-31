@@ -41,12 +41,8 @@ INSTALLED_APPS = [
     'MainApp',
     'UsersApp',
     'MerchantApp',
-<<<<<<< HEAD
     'FinanceApp',
     'TraderApp'
-=======
-    'TraderApp',
->>>>>>> 98d0d8e (added Trader)
 ]
 
 MIDDLEWARE = [
