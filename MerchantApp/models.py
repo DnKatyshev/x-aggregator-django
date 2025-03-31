@@ -12,7 +12,7 @@ class Merchant(models.Model):
     )  # Идентификатор мерчанта
 
     user_account = models.ForeignKey(
-        "accounts.UserAccounts",
+        "UsersApp.UserAccounts",
         on_delete=models.CASCADE,
         related_name="merchant",
         verbose_name="Пользователь",  # Пользователь, связанный с мерчантом

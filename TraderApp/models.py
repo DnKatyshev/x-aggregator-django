@@ -3,6 +3,9 @@ from django.db import models
 from decimal import Decimal
 from MainApp.models import Directions
 
+def upload_path(instance, filename="test", folder="static"):
+    return f"{folder}/{filename}"
+
 # Модель для Трейдера с дополнительными полями
 class Trader(models.Model):
     id = models.UUIDField(
@@ -10,7 +13,7 @@ class Trader(models.Model):
     )  # Идентификатор трейдера
 
     user_account = models.ForeignKey(
-        "accounts.UserAccounts", 
+        "UsersApp.UserAccounts", 
         on_delete=models.CASCADE, 
         related_name="trader", 
         verbose_name="Пользователь",  # Пользователь, связанный с трейдером
@@ -174,7 +177,6 @@ class CredsTrader(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     user_id = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-    phone_id = models.ForeignKey('TraderPhone', on_delete=models.CASCADE, verbose_name='Телефон трейдера')
 
     card_number = models.CharField(max_length=16, blank=True, null=True, verbose_name='Номер карты')
     method = models.CharField(max_length=255, verbose_name='Метод сделки')
