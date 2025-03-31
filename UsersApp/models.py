@@ -1,11 +1,14 @@
+import hashlib
 import uuid
 
 from django.contrib.auth.base_user import BaseUserManager, AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin, Group, Permission
 from django.db import models
 
-class UserGroup(Group):
+from config import settings
 
+
+class UserGroup(Group):
     class Meta:
         verbose_name = 'Группа'
         verbose_name_plural = 'Группы'
@@ -35,6 +38,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Фамилия')
     patronymic_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Отчество')
 
+    api_key = models.CharField(max_length=255, blank=True, null=True, verbose_name='API ключ')
     login = models.CharField(max_length=30, unique=True, verbose_name='Псевдоним')
     email = models.CharField(max_length=64, blank=True, null=True, unique=True, verbose_name='Эл.почта')
     birthday = models.DateField(blank=True, null=True, verbose_name='День рождения')
@@ -71,3 +75,9 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
     class Meta:
         verbose_name = 'Пользователь'
         verbose_name_plural = 'Пользователи'
+
+    def save(self, *args, **kwargs):
+        if not self.hash_api_key:
+            data = f"{self.id}:{settings.SECRET_KEY}".encode('utf-8')
+            self.hash_api_key = hashlib.sha256(data).hexdigest()
+        super().save(*args, **kwargs)

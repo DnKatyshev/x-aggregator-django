@@ -1,0 +1,24 @@
+FROM python:3.13-slim-bookworm
+
+RUN apt-get update && apt-get install -y \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN addgroup --system app && adduser --system --ingroup app app
+
+RUN mkdir -p /app /var/logs/celery /static /media && \
+    chown -R app:app /app /var/logs /static /media && \
+    chmod -R 755 /app /var/logs /static /media
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=app:app . .
+COPY --chown=app:app important/.env /app/important/.env
+
+USER app
+
+EXPOSE 8000
