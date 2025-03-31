@@ -1,5 +1,4 @@
 import uuid
-<<<<<<< HEAD
 from django.db import models
 from MainApp.models import Directions
 from UsersApp.models import UserAccounts
@@ -10,10 +9,9 @@ class Trader(models.Model):
     user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="trader",
                                      verbose_name="Пользователь")
     is_active = models.BooleanField(default=True, verbose_name='Активен?')
-    # #Можно спросить у Даррела насчёт этого current_balance, frozen_balance, reward
+    # Можно спросить у Даррела насчёт этого current_balance, frozen_balance
     balance = models.FloatField(default=.00, verbose_name='Актуальный баланс трейдера')
     frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс трейдера')
-    # #Можно спросить у Даррела насчёт этого. Зачем сохранять награду в базе данных?
     reward = models.FloatField(default=0.00, verbose_name='Вознаграждение трейдера')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
@@ -27,63 +25,10 @@ class Trader(models.Model):
         if self.reward is not None:
             self.reward = round(self.reward, 2)  # Округление вознаграждения до 2 знаков после запятой
         super().save(*args, **kwargs)  # Сохранение объекта в базу данных
-=======
-import hashlib
-from django.db import models
-from decimal import Decimal
-
-from config import settings
-
-class Trader(models.Model):
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False
-    )  # Идентификатор трейдера
-
-    name = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Название трейдера"
-    )  # Название трейдера
-
-    commission = models.DecimalField(
-        max_digits=5, decimal_places=2, default=Decimal('0.00'), verbose_name='Комиссия трейдера (%)'
-    )  # Комиссия трейдера в процентах
-
-    is_active = models.BooleanField(
-        default=True, verbose_name='Разрешение на работу трейдера'
-    )  # Разрешение на работу трейдера
-
-    allow_deposit = models.BooleanField(
-        default=True, verbose_name='Разрешение работы трейдера на ввод'
-    )  # Разрешение работы трейдера на ввод
-
-    allow_withdraw = models.BooleanField(
-        default=True, verbose_name='Разрешение работы трейдера на вывод'
-    )  # Разрешение работы трейдера на вывод
-
-    current_balance = models.DecimalField(
-        max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Актуальный баланс трейдера'
-    )  # Актуальный баланс трейдера
-
-    frozen_balance = models.DecimalField(
-        max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Замороженный баланс трейдера'
-    )  # Замороженный баланс трейдера
-
-    reward = models.DecimalField(
-        max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name='Вознаграждение трейдера', blank=True, null=True
-    )  # Вознаграждение трейдера
-
-    created_at = models.DateTimeField(
-        auto_now_add=True, verbose_name="Дата создания"
-    )  # Дата и время создания записи
-
-    updated_at = models.DateTimeField(
-        auto_now=True, verbose_name="Дата обновления"
-    )  # Дата и время последнего обновления записи
->>>>>>> 8432c15 (feat: Add Trader model to the application)
 
     class Meta:
         verbose_name = "Трейдер"
         verbose_name_plural = "Трейдеры"
-<<<<<<< HEAD
 
     def __str__(self):
         return f"{self.user_account.login}"
@@ -258,14 +203,39 @@ class TraderContract(models.Model):
 #     class Meta:
 #         verbose_name = "Сущность провайдера"
 #         verbose_name_plural = "Сущность провайдера"
-=======
     
-    def save(self, *args, **kwargs):
-        if self.current_balance is not None:
-            self.current_balance = round(self.current_balance, 6)
-        if self.frozen_balance is not None:
-            self.frozen_balance = round(self.frozen_balance, 6)
-        if self.reward is not None:
-            self.reward = round(self.reward, 2)
-        super().save(*args, **kwargs)
->>>>>>> 8432c15 (feat: Add Trader model to the application)
+
+
+# # Модель для истории заявок трейдера
+# class TraderOrderHistory(models.Model):
+#     id = models.UUIDField(
+#         primary_key=True, default=uuid.uuid4, editable=False
+#     )  # Идентификатор заявки
+
+#     trader = models.ForeignKey(
+#         Trader, 
+#         on_delete=models.CASCADE, 
+#         related_name="order_history", 
+#         verbose_name="Трейдер"
+#     )  # Трейдер, который сделал заявку
+
+#     order_status = models.CharField(
+#         max_length=100, verbose_name="Статус заявки"
+#     )  # Статус заявки (например, подтверждена, на обработке и т.д.)
+
+#     amount = models.DecimalField(
+#         max_digits=10, decimal_places=2, verbose_name="Сумма заявки"
+#     )  # Сумма заявки
+
+#     created_at = models.DateTimeField(
+#         auto_now_add=True, verbose_name="Дата создания заявки"
+#     )  # Дата и время создания заявки
+
+#     class Meta:
+#         verbose_name = "История заявок трейдера"
+#         verbose_name_plural = "История заявок трейдеров"
+
+#     def __str__(self):
+#         return f"Order {self.id} for Trader {self.trader.id}"
+
+
