@@ -8,13 +8,13 @@ from .models import (
     Merchant, Deal, Client, SubMerchantAccount
 )
 
+
 class MerchantSerialzier(ModelSerializer):
     class Meta:
         model = Merchant
         fields = ['id', 'user_account', 'group_id', 'referal_id', 'title', 'balance',
                   'hash_api_key', 'status', 'total_settl', 'sla_on_trade', 'sla_on_appeals',
                   'max_amount_sla', 'created_at', 'updated_at']
-
 
 
 class ClientSerializer(Serializer):
@@ -51,7 +51,6 @@ class MerchantResponseDepositSerialzier(Serializer):
     requisite = RequisiteSerialzier()
 
 
-
 class MerchantWithdrawRequestSeraialzier(Serializer):
     id = CharField()
     county = CharField()
@@ -69,7 +68,6 @@ class MerchantWithdrawResponseSerialzier(Serializer):
     amount = DecimalField(max_digits=10, decimal_places=2)
     amount_by_currency = DecimalField(max_digits=10, decimal_places=2)
     rate = DecimalField(max_digits=10, decimal_places=2)
-
 
 
 class DealSerialzier(ModelSerializer):

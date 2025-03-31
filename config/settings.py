@@ -26,8 +26,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-default-key')
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 ENV_TYPE = os.getenv('ENV_TYPE', 'Production')
 
-ALLOWED_HOSTS = []
-
+ALLOWED_HOSTS = ['*']
 
 # Application definition
 
@@ -42,6 +41,8 @@ INSTALLED_APPS = [
     'MainApp',
     'UsersApp',
     'MerchantApp',
+    'FinanceApp',
+    'TraderApp'
 ]
 
 MIDDLEWARE = [

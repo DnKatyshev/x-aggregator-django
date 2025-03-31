@@ -47,10 +47,11 @@ upload_path_countries = partial(upload_path, folder='countries')
 
 class Countries(models.Model):
     name = models.CharField(max_length=32, verbose_name='Название')
-    code = models.CharField(max_length=3, unique=True, verbose_name='Код (2-буквенный)')
+    code = models.CharField(max_length=3, unique=True, verbose_name='Код (3-буквенный)')
     tel_code = models.CharField(max_length=12, verbose_name='Маска телефона', blank=True, null=True)
-    flag = models.ImageField(upload_to=upload_path_countries,   blank=True, null=True, verbose_name='Флаг страны')
-    default_asset = models.ForeignKey(Assets, on_delete=models.CASCADE, verbose_name='Основной актив в стране')
+    flag = models.ImageField(upload_to=upload_path_countries, blank=True, null=True, verbose_name='Флаг страны')
+    default_asset = models.ForeignKey(Assets, on_delete=models.CASCADE, blank=True, null=True,
+                                      verbose_name='Основной актив в стране')
 
     class Meta:
         verbose_name = "Страна"
@@ -109,7 +110,7 @@ class Directions(models.Model):
 class Symbols(models.Model):
     code = models.CharField(max_length=12, unique=True, verbose_name='Код символа')
     left = models.ForeignKey(Assets, on_delete=models.CASCADE, verbose_name='Левый актив', related_name='left')
-    right = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name='Правый актив', related_name='right')
+    right = models.ForeignKey(Assets, on_delete=models.CASCADE, verbose_name='Правый актив', related_name='right')
 
     class Meta:
         verbose_name = "Символ"

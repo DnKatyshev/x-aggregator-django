@@ -1,0 +1,45 @@
+import uuid
+
+from django.db import models
+
+from MainApp.models import Directions, Countries, StockMarkets
+from MerchantApp.models import Merchant
+from TraderApp.models import Trader
+
+
+class Orders(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending'
+        COMPLETED = 'confirmed'
+        EXPIRED = 'expired'
+        DISPUTE = 'dispute'
+        CANCELED = 'canceled'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
+    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
+    trader = models.ForeignKey(Trader, blank=True, null=True, on_delete=models.CASCADE, verbose_name='Трейдер')
+    incoming_amount = models.FloatField(verbose_name='Резерв входящей валюты')
+    outgoing_amount = models.FloatField(verbose_name='Резерв исходящей валюты')
+    county = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
+    status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING, verbose_name='Статус заявки')
+    rate = models.FloatField(default=.00, verbose_name='Курс')
+    stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
+    commission = models.FloatField(default=.00, verbose_name='Общая комиссия',
+                                   help_text='Общая комиссия за заявку в USDT')
+    commission_trader = models.FloatField(default=.00, verbose_name='Комиссия трейдера',
+                                          help_text='Комиссия за заявку в USDT')
+    commission_merchant = models.FloatField(default=.00, verbose_name='Комиссия мерчанта',
+                                            help_text='Комиссия за заявку в USDT')
+    commission_agent = models.FloatField(default=.00, verbose_name='Комиссия агента',
+                                         help_text='Комиссия за заявку в USDT')
+
+    class Meta:
+        verbose_name = "Заявка на обмен"
+        verbose_name_plural = "Заявки на обмен"
+
+    def __str__(self):
+        return f'{self.incoming_amount}{self.direction.give_away.name} -> {self.outgoing_amount}{self.direction.receive.name}'
+
