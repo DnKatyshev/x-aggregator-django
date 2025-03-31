@@ -13,28 +13,15 @@ class Trader(models.Model):
         on_delete=models.CASCADE, 
         related_name="trader", 
         verbose_name="Пользователь",  # Пользователь, связанный с трейдером
-        blank=True, 
-        null=True
+        blank=False, 
+        null=False
     )
-
-    #in the model contract of the Trader
-    commission = models.DecimalField(
-        max_digits=5, decimal_places=2, default=Decimal('0.00'), verbose_name='Комиссия трейдера (%)'
-    )  # Комиссия трейдера в процентах
 
     is_active = models.BooleanField(
         default=True, verbose_name='Разрешение на работу трейдера'
     )  # Разрешение на работу трейдера (активен ли трейдер)
 
-    allow_deposit = models.BooleanField(
-        default=True, verbose_name='Разрешение работы трейдера на ввод'
-    )  # Разрешение на пополнение депозита трейдера
-
-    allow_withdraw = models.BooleanField(
-        default=True, verbose_name='Разрешение работы трейдера на вывод'
-    )  # Разрешение на вывод средств трейдера
-
-    # ask about this
+    # ask about these 3 current_balance, frozen_balance, reward
     current_balance = models.DecimalField(
         max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Актуальный баланс трейдера'
     )  # Актуальный баланс трейдера
@@ -42,8 +29,7 @@ class Trader(models.Model):
     frozen_balance = models.DecimalField(
         max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Замороженный баланс трейдера'
     )  # Замороженный баланс трейдера (например, для ставок или неполных операций)
-    # ask about this
-    # ask about this
+    # ask about this why save reward in database
     reward = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name='Вознаграждение трейдера', blank=True, null=True
     )  # Вознаграждение трейдера за выполненную работу
@@ -73,16 +59,13 @@ class Trader(models.Model):
     def __str__(self):
         return f"Trader {self.name} ({self.id})"
 
-# Модель для настроек процента трейдера
-#TraderContract model for the trader's percentage settings commission_percent, 
 
-# Trader contracts 
+#TraderContract model must contain commission_percent, 
 
 # здесь мы выставляем условия трейдеру(применимо для роли трейдер)
-
 # Контракт несет в себе условия которые мы будем ему давать.Только мы создаем контракт с выбором мерча.
 # id, trader, birja, napravlenie, time_completion, time_lifetime_order,  min_limit, max_limit, sla, commision
-# 1 Napravlenie- метод по которому будет он нам отдавать поток(прием или выплаты)
+# 1 Направление- метод по которому будет он нам отдавать поток(прием или выплаты)
 # 2 Fee-процент который нам дает процент 
 # 3 Сurrency-валюта по который будет он нам отдавать поток
 # 4 Bank-не всегда применимо, но это нам позволяет давать условия по конкретным банкам(по дефолту стоит любой)
@@ -90,6 +73,63 @@ class Trader(models.Model):
 # 6 Минимальный лимит- чек по которому будет он направлять заявки(минимально если ставим 1000 рублей, то ниже 1000 система не примет заявку от мерча)
 # 7 Максимальный лимит- по которому чек будет максимально заходить от клиента нам в систему, если стоит максимальный чек 100.000 то заявка выше этой суммы не зайдет к нам в систему.
 
+
+# Модель для контракта с трейдером
+class TraderContract(models.Model):
+    # Уникальный идентификатор для контракта
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    # Трейдер, с которым заключен контракт (ссылка на модель трейдера)
+    trader = models.ForeignKey('Trader', on_delete=models.CASCADE, verbose_name="Трейдер")
+
+    # Биржа, на которой действует контракт (например, Binance, Kraken)
+    exchange = models.CharField(max_length=255, verbose_name="Биржа")
+
+    # Направление - метод, по которому трейдер будет передавать потоки (например, прием или выплаты)
+    direction = models.CharField(max_length=255, verbose_name="Направление")
+
+    # Время завершения контракта (например, дата окончания)
+    time_completion = models.DateTimeField(verbose_name="Время завершения контракта")
+
+    # Время жизни заявки (например, время жизни ордера в системе)
+    lifetime_order = models.IntegerField(verbose_name="Время жизни ордера (в минутах)")
+
+    # Минимальный лимит для заявки от трейдера (например, минимальная сумма, от которой будет приниматься заявка)
+    min_limit = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Минимальный лимит")
+
+    # Максимальный лимит для заявки от трейдера (например, максимальная сумма, которую трейдер может передать)
+    max_limit = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Максимальный лимит")
+
+    # SLA (Service Level Agreement) - соглашение о сроках выполнения заявки
+    sla = models.CharField(max_length=255, verbose_name="SLA (соглашение о сроках)")
+
+    # Комиссия трейдера по данному контракту
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"), verbose_name="Комиссия трейдера (%)")
+
+    # Валюта, по которой трейдер будет передавать поток (например, рубли, доллары)
+    currency = models.CharField(max_length=255, verbose_name="Валюта")
+
+    # Банк, через который будут проходить операции (не всегда применимо)
+    bank = models.CharField(max_length=255, blank=True, null=True, verbose_name="Банк")
+
+    # Метод платежа, по которому будет настроен контракт (например, банковский перевод, криптовалюта)
+    payment_method = models.CharField(max_length=255, blank=True, null=True, verbose_name="Метод платежа")
+
+    # Дата создания контракта
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
+
+    # Дата последнего обновления контракта
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")
+
+    class Meta:
+        verbose_name = "Контракт трейдера"
+        verbose_name_plural = "Контракты трейдеров"
+
+    # Строковое представление контракта
+    def __str__(self):
+        return f"Контракт с трейдером {self.trader} на бирже {self.birja} - {self.currency} ({self.napravlenie})"
+
+# Модель для настроек процента трейдера
 class Settings(models.Model):
     # Уникальный идентификатор для каждой записи
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -188,23 +228,7 @@ class CredsTrader(models.Model):
         verbose_name_plural = "Сущность данных карт трейдера"
 
 
-class TraderPhone(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-
-    user_id = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name='Трейдер')
-
-    name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Название')
-    status = models.BooleanField(default=False, verbose_name='Устройство активно?')
-    is_online = models.BooleanField(default=False, verbose_name='Устройство онлайн?')
-
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-
-    class Meta:
-        verbose_name = "Сущность телефона трейдера"
-        verbose_name_plural = "Сущность телефона трейдера"
-
-   
+#why we need this model, if we can add in model Trader any field to filer them
 class Group(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
