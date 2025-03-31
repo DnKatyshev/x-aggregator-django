@@ -17,6 +17,7 @@ class Trader(models.Model):
         null=True
     )
 
+    #in the model contract of the Trader
     commission = models.DecimalField(
         max_digits=5, decimal_places=2, default=Decimal('0.00'), verbose_name='Комиссия трейдера (%)'
     )  # Комиссия трейдера в процентах
@@ -33,6 +34,7 @@ class Trader(models.Model):
         default=True, verbose_name='Разрешение работы трейдера на вывод'
     )  # Разрешение на вывод средств трейдера
 
+    # ask about this
     current_balance = models.DecimalField(
         max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Актуальный баланс трейдера'
     )  # Актуальный баланс трейдера
@@ -40,7 +42,8 @@ class Trader(models.Model):
     frozen_balance = models.DecimalField(
         max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Замороженный баланс трейдера'
     )  # Замороженный баланс трейдера (например, для ставок или неполных операций)
-
+    # ask about this
+    # ask about this
     reward = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name='Вознаграждение трейдера', blank=True, null=True
     )  # Вознаграждение трейдера за выполненную работу
@@ -71,6 +74,22 @@ class Trader(models.Model):
         return f"Trader {self.name} ({self.id})"
 
 # Модель для настроек процента трейдера
+#TraderContract model for the trader's percentage settings commission_percent, 
+
+# Trader contracts 
+
+# здесь мы выставляем условия трейдеру(применимо для роли трейдер)
+
+# Контракт несет в себе условия которые мы будем ему давать.Только мы создаем контракт с выбором мерча.
+# id, trader, birja, napravlenie, time_completion, time_lifetime_order,  min_limit, max_limit, sla, commision
+# 1 Napravlenie- метод по которому будет он нам отдавать поток(прием или выплаты)
+# 2 Fee-процент который нам дает процент 
+# 3 Сurrency-валюта по который будет он нам отдавать поток
+# 4 Bank-не всегда применимо, но это нам позволяет давать условия по конкретным банкам(по дефолту стоит любой)
+# 5 Payment- Метод по которому будет настроен контракт(по дефолту стоит любой)
+# 6 Минимальный лимит- чек по которому будет он направлять заявки(минимально если ставим 1000 рублей, то ниже 1000 система не примет заявку от мерча)
+# 7 Максимальный лимит- по которому чек будет максимально заходить от клиента нам в систему, если стоит максимальный чек 100.000 то заявка выше этой суммы не зайдет к нам в систему.
+
 class Settings(models.Model):
     # Уникальный идентификатор для каждой записи
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -94,7 +113,6 @@ class Settings(models.Model):
     
     deposit_percent = models.FloatField(default=.0, verbose_name='Процент с депозита')
     withdraw_percent = models.FloatField(default=.0, verbose_name='Процент с вывода')
-    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"), verbose_name="Комиссия трейдера (%)")
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
@@ -142,39 +160,6 @@ class Deposit(models.Model):
 
     def __str__(self):
         return f"Deposit {self.id} for Trader {self.trader.id}"
-
-
-# Модель для истории заявок трейдера
-class TraderOrderHistory(models.Model):
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False
-    )  # Идентификатор заявки
-
-    trader = models.ForeignKey(
-        Trader, 
-        on_delete=models.CASCADE, 
-        related_name="order_history", 
-        verbose_name="Трейдер"
-    )  # Трейдер, который сделал заявку
-
-    order_status = models.CharField(
-        max_length=100, verbose_name="Статус заявки"
-    )  # Статус заявки (например, подтверждена, на обработке и т.д.)
-
-    amount = models.DecimalField(
-        max_digits=10, decimal_places=2, verbose_name="Сумма заявки"
-    )  # Сумма заявки
-
-    created_at = models.DateTimeField(
-        auto_now_add=True, verbose_name="Дата создания заявки"
-    )  # Дата и время создания заявки
-
-    class Meta:
-        verbose_name = "История заявок трейдера"
-        verbose_name_plural = "История заявок трейдеров"
-
-    def __str__(self):
-        return f"Order {self.id} for Trader {self.trader.id}"
 
 
 #Additional models
@@ -238,7 +223,7 @@ class Group(models.Model):
         verbose_name = "Сущность группы"
         verbose_name_plural = "Сущность группы"
 
-
+#ask about this
 class Provider(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
