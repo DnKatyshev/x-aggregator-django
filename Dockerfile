@@ -7,9 +7,9 @@ RUN apt-get update && apt-get install -y \
 
 RUN addgroup --system app && adduser --system --ingroup app app
 
-RUN mkdir -p /app /var/logs/celery /static /media && \
-    chown -R app:app /app /var/logs /static /media && \
-    chmod -R 755 /app /var/logs /static /media
+RUN mkdir -p /app /var /var/logs /var/logs/celery /static /media && \
+    chown -R app:app /app /var /var/logs /var/logs/celery /static /media && \
+    chmod -R 777 /app /var /var/logs /var/logs/celery /static /media
 
 WORKDIR /app
 
