@@ -1,6 +1,7 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.safestring import mark_safe
 
+from utils.calculate import calc_course
 from .models import *
 
 
@@ -87,10 +88,19 @@ class CurrenciesAdmin(admin.ModelAdmin):
 
 @admin.register(Directions)
 class DirectionsAdmin(admin.ModelAdmin):
-    list_display = ('give_away', 'receive')
+    list_display = ('id', 'give_away', 'receive')
     search_fields = ('give_away__name', 'receive__name')
     list_filter = ('give_away', 'receive')
     raw_id_fields = ('give_away', 'receive')
+
+    actions = ['calculate_action']
+
+    @admin.action(description="Выполнить расчет (Тестовое)")
+    def calculate_action(self, request, queryset):
+        for direction in queryset:
+            course = calc_course(direction, fee=5, incoming=100)
+            break
+        self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)
 
 
 @admin.register(Symbols)

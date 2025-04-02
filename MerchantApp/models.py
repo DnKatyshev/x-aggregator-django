@@ -10,7 +10,7 @@ class Merchant(models.Model):
     user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="merchant",
                                      verbose_name="Пользователь")
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")  # Название мерчанта
-    balance = models.FloatField(default=.00, verbose_name='Баланс')  # Баланс мерчанта
+    balance = models.FloatField(default=.00, verbose_name='Баланс мерчанта в USDT')  # Баланс мерчанта
     is_active = models.BooleanField(default=False, verbose_name='Активен?')  # Статус активности мерчанта (активен или нет)
     callback = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback")  # Callback для обработанных заявок
     callback_order = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback заявки")  # Callback для заявок
@@ -36,6 +36,7 @@ class MerchantContracts(models.Model):
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
+    fee = models.FloatField(default=.00, verbose_name='Комиссия')
     min_amount = models.FloatField(default=.00, verbose_name='Минимальная сумма')
     max_amount = models.FloatField(default=.00, verbose_name='Максимальная сумма')
     sla = models.IntegerField(default=15, verbose_name='Время на пополнение',

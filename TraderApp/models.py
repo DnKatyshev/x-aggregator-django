@@ -10,7 +10,7 @@ class Trader(models.Model):
                                      verbose_name="Пользователь")
     is_active = models.BooleanField(default=True, verbose_name='Активен?')
     # #Можно спросить у Даррела насчёт этого current_balance, frozen_balance, reward
-    balance = models.FloatField(default=.00, verbose_name='Актуальный баланс трейдера')
+    balance = models.FloatField(default=.00, verbose_name='Баланс трейдера в USDT')
     frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс трейдера')
     # #Можно спросить у Даррела насчёт этого. Зачем сохранять награду в базе данных?
     reward = models.FloatField(default=0.00, verbose_name='Вознаграждение трейдера')
@@ -91,44 +91,6 @@ class TraderContract(models.Model):
 #     def __str__(self):
 #         return f"{self.percent_settings_role} - {self.country} - {self.currency} - ({self.method})"
 
-
-# # Модель для пополнений (Депозиты)
-# # Можно спросить у Даррела насчёт этого
-# class Deposit(models.Model):
-#     id = models.UUIDField(
-#         primary_key=True, default=uuid.uuid4, editable=False
-#     )  # Идентификатор пополнения
-#
-#     trader = models.ForeignKey(
-#         Trader,
-#         on_delete=models.CASCADE,
-#         related_name="deposits",
-#         verbose_name="Трейдер"
-#     )  # Трейдер, который пополняет свой депозит
-#
-#     amount = models.DecimalField(
-#         max_digits=10, decimal_places=2, verbose_name="Сумма пополнения"
-#     )  # Сумма пополнения в USDT
-#
-#     deposit_type = models.CharField(
-#         max_length=50, choices=[("insurance", "Страховой"), ("working", "Рабочий")],
-#         verbose_name="Тип депозита"
-#     )  # Тип депозита (страховой или рабочий)
-#
-#     status = models.BooleanField(
-#         default=False, verbose_name="Статус пополнения"
-#     )  # Статус пополнения (закрыт или нет)
-#
-#     created_at = models.DateTimeField(
-#         auto_now_add=True, verbose_name="Дата пополнения"
-#     )  # Дата и время пополнения
-#
-#     class Meta:
-#         verbose_name = "Пополнение трейдера"
-#         verbose_name_plural = "Пополнения трейдеров"
-#
-#     def __str__(self):
-#         return f"Deposit {self.id} for Trader {self.trader.id}"
 
 
 # # Additional models

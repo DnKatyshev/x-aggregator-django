@@ -43,3 +43,27 @@ class Orders(models.Model):
     def __str__(self):
         return f'{self.incoming_amount}{self.direction.give_away.name} -> {self.outgoing_amount}{self.direction.receive.name}'
 
+
+class Deposit(models.Model):
+    dep_choices = [("insurance", "Страховой"), ("working", "Рабочий")]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, related_name="deposits", verbose_name="Трейдер")
+    amount = models.FloatField(default=.00, verbose_name="Сумма пополнения USDT")
+    deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
+    status = models.BooleanField(default=False, verbose_name="Статус пополнения")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
+
+    class Meta:
+        verbose_name = "Пополнение трейдера"
+        verbose_name_plural = "Пополнения трейдеров"
+
+    def __str__(self):
+        return f"{self.id} - {self.status}"
+
+
+class Withdraw(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
+    amount = models.FloatField(verbose_name='Сумма')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")

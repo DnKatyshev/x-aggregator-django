@@ -77,7 +77,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
         verbose_name_plural = 'Пользователи'
 
     def save(self, *args, **kwargs):
-        if not self.hash_api_key:
+        if not self.api_key:
             data = f"{self.id}:{settings.SECRET_KEY}".encode('utf-8')
             self.hash_api_key = hashlib.sha256(data).hexdigest()
         super().save(*args, **kwargs)

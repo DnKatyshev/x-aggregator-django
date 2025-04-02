@@ -22,7 +22,7 @@ class UserAccountsAdmin(BaseUserAdmin):
 
     # Поля для редактирования пользователя
     fieldsets = (
-        (None, {'fields': ('login', 'password')}),
+        (None, {'fields': ('login', 'password', 'email')}),
         ('Персональная информация', {'fields': ('first_name', 'last_name', 'patronymic_name', 'birthday',)}),
         ('Статусы и права', {'fields': ('is_active', 'is_confirmed', 'is_staff', 'is_superuser', 'groups',
                                         'user_permissions')}),

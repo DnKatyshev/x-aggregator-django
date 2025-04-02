@@ -42,7 +42,8 @@ INSTALLED_APPS = [
     'UsersApp',
     'MerchantApp',
     'FinanceApp',
-    'TraderApp'
+    'TraderApp',
+    'utils',
 ]
 
 MIDDLEWARE = [
@@ -200,3 +201,5 @@ CELERY_RESULT_BACKEND = f'redis://{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{RE
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
+
+URL_SMI = os.getenv('URL_SMI', 'http://localhost:8000')

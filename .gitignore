@@ -252,3 +252,4 @@ fabric.properties
 /.idea/.gitignore
 media/
 media/*
+logs/

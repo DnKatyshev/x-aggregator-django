@@ -104,7 +104,7 @@ class Directions(models.Model):
         verbose_name_plural = "Направления обмена"
 
     def __str__(self):
-        return f'{self.give_away.name} -> {self.receive.name}'
+        return f'{self.give_away.name} 🡆 {self.receive.name}'
 
 
 class Symbols(models.Model):
