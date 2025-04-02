@@ -34,7 +34,6 @@ class Trader(models.Model):
         max_digits=20, decimal_places=6, default=Decimal('0.000000'), verbose_name='Замороженный баланс трейдера'
     )  # Замороженный баланс трейдера (например, для ставок или неполных операций)
 
-    # #Можно спросить у Даррела насчёт этого. Зачем сохранять награду в базе данных?
     reward = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name='Вознаграждение трейдера', blank=True, null=True
     )  # Вознаграждение трейдера за выполненную работу
