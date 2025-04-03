@@ -32,7 +32,7 @@ class Trader(models.Model):
         verbose_name_plural = "Трейдеры"
 
     def __str__(self):
-        return f"{self.user_account.login}"
+        return f"{self.user_account.username}"
 
 
 class TraderContract(models.Model):

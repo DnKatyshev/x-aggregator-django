@@ -1,3 +1,78 @@
-from django.shortcuts import render
+import json
+import random
+import base64
+import io
+import qrcode
 
-# Create your views here.
+from django.views import View
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+
+from .models import Deposit, Trader
+from .tasks import check_deposit_task
+
+# Список кошельков для пополнения
+WALLET_LIST = [
+    'TETHER_TRON_WALLET_1',
+    'TETHER_TRON_WALLET_2',
+    'TETHER_TRON_WALLET_3'
+]
+
+
+class DepositCreateView(View):
+    """
+    Вьюшка для создания депозита:
+      - Принимает POST-запрос с полями: trader_id, amount, deposit_type.
+      - Выбирает один из кошельков из списка и генерирует для него QR код.
+      - Создаёт заявку на депозит, сохраняя выбранный кошелек (предполагается, что в модели Deposit есть поле target_wallet).
+      - Запускает задачу Celery для проверки поступления средств.
+    """
+
+    def post(self, request, *args, **kwargs):
+        try:
+            data = json.loads(request.body)
+            trader_id = data.get('trader_id')
+            amount = data.get('amount')
+            deposit_type = data.get('deposit_type')
+
+            if not trader_id or amount is None or not deposit_type:
+                return JsonResponse({'status': 'error', 'message': 'Необходимые поля отсутствуют'}, status=400)
+
+            trader = get_object_or_404(Trader, pk=trader_id)
+
+            # Выбираем случайный кошелек из списка
+            wallet_address = random.choice(WALLET_LIST)
+
+            # Создаем запись депозита. Предполагается, что в модели Deposit добавлено поле target_wallet.
+            deposit = Deposit.objects.create(
+                trader=trader,
+                amount=amount,
+                deposit_type=deposit_type,
+                status=False,
+                # target_wallet будет установлен ниже
+            )
+            deposit.target_wallet = wallet_address
+            deposit.save()
+
+            # Генерируем QR код для выбранного кошелька
+            qr = qrcode.QRCode(version=1, box_size=10, border=4)
+            qr.add_data(wallet_address)
+            qr.make(fit=True)
+            img = qr.make_image(fill_color='black', back_color='white')
+            buffer = io.BytesIO()
+            img.save(buffer, format="PNG")
+            qr_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+
+            # Запускаем задачу Celery для проверки поступления средств
+            check_deposit_task.delay(str(deposit.id))
+
+            return JsonResponse({
+                'status': 'success',
+                'deposit_id': str(deposit.id),
+                'wallet_address': wallet_address,
+                'qr_code': qr_base64  # можно отобразить в html как data:image/png;base64,qr_code
+            }, status=201)
+
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
