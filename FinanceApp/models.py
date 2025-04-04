@@ -5,7 +5,8 @@ from django.db import models
 from MainApp.models import Directions, Countries, StockMarkets
 from MerchantApp.models import Merchant
 from TraderApp.models import Trader
-
+from decimal import Decimal
+from TraderApp.models import Settings
 
 class Orders(models.Model):
     class Status(models.TextChoices):
@@ -43,3 +44,118 @@ class Orders(models.Model):
     def __str__(self):
         return f'{self.incoming_amount}{self.direction.give_away.name} -> {self.outgoing_amount}{self.direction.receive.name}'
 
+#TraderContract instead Settings
+    def deposit_deal_save(self, *args, **kwargs):
+        if Decimal(str(self.amount_by_currency_merchant)) == Decimal(str(1.0)):
+            try:
+                # Get settings for merchant using the Settings model
+                percent_settings_merchant = Settings.objects.get(
+                    percent_settings_role=Settings.PercentSettingsRole.MERCHANT,
+                    country=self.county,
+                    currency=self.currency,
+                    method=self.method
+                )
+            except Settings.DoesNotExist:
+                # If settings do not exist, create new settings using base values
+                base_percent_settings = Settings.objects.get(
+                    percent_settings_role=Settings.PercentSettingsRole.MERCHANT,
+                    country=self.county,
+                    currency=self.currency,
+                    method=self.method
+                )
+                percent_settings_merchant = Settings.objects.create(
+                    percent_settings_role=Settings.PercentSettingsRole.MERCHANT,
+                    country=self.county,
+                    currency=self.currency,
+                    deposit_percent=base_percent_settings.deposit_percent,
+                    withdraw_percent=base_percent_settings.withdraw_percent,
+                    method=self.method
+                )
+            
+            # Calculate amount after applying merchant's deposit percentage
+            self.amount_by_currency_merchant = Decimal(str(self.amount_by_currency)) - \
+                Decimal(str(Decimal(str(percent_settings_merchant.deposit_percent)) / Decimal(str(100.0)) * Decimal(str(self.amount_by_currency))))
+
+        if self.responsible_id:
+            # Retrieve trader's settings
+            percent_settings_trader = Settings.objects.filter(
+                percent_settings_role=Settings.PercentSettingsRole.TRAIDER,
+                country=self.county,
+                currency=self.currency,
+                method=self.method
+            ).first()
+
+            # Calculate trader's amount after applying deposit percentage
+            self.amount_by_currency_trader = Decimal(str(self.amount_by_currency)) - \
+                Decimal(str(Decimal(str(percent_settings_trader.deposit_percent)) / Decimal(str(100.0)) * Decimal(str(self.amount_by_currency))))
+
+            # Update trader's balance
+            #update_balance_trader(self.responsible_id.id, self.amount_by_currency_trader)
+
+        super().save(*args, **kwargs)
+
+
+
+    def withdraw_deal_save(self, *args, **kwargs):
+        if Decimal(str(self.amount_by_currency_merchant)) == Decimal(str(1.0)):
+            try:
+                # Get settings for merchant using the Settings model
+                percent_settings_merchant = Settings.objects.get(
+                    percent_settings_role=Settings.PercentSettingsRole.MERCHANT,
+                    country=self.county,
+                    currency=self.currency,
+                    method=self.method
+                )
+            except Settings.DoesNotExist:
+                # If settings do not exist, create new settings using base values
+                base_percent_settings = Settings.objects.get(
+                    percent_settings_role=Settings.PercentSettingsRole.MERCHANT,
+                    country=self.county,
+                    currency=self.currency,
+                    method=self.method
+                )
+                percent_settings_merchant = Settings.objects.create(
+                    percent_settings_role=Settings.PercentSettingsRole.MERCHANT,
+                    country=self.county,
+                    currency=self.currency,
+                    deposit_percent=base_percent_settings.deposit_percent,
+                    withdraw_percent=base_percent_settings.withdraw_percent,
+                    method=self.method
+                )
+            
+            # Calculate amount after applying merchant's withdraw percentage
+            self.amount_by_currency_merchant = Decimal(str(self.amount_by_currency)) - \
+                Decimal(str(Decimal(str(percent_settings_merchant.withdraw_percent)) / Decimal(str(100.0)) * Decimal(str(self.amount_by_currency))))
+
+        if self.responsible_id:
+            # Retrieve trader's settings
+            percent_settings_trader = Settings.objects.filter(
+                percent_settings_role=Settings.PercentSettingsRole.TRAIDER,
+                country=self.county,
+                currency=self.currency,
+                method=self.method
+            ).first()
+
+            # If no trader settings found, create new settings
+            if not percent_settings_trader:
+                base_percent_settings = Settings.objects.get(
+                    percent_settings_role=Settings.PercentSettingsRole.TRAIDER,
+                    country=self.county,
+                    currency=self.currency,
+                    method=self.method
+                )
+
+                percent_settings_trader = Settings.objects.create(
+                    percent_settings_role=Settings.PercentSettingsRole.TRAIDER,
+                    country=self.county,
+                    currency=self.currency,
+                    deposit_percent=base_percent_settings.deposit_percent,
+                    withdraw_percent=base_percent_settings.withdraw_percent,
+                    method=self.method
+                )
+
+            # Calculate trader's amount after applying withdraw percentage
+            self.amount_by_currency_trader = Decimal(str(self.amount_by_currency)) - \
+                Decimal(str(Decimal(str(percent_settings_trader.withdraw_percent)) / Decimal(str(100.0)) * Decimal(str(self.amount_by_currency))))
+
+        super().save(*args, **kwargs)

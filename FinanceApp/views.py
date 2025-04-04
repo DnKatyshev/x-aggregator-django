@@ -19,6 +19,8 @@ class CreateOrderView(APIView):
             if field not in data:
                 return Response({field: 'Обязательно для заполнения'}, status=status.HTTP_400_BAD_REQUEST)
         
+        #currency check, currecny in MerchantContract, in direction, give_away is currency  
+
         # Получаем объект мерчанта
         try:
             merchant = Merchant.objects.get(id=data['merchant'])

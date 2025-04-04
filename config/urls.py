@@ -17,12 +17,15 @@ Including another URLconf
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
+from TraderApp.views import get_active_trader_details, send_order_data
 
 from config import settings
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('FinanceApp.urls')),  # эндпоинты будут доступны по /api/order/ и /api/orders/
+    path("trader-details/", get_active_trader_details, name="get_active_trader_details"),
+    path("send-order/", send_order_data, name="send_order_data"),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
