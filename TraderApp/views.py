@@ -1,12 +1,43 @@
 from rest_framework.response import Response
 from rest_framework.decorators import api_view
-from .models import TraderDetails, TraderContract, Directions
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
 import requests
-from .models import Trader
+from .models import TraderDetails, TraderContract, Directions, Trader
 
-#Эндпоинт для передачи реквизитов по нужному направлению
+# Эндпоинт для передачи реквизитов трейдера по нужному направлению
+@swagger_auto_schema(
+    method='get',
+    operation_summary="Получение активных реквизитов трейдера",
+    operation_description=(
+        "Эндпоинт возвращает реквизиты трейдеров, активных для заданного направления. "
+        "Передается параметр 'direction_id' в GET-запросе."
+    ),
+    manual_parameters=[
+        openapi.Parameter(
+            'direction_id', openapi.IN_QUERY,
+            description="ID направления (обязательно)",
+            type=openapi.TYPE_STRING
+        )
+    ],
+    responses={
+        200: openapi.Response(
+            description="Список активных реквизитов трейдера",
+            examples={
+                "application/json": [
+                    {
+                        "fio": "Иванова Мария Ивановна",
+                        "card_number": "12-3456-7890-1234",
+                        "phone_number": "+79001234567"
+                    }
+                ]
+            }
+        ),
+        400: openapi.Response(description="Ошибка: отсутствует параметр direction_id"),
+        404: openapi.Response(description="Ошибка: неверный direction_id")
+    },
+    tags=["Trader"]
+)
 @api_view(['GET'])
 def get_active_trader_details(request):
     direction_id = request.GET.get("direction_id")
@@ -29,7 +60,30 @@ def get_active_trader_details(request):
     return Response(data)
 
 
-# передаём валюты
+# Эндпоинт для передачи данных по новой заявке (передаем валюты)
+@swagger_auto_schema(
+    method='post',
+    operation_summary="Отправка данных заявки",
+    operation_description=(
+        "Эндпоинт для передачи данных заявки трейдеру через callback адрес. "
+        "Принимает 'trader_id' и 'order_data' в теле запроса."
+    ),
+    request_body=openapi.Schema(
+        type=openapi.TYPE_OBJECT,
+        required=["trader_id", "order_data"],
+        properties={
+            "trader_id": openapi.Schema(type=openapi.TYPE_STRING, description="ID трейдера"),
+            "order_data": openapi.Schema(type=openapi.TYPE_OBJECT, description="Данные заявки в формате JSON")
+        }
+    ),
+    responses={
+        200: openapi.Response(description="Заявка успешно отправлена"),
+        400: openapi.Response(description="Ошибка: отсутствуют trader_id и order_data, либо трейдер не имеет callback адреса"),
+        404: openapi.Response(description="Ошибка: трейдер не найден"),
+        500: openapi.Response(description="Ошибка при отправке заявки")
+    },
+    tags=["Trader"]
+)
 @api_view(["POST"])
 def send_order_data(request):
     trader_id = request.data.get("trader_id")
@@ -50,5 +104,3 @@ def send_order_data(request):
     if response.status_code == 200:
         return Response({"message": "Order sent successfully"})
     return Response({"error": "Failed to send order"}, status=500)
-
-
