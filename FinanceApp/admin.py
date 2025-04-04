@@ -2,18 +2,13 @@ import base64
 import io
 
 import qrcode
+from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
 
 from FinanceApp.models import Orders, Deposit
 from TraderApp.models import Trader
 
-
-# @admin.register(Orders)
-# class OrdersAdmin(admin.ModelAdmin):
-#     list_display = ['id', 'direction', 'merchant', 'trader', 'incoming_amount', 'outgoing_amount', 'county', 'status', 'rate', 'stock_market', 'created_at', 'updated_at']
-#     list_filter = ['status', 'merchant', 'direction']
-#     search_fields = ['order_id', 'amount', 'county', 'currency', 'source_rate', 'status', 'type', 'rate']
 
 @admin.register(Orders)
 class OrdersAdmin(admin.ModelAdmin):
@@ -49,10 +44,10 @@ class DepositAdmin(admin.ModelAdmin):
     list_filter = ("deposit_type", "status", "created_at")
     search_fields = ("trader__user_account__username", "id")
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "target_wallet", "qr_code_display")
+    readonly_fields = ("id", "created_at", "qr_code_display")   # "target_wallet"
     fieldsets = (
         (None, {
-            "fields": ("trader", "amount", "deposit_type", "status", "target_wallet")
+            "fields": ("trader", "amount", "deposit_type", "status", "target_wallet", "qr_code_display")
         }),
         ("Технические данные", {
             "fields": ("id", "created_at"),
@@ -62,25 +57,39 @@ class DepositAdmin(admin.ModelAdmin):
 
     def get_changeform_initial_data(self, request):
         """
-        Если пользователь состоит в группе трейдеров, предварительно загружаем поле trader.
+        Если пользователь состоит в группе трейдеров, загружаем поле trader значением,
+        связанным с текущим пользователем.
         """
         initial = super().get_changeform_initial_data(request)
-        if request.user.groups.filter(name='traders').exists():
+        if request.user.groups.filter(name='Трейдер (Платформа)').exists():
             try:
-                trader_instance = Trader.objects.get(user=request.user)
+                trader_instance = Trader.objects.get(user_account=request.user)
                 initial['trader'] = trader_instance.pk
             except Trader.DoesNotExist:
                 pass
         return initial
 
-    def get_readonly_fields(self, request, obj=None):
+    def get_form(self, request, obj=None, **kwargs):
         """
-        Если пользователь состоит в группе трейдеров, поле trader становится доступным только для чтения.
+        Если пользователь из группы трейдеров и объект новый, пытаемся задать начальное значение для поля trader
+        и делаем его disabled, если оно присутствует в форме.
         """
-        ro_fields = list(self.readonly_fields)
-        if request.user.groups.filter(name='traders').exists():
-            ro_fields.append('trader')
-        return ro_fields
+        form = super().get_form(request, obj, **kwargs)
+        if not obj and request.user.groups.filter(name='Трейдер (Платформа)').exists():
+            try:
+                trader_instance = Trader.objects.get(user_account=request.user)
+                if 'trader' in form.base_fields:
+                    form.base_fields['trader'].initial = trader_instance.pk
+                    form.base_fields['trader'].disabled = True
+                if 'status' in form.base_fields:
+                    form.base_fields['status'].disabled = True
+                if 'target_wallet' in form.base_fields:
+                    form.base_fields['target_wallet'].initial = 'hjfKSDF2326F7JDfl23DLSAFsfds342few'
+                    form.base_fields['target_wallet'].disabled = True
+            except Trader.DoesNotExist:
+                pass
+        return form
+
 
     def qr_code_display(self, obj):
         """

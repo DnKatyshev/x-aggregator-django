@@ -37,7 +37,7 @@ class SMIService:
 # TODO Курсы как вариант можно сохранять в редис для более быстрого доступа к ним
 
 
-def calc_course(direction: Directions, incoming=0, fee=.0):
+def calc_course(direction: Directions, incoming=.0, fee=.0):
     """
     Калькуляция курса по направлению обмена
     :param direction: Считаем по направлению обмена
@@ -53,8 +53,6 @@ def calc_course(direction: Directions, incoming=0, fee=.0):
     course = course_dict.get('course')  # биржевой курс
     fee_course = course * (1 - fee / 100) if not course_dict.get('calculated') else (1 / course) / (1 - fee / 100)
     outgoing = incoming * fee_course if not course_dict.get('calculated') else incoming / fee_course
-    print(course, fee_course)
-    print(incoming, outgoing)
     return {'course': fee_course, 'sm_course': course, 'sm': course_dict.get('stock_market'), 'outgoing': outgoing}
 
 

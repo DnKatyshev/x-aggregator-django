@@ -3,13 +3,22 @@ import random
 import base64
 import io
 import qrcode
+import hashlib
 
 from django.views import View
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
 
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
+from .models import Orders
+from .serializers import OrdersSerializer
+
+from MerchantApp.models import Merchant
+
 
 # Список кошельков для пополнения
 WALLET_LIST = [
@@ -20,6 +29,7 @@ WALLET_LIST = [
 
 
 class DepositCreateView(View):
+    # TODO Не используеться пока реализовано в админке
     """
     Вьюшка для создания депозита:
       - Принимает POST-запрос с полями: trader_id, amount, deposit_type.
@@ -34,9 +44,8 @@ class DepositCreateView(View):
             trader_id = data.get('trader_id')
             amount = data.get('amount')
             deposit_type = data.get('deposit_type')
-
             if not trader_id or amount is None or not deposit_type:
-                return JsonResponse({'status': 'error', 'message': 'Необходимые поля отсутствуют'}, status=400)
+                return JsonResponse({'status': 'error', 'message': 'Необходимые поля отсутствуют'}, status=status.HTTP_400_BAD_REQUEST)
 
             trader = get_object_or_404(Trader, pk=trader_id)
 
@@ -49,7 +58,6 @@ class DepositCreateView(View):
                 amount=amount,
                 deposit_type=deposit_type,
                 status=False,
-                # target_wallet будет установлен ниже
             )
             deposit.target_wallet = wallet_address
             deposit.save()
@@ -71,8 +79,53 @@ class DepositCreateView(View):
                 'deposit_id': str(deposit.id),
                 'wallet_address': wallet_address,
                 'qr_code': qr_base64  # можно отобразить в html как data:image/png;base64,qr_code
-            }, status=201)
+            }, status=status.HTTP_201_CREATED)
 
         except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CreateOrderView(APIView):
+    def post(self, request):
+        # Получаем данные из запроса
+        data = request.data
+
+        # Пример: проверяем наличие необходимых полей
+        required_fields = ['currency', 'merchant', 'invid', 'sum', 'bank', 'signature']
+        for field in required_fields:
+            if field not in data:
+                return Response({field: 'Обязательно для заполнения'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Получаем объект мерчанта
+        try:
+            merchant = Merchant.objects.get(id=data['merchant'])
+        except Merchant.DoesNotExist:
+            return Response({'merchant': 'Мерчант не найден'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Доступ к user_account
+        user_account = merchant.user_account
+
+        # Получаем api_key и login
+        api_key = user_account.api_key
+        login = user_account.login
+
+        # Проверяем подпись
+        signature_calculated = hashlib.sha256(f"{login}:{data['sum']}:{data['invid']}:{api_key}".encode()).hexdigest()
+        if signature_calculated != data['signature']:
+            return Response({'signature': 'Неверная сигнатура'}, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = OrdersSerializer(data=data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # Эндпоинт для просмотра истории заявок
+
+
+class OrderHistoryView(APIView):
+    def get(self, request):
+        orders = Orders.objects.all()
+        serializer = OrdersSerializer(orders, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 

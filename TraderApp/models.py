@@ -38,7 +38,7 @@ class Trader(models.Model):
 class TraderContract(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление обмена")
+    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     min_limit = models.FloatField(verbose_name="Минимальный лимит",
                                   help_text='Минимальная сумма, от которой будет приниматься заявка')
     max_limit = models.FloatField(verbose_name="Максимальный лимит",
