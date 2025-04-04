@@ -42,7 +42,8 @@ INSTALLED_APPS = [
     'UsersApp',
     'MerchantApp',
     'FinanceApp',
-    'TraderApp'
+    'TraderApp',
+    'drf_yasg',
 ]
 
 MIDDLEWARE = [

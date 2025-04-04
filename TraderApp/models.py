@@ -18,7 +18,7 @@ class Trader(models.Model):
 
     address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
     address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
-    
+
     # Метод сохранения с округлением значений баланса и вознаграждения
     def save(self, *args, **kwargs):
         if self.balance is not None:
@@ -168,29 +168,29 @@ class Deposit(models.Model):
 
 
 # Additional models
-class CredsTrader(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+# class CredsTrader(models.Model):
+#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
-    user_id = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-    phone_id = models.ForeignKey('TraderPhone', on_delete=models.CASCADE, verbose_name='Телефон трейдера')
+#     user_id = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
+#     phone_id = models.ForeignKey('TraderPhone', on_delete=models.CASCADE, verbose_name='Телефон трейдера')
 
-    card_number = models.CharField(max_length=16, blank=True, null=True, verbose_name='Номер карты')
-    method = models.CharField(max_length=255, verbose_name='Метод сделки')
-    bank = models.CharField(max_length=255, blank=True, null=True, verbose_name='Банк карты')
-    holder = models.CharField(max_length=255, blank=True, null=True, verbose_name='Инициалы держателя карты')
-    status = models.BooleanField(default=False, verbose_name='Активно?')
+#     card_number = models.CharField(max_length=16, blank=True, null=True, verbose_name='Номер карты')
+#     method = models.CharField(max_length=255, verbose_name='Метод сделки')
+#     bank = models.CharField(max_length=255, blank=True, null=True, verbose_name='Банк карты')
+#     holder = models.CharField(max_length=255, blank=True, null=True, verbose_name='Инициалы держателя карты')
+#     status = models.BooleanField(default=False, verbose_name='Активно?')
 
-    max_op = models.IntegerField(default=10, verbose_name='Максимальное кол-во сделок в один момент')
+#     max_op = models.IntegerField(default=10, verbose_name='Максимальное кол-во сделок в один момент')
 
-    country = models.CharField(max_length=50, verbose_name='Регион')
-    currency = models.CharField(max_length=50, verbose_name='Валюта')
+#     country = models.CharField(max_length=50, verbose_name='Регион')
+#     currency = models.CharField(max_length=50, verbose_name='Валюта')
 
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
+#     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+#     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
-    class Meta:
-        verbose_name = "Сущность данных карт трейдера"
-        verbose_name_plural = "Сущность данных карт трейдера"
+#     class Meta:
+#         verbose_name = "Сущность данных карт трейдера"
+#         verbose_name_plural = "Сущность данных карт трейдера"
 
 
 # Зачем нам эта модель, если мы можем добавить любое поле в модель Trader, чтобы фильтровать их?
