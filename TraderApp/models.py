@@ -12,10 +12,12 @@ class Trader(models.Model):
     # #Можно спросить у Даррела насчёт этого current_balance, frozen_balance, reward
     balance = models.FloatField(default=.00, verbose_name='Баланс трейдера в USDT')
     frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс трейдера')
-    # #Можно спросить у Даррела насчёт этого. Зачем сохранять награду в базе данных?
     reward = models.FloatField(default=0.00, verbose_name='Вознаграждение трейдера')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
+
+    address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
+    address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
 
     # Метод сохранения с округлением значений баланса и вознаграждения
     def save(self, *args, **kwargs):
@@ -54,6 +56,41 @@ class TraderContract(models.Model):
     def __str__(self):
         return f"{self.trader} - {self.direction}"
 
+# Модель для реквизитов трейдера
+class TraderDetails(models.Model):
+    id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор"
+    )
+    card_number = models.CharField(
+        max_length=255, verbose_name="Номер карты"
+    )  # Пример формата: XX-XXXX-XXXX-XXXX
+    fio = models.CharField(
+        max_length=255, verbose_name="ФИО"
+    )  # Фамилия Имя Отчество
+    phone_number = models.CharField(
+        max_length=20, verbose_name="Номер телефона"
+    )  # Формат: +7XXXXXXXXXX
+
+    is_details_active = models.BooleanField(
+        default=True, verbose_name="Активность реквизитов трейдера"
+    )
+    blocked_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Дата блокировки"
+    )  # Время блокировки, если реквизиты стали неактивными
+
+    created_at = models.DateTimeField(
+        auto_now_add=True, verbose_name="Дата создания"
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True, verbose_name="Дата обновления"
+    )
+
+    class Meta:
+        verbose_name = "Реквизиты трейдера"
+        verbose_name_plural = "Реквизиты трейдеров"
+
+    def __str__(self):
+        return f"{self.fio} ({self.phone_number})"
 
 # # Модель для настроек процента трейдера
 # class Settings(models.Model):
