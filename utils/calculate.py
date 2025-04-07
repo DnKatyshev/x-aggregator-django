@@ -56,7 +56,7 @@ def calc_course(direction: Directions, incoming=.0, fee=.0):
     return {'course': fee_course, 'sm_course': course, 'sm': course_dict.get('stock_market'), 'outgoing': outgoing}
 
 
-def calc_course_for_order(incoming: float, contract_merchant: MerchantContracts):
+def calc_course_for_order(incoming: float, contract_merchant: MerchantContracts) -> dict:
     symbol = Symbols.objects.get(left=contract_merchant.direction.give_away.asset, right=contract_merchant.direction.receive.asset)
     course_dict = SMIService().get_course(symbol=symbol, stock_market=contract_merchant.stock_market)[0]
     if not course_dict:
@@ -67,7 +67,7 @@ def calc_course_for_order(incoming: float, contract_merchant: MerchantContracts)
     outgoing = incoming * fee_course if not course_dict.get('calculated') else incoming / fee_course
     out_without_fee = incoming * course if not course_dict.get('calculated') else incoming / (1 / course)
     abs_fee = out_without_fee - outgoing
-    return {'outgoing': outgoing, 'abs_fee': abs_fee}
+    return {'outgoing': outgoing, 'abs_fee': abs_fee, 'sm_course': course}
 
 
 class CalcCourse:

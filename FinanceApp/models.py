@@ -21,19 +21,19 @@ class Orders(models.Model):
     trader = models.ForeignKey(Trader, blank=True, null=True, on_delete=models.CASCADE, verbose_name='Трейдер')
     incoming_amount = models.FloatField(verbose_name='Резерв входящей валюты')
     outgoing_amount = models.FloatField(verbose_name='Резерв исходящей валюты')
-    county = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
+    country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
     status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING, verbose_name='Статус заявки')
     rate = models.FloatField(default=.00, verbose_name='Курс')
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
+    invid = models.CharField(max_length=255, verbose_name='ИД ордера мерчанта', blank=True, null=True)
+    card = models.CharField(max_length=255, verbose_name='ИД карты', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
     commission = models.FloatField(default=.00, verbose_name='Общая комиссия',
                                    help_text='Общая комиссия за заявку в USDT')
     commission_trader = models.FloatField(default=.00, verbose_name='Комиссия трейдера',
                                           help_text='Комиссия за заявку в USDT')
-    commission_merchant = models.FloatField(default=.00, verbose_name='Комиссия мерчанта',
-                                            help_text='Комиссия за заявку в USDT')
-    commission_agent = models.FloatField(default=.00, verbose_name='Комиссия агента',
+    commission_agent = models.FloatField(default=.00, verbose_name='Комиссия агента', blank=True, null=True,
                                          help_text='Комиссия за заявку в USDT')
 
     class Meta:
