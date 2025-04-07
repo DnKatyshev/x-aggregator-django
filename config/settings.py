@@ -44,7 +44,7 @@ INSTALLED_APPS = [
     'FinanceApp',
     'TraderApp',
     'utils',
-    'AppealsApp'
+    'AppealsApp',
     'drf_yasg',
 ]
 

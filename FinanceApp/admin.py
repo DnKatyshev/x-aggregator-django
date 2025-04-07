@@ -17,6 +17,14 @@ class AppealInline(admin.TabularInline):
     fields = ['invoice', 'sum', 'user', 'status']
     readonly_fields = ['invoice']
 
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name__in=['Администратор', 'Support']).exists():
+            return qs
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
+            return qs.filter(user=request.user)
+        return qs
+
 @admin.register(Orders)
 class OrdersAdmin(admin.ModelAdmin):
     list_display = (
@@ -43,6 +51,17 @@ class OrdersAdmin(admin.ModelAdmin):
             "classes": ("collapse",)
         })
     )
+    inlines = [AppealInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name__in=['Администратор', 'Support']).exists():
+            return qs
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
+            return qs.filter(trader__user_account=request.user)
+        elif request.user.groups.filter(name="Мерчант").exists():
+            return qs.filter(merchant__user_account=request.user)
+        return qs
 
 
 @admin.register(Deposit)
@@ -117,21 +136,3 @@ class DepositAdmin(admin.ModelAdmin):
         return mark_safe(html)
 
     qr_code_display.short_description = "QR код кошелька"
-    list_display = [
-        'id', 'direction', 'merchant', 'trader', 'incoming_amount',
-        'outgoing_amount', 'county', 'status', 'rate',
-        'stock_market', 'created_at', 'updated_at'
-    ]
-    list_filter = ['status', 'merchant', 'direction']
-    search_fields = ['id', 'incoming_amount', 'outgoing_amount', 'county__name', 'status', 'rate']
-    inlines = [AppealInline]
-
-    def get_queryset(self, request):
-        qs = super().get_queryset(request)
-        if request.user.is_staff or request.user.groups.filter(name__in=['Администратор', 'Support']).exists():
-            return qs
-        elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
-            return qs.filter(trader=request.user)
-        elif request.user.groups.filter(name="Мерчант").exists():
-            return qs.filter(merchant=request.user)
-        return qs

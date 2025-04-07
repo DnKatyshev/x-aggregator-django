@@ -2,6 +2,7 @@ from django.db import models
 from FinanceApp.models import Orders
 from UsersApp.models import UserAccounts
 import uuid
+from datetime import datetime
 
 
 class File(models.Model):
@@ -24,6 +25,7 @@ class File(models.Model):
     type = models.CharField(max_length=10, choices=Type.choices)
     category = models.CharField(max_length=15, choices=Category.choices)
     side = models.CharField(max_length=10, choices=Side.choices)
+    created_datetime = models.DateTimeField(auto_now_add=True, null=True, blank=True)
 
     def __str__(self):
         return f"{self.get_type_display()} - {self.get_category_display()} ({self.get_side_display()})"
@@ -41,6 +43,7 @@ class Appeal(models.Model):
     user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="appeals")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     files = models.ManyToManyField("File", related_name="appeals", blank=True)
+    created_datetime = models.DateTimeField(auto_now_add=True, null=True)
 
     class Meta:
         verbose_name = "Аппеляция"

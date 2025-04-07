@@ -11,7 +11,7 @@ class FileAdmin(admin.ModelAdmin):
 class AppealsAdmin(admin.ModelAdmin):
     list_display = [
         'id', 'order', 'invoice', 'sum', 'user',
-        'status', 'files_list',
+        'status', 'files_list', "created_datetime"
     ]
     list_filter = ['status', 'order', 'sum', 'user']
     search_fields = ['id', 'order__id', 'invoice', 'sum', 'user__login', 'status']
@@ -19,7 +19,7 @@ class AppealsAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.is_staff or request.user.groups.filter(name__in=['Администратор', 'Support']).exists():
+        if request.user.groups.filter(name__in=['Администратор', 'Support']).exists():
             return qs
         elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(user=request.user)
