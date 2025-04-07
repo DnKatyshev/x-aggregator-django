@@ -16,20 +16,20 @@ class UserGroup(Group):
 
 class UserManager(BaseUserManager):
 
-    def create_user(self, login, password=None, **extra_fields):
-        if not login:
+    def create_user(self, username, password=None, **extra_fields):
+        if not username:
             raise ValueError('User must have a login')
 
-        user = self.model(login=login, **extra_fields)
+        user = self.model(username=username, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, login, password=None, **extra_fields):
+    def create_superuser(self, username, password=None, **extra_fields):
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_active', True)
-        return self.create_user(login, password, **extra_fields)
+        return self.create_user(username, password, **extra_fields)
 
 
 class UserAccounts(AbstractBaseUser, PermissionsMixin):
@@ -39,7 +39,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
     patronymic_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Отчество')
 
     api_key = models.CharField(max_length=255, blank=True, null=True, verbose_name='API ключ')
-    login = models.CharField(max_length=30, unique=True, verbose_name='Псевдоним')
+    username = models.CharField(max_length=30, unique=True, verbose_name='Псевдоним')
     email = models.CharField(max_length=64, blank=True, null=True, unique=True, verbose_name='Эл.почта')
     birthday = models.DateField(blank=True, null=True, verbose_name='День рождения')
 
@@ -66,11 +66,11 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
         related_query_name="user_accounts",
     )
 
-    USERNAME_FIELD = 'login' 
+    USERNAME_FIELD = 'username'
     REQUIRED_FIELDS = []
 
     def __str__(self):
-        return f'{self.login} - {self.email}'
+        return f'{self.username} - {self.email}'
 
     class Meta:
         verbose_name = 'Пользователь'

@@ -49,8 +49,9 @@ class Deposit(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, related_name="deposits", verbose_name="Трейдер")
     amount = models.FloatField(default=.00, verbose_name="Сумма пополнения USDT")
+    target_wallet = models.CharField(max_length=100, verbose_name="Кошелек для пополнения")
     deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
-    status = models.BooleanField(default=False, verbose_name="Статус пополнения")
+    status = models.BooleanField(default=False, verbose_name="Пополнено?")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
 
     class Meta:
@@ -67,3 +68,10 @@ class Withdraw(models.Model):
     amount = models.FloatField(verbose_name='Сумма')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
+
+    class Meta:
+        verbose_name = "Вывод средств мерчанта"
+        verbose_name_plural = "Выводы средств мерчантов"
+
+    def __str__(self):
+        return f"{self.id} - {self.status}"

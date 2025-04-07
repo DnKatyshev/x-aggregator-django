@@ -8,7 +8,7 @@ from utils.calculate import calc_course_for_order
 class MerchantAdmin(admin.ModelAdmin):
     list_display = ['id', 'user_account', 'title', 'balance', 'is_active', 'created_at', 'updated_at']
     list_filter = ['is_active']
-    search_fields = ['id', 'user_account__login', 'title']
+    search_fields = ['id', 'user_account__username', 'title']
 
 
 @admin.register(MerchantContracts)
