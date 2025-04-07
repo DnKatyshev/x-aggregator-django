@@ -14,7 +14,7 @@ from TraderApp.models import Trader
 class OrdersAdmin(admin.ModelAdmin):
     list_display = (
         "id", "direction", "merchant", "trader", "incoming_amount", "outgoing_amount",
-        "county", "status", "rate", "stock_market", "created_at", "updated_at"
+        "country", "status", "rate", "stock_market", "created_at", "updated_at"
     )
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
     search_fields = ("id", "merchant__user_account__username", "trader__user_account__username")
@@ -22,12 +22,11 @@ class OrdersAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "created_at", "updated_at")
     fieldsets = (
         ("Основная информация", {
-            "fields": ("direction", "merchant", "trader", "county", "status", "stock_market", "rate")
+            "fields": ("direction", "merchant", "trader", "country", "status", "stock_market", "rate")
         }),
         ("Финансовая информация", {
             "fields": (
-                "incoming_amount", "outgoing_amount", "commission", "commission_trader",
-                "commission_merchant", "commission_agent"
+                "incoming_amount", "outgoing_amount", "commission", "commission_trader", "commission_agent"
             ),
             "classes": ("collapse",)
         }),

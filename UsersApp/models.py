@@ -78,5 +78,5 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
     def save(self, *args, **kwargs):
         if not self.api_key:
             data = f"{self.id}:{settings.SECRET_KEY}".encode('utf-8')
-            self.hash_api_key = hashlib.sha256(data).hexdigest()
+            self.api_key = hashlib.sha256(data).hexdigest()
         super().save(*args, **kwargs)

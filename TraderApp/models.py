@@ -9,7 +9,6 @@ class Trader(models.Model):
     user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="trader",
                                      verbose_name="Пользователь")
     is_active = models.BooleanField(default=True, verbose_name='Активен?')
-    # #Можно спросить у Даррела насчёт этого current_balance, frozen_balance, reward
     balance = models.FloatField(default=.00, verbose_name='Баланс трейдера в USDT')
     frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс трейдера')
     reward = models.FloatField(default=0.00, verbose_name='Вознаграждение трейдера')
@@ -56,34 +55,19 @@ class TraderContract(models.Model):
     def __str__(self):
         return f"{self.trader} - {self.direction}"
 
+
 # Модель для реквизитов трейдера
 class TraderDetails(models.Model):
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор"
-    )
-    card_number = models.CharField(
-        max_length=255, verbose_name="Номер карты"
-    )  # Пример формата: XX-XXXX-XXXX-XXXX
-    fio = models.CharField(
-        max_length=255, verbose_name="ФИО"
-    )  # Фамилия Имя Отчество
-    phone_number = models.CharField(
-        max_length=20, verbose_name="Номер телефона"
-    )  # Формат: +7XXXXXXXXXX
-
-    is_details_active = models.BooleanField(
-        default=True, verbose_name="Активность реквизитов трейдера"
-    )
-    blocked_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="Дата блокировки"
-    )  # Время блокировки, если реквизиты стали неактивными
-
-    created_at = models.DateTimeField(
-        auto_now_add=True, verbose_name="Дата создания"
-    )
-    updated_at = models.DateTimeField(
-        auto_now=True, verbose_name="Дата обновления"
-    )
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор")
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
+    card_number = models.CharField(max_length=255, verbose_name="Номер карты",
+                                   help_text='Пример формата: XXXX XXXX XXXX XXXX')
+    fio = models.CharField(max_length=255, verbose_name="ФИО")
+    phone_number = models.CharField(max_length=20, verbose_name="Номер телефона", help_text='Формат: +7XXXXXXXXXX')
+    is_details_active = models.BooleanField(default=True, verbose_name="Активность реквизитов трейдера")
+    blocked_at = models.DateTimeField(null=True, blank=True, verbose_name="Дата блокировки")  # Время блокировки, если реквизиты стали неактивными
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     class Meta:
         verbose_name = "Реквизиты трейдера"

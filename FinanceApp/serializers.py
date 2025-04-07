@@ -1,8 +1,138 @@
 from rest_framework import serializers
+
+from MainApp.models import Directions, Currencies, Banks, Countries
+from MerchantApp.models import MerchantContracts
+from TraderApp.models import TraderContract
+from utils.calculate import calc_course_for_order
 from .models import Orders
 
 
-class OrdersSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Orders
-        fields = '__all__'
+class OrdersSerializer(serializers.Serializer):
+    currency = serializers.CharField(required=False, write_only=True, allow_blank=False)
+    merchant = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    sum = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    bank = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    operation = serializers.CharField(required=False, write_only=True, allow_blank=False)
+    card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+
+    def create(self, validated_data):
+        currency = validated_data.get('currency', 'RUB')
+        bank = validated_data.get('bank')
+        operation = validated_data.get('operation', 'Пополнение')
+        sum_value = validated_data.get('sum')
+        merchant = validated_data.get('merchant')
+
+        # Определяем контракт мерчанта
+        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
+        contracts_count = merchant_contracts.count()
+        if contracts_count == 0:
+            raise serializers.ValidationError('Контракт мерчанта не найден')
+        elif contracts_count == 1:
+            contract = merchant_contracts.first()
+            if not self._is_valid_contract(contract, currency, bank, operation):
+                raise serializers.ValidationError('Валюта или банк не соответствует контракту')
+        else:
+            contract = None
+            for con in merchant_contracts:
+                if self._is_valid_contract(con, currency, bank, operation):
+                    contract = con
+                    break
+            if not contract:
+                raise serializers.ValidationError('Контракт мерчанта не найден')
+
+        # Вычисляем исходящую сумму
+        incoming_amount = float(sum_value)
+        calc_data = calc_course_for_order(incoming_amount, contract)
+        outgoing_amount = calc_data['outgoing']
+
+        # Получаем данные для ордера
+        trader_contract = TraderContract.objects.filter(direction=contract.direction).first()  # TODO: улучшить выборку
+        order_data = {
+            'direction': contract.direction,
+            'merchant': contract.merchant,
+            'trader': trader_contract.trader,
+            'incoming_amount': incoming_amount,
+            'outgoing_amount': outgoing_amount,
+            'country': Countries.objects.get(code='RUS'),  # TODO: определить страну по контракту или активу
+            'rate': calc_data['sm_course'],
+            'stock_market': contract.stock_market,
+            'invid': validated_data.get('invid'),
+            'card': validated_data.get('card', ''),
+            'commission': calc_data['abs_fee'],
+            'commission_trader': calc_data['abs_fee'] * (trader_contract.fee * 0.1),
+            'commission_agent': 0  # TODO: добавить расчет комиссии агента
+        }
+
+        # Создаем и возвращаем новый ордер
+        order = Orders.objects.create(**order_data)
+        return order
+
+    @staticmethod
+    def _is_valid_contract(contract, currency, bank, operation):
+        """
+        Проверяет, соответствует ли контракт заданной валюте и банку в зависимости от операции.
+        """
+        if operation == 'Пополнение':
+            valid_currency = (
+                    contract.direction.give_away.asset.code == currency or
+                    contract.direction.receive.asset.code == 'USDT'
+            )
+            valid_bank = contract.direction.give_away.bank.code == bank
+        elif operation == 'Вывод':
+            valid_currency = (
+                    contract.direction.receive.asset.code == currency or
+                    contract.direction.give_away.asset.code == 'USDT'
+            )
+            valid_bank = contract.direction.receive.bank.code == bank
+        else:
+            raise serializers.ValidationError('Неподдерживаемая операция')
+        return valid_currency and valid_bank
+
+
+class BasicOrdersSerializer(serializers.Serializer):
+    contract = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    sum = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+
+    def create(self, validated_data):
+        contract = validated_data.get('contract')
+        incoming_amount = validated_data.get('sum')
+        merchant = validated_data.get('merchant')
+
+        # Определяем контракт мерчанта
+        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
+        match merchant_contracts.count():
+            case 0:
+                raise serializers.ValidationError('Контракт мерчанта не найден')
+            case 1:
+                contract = merchant_contracts.first()
+
+        # Вычисляем исходящую сумму
+        calc_data = calc_course_for_order(float(incoming_amount), contract)
+        outgoing_amount = calc_data['outgoing']
+
+        # Получаем данные для ордера
+        trader_contract = TraderContract.objects.filter(direction=contract.direction).first()  # TODO: улучшить выборку
+        order_data = {
+            'direction': contract.direction,
+            'merchant': contract.merchant,
+            'trader': trader_contract.trader,
+            'incoming_amount': incoming_amount,
+            'outgoing_amount': outgoing_amount,
+            'country': Countries.objects.get(code='RUS'),  # TODO: определить страну по контракту или активу
+            'rate': calc_data['sm_course'],
+            'stock_market': contract.stock_market,
+            'invid': validated_data.get('invid'),
+            'card': validated_data.get('card', ''),
+            'commission': calc_data['abs_fee'],
+            'commission_trader': calc_data['abs_fee'] * (trader_contract.fee * 0.1),
+            'commission_agent': 0  # TODO: добавить расчет комиссии агента
+        }
+
+        # Создаем и возвращаем новый ордер
+        order = Orders.objects.create(**order_data)
+        return order
