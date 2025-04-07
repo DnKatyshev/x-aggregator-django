@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'FinanceApp',
     'TraderApp',
     'utils',
+    'AppealsApp'
 ]
 
 MIDDLEWARE = [
@@ -89,7 +90,7 @@ DATABASES = {
         'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
         'PORT': os.getenv('POSTGRES_PORT', '5432'),
     }
-} if ENV_TYPE != 'devolopment' else {
+} if ENV_TYPE != 'development' else {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
