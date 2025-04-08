@@ -46,12 +46,16 @@ class Orders(models.Model):
 
 class Deposit(models.Model):
     dep_choices = [("insurance", "Страховой"), ("working", "Рабочий")]
+    STATUS_CHOICES = [
+        ('not_paid', 'Не оплачен'),
+        ('paid', 'Оплачен'),
+    ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, related_name="deposits", verbose_name="Трейдер")
     amount = models.FloatField(default=.00, verbose_name="Сумма пополнения USDT")
-    target_wallet = models.CharField(max_length=100, verbose_name="Кошелек для пополнения")
+    wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька")
     deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
-    status = models.BooleanField(default=False, verbose_name="Пополнено?")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='not_paid', verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
 
     class Meta:
@@ -59,8 +63,8 @@ class Deposit(models.Model):
         verbose_name_plural = "Пополнения трейдеров"
 
     def __str__(self):
-        return f"{self.id} - {self.status}"
-
+        return f"{self.id} - {self.status} - {self.trader}"
+    
 
 class Withdraw(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

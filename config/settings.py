@@ -84,9 +84,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
-        'NAME': os.getenv('POSTGRES_NAME', 'postgres'),
-        'USER': os.getenv('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'password'),
+        'NAME': os.getenv('POSTGRES_NAME', 'agregator'),
+        'USER': os.getenv('POSTGRES_USER', 'monikazakaryan'),
+        'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'Insomnia.901'),
         'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
         'PORT': os.getenv('POSTGRES_PORT', '5432'),
     }
@@ -210,3 +210,10 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
 URL_SMI = os.getenv('URL_SMI', 'http://localhost:8000')
+
+# CELERY_BEAT_SCHEDULE = {
+#     'check-deposit-payments-every-minute': {
+#         'task': 'FinanceApp.tasks.check_deposit_payments',
+#         'schedule': 60.0,  # запуск раз в минуту
+#     },
+# }

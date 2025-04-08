@@ -1,7 +1,22 @@
 from celery import shared_task
 from django.db import transaction
-
 from .models import Deposit
+from utils.tron_service import check_wallet_deposit
+
+@shared_task
+def check_deposit_payments():
+    """
+    Celery-задача, которая раз в минуту проверяет пополнения кошельков трейдеров.
+    
+    Ищет все депозиты со статусом 'не оплачен' и проверяет, поступила ли соответствующая сумма.
+    При обнаружении пополнения статус депозита обновляется на 'оплачен'.
+    """
+    deposits = Deposit.objects.filter(status='not_paid')
+    for deposit in deposits:
+        if check_wallet_deposit(deposit.wallet_address, deposit.amount):
+            deposit.status = 'paid'
+            deposit.save()
+            print(f"Пополнение найдено и статус обновлен для депозита ID: {deposit.id}")
 
 
 def simulate_tron_deposit_check(wallet_address, expected_amount):
