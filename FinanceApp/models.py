@@ -44,6 +44,12 @@ class Orders(models.Model):
         return f'{self.incoming_amount}{self.direction.give_away.name} -> {self.outgoing_amount}{self.direction.receive.name}'
 
 
+# @receiver(post_save, sender=Deposit)
+# def start_check_deposit_task(sender, instance, created, **kwargs):
+#     if created and instance.status == 'not_paid':
+#         # Запускаем задачу проверки сразу после создания депозита.
+#         check_deposit_payment_for_deposit.apply_async(args=[instance.id], countdown=10)
+
 class Deposit(models.Model):
     dep_choices = [("insurance", "Страховой"), ("working", "Рабочий")]
     STATUS_CHOICES = [
