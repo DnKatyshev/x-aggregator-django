@@ -1,68 +1,88 @@
+import requests
 from tronpy import Tron
-from tronpy.exceptions import TronError
+from tronpy.providers import HTTPProvider
 
 def check_wallet_deposit(wallet_address, expected_amount, min_confirmations=3):
     """
-    Функция для проверки пополнения кошелька в сети Tron (для USDT).
-
+    Функция для проверки пополнения кошелька в сети Tron (для USDT) через TronGrid API с логированием.
+    
     :param wallet_address: Адрес кошелька, который нужно проверить.
     :param expected_amount: Ожидаемая сумма, которая должна поступить (в USDT).
     :param min_confirmations: Минимальное количество подтверждений для транзакции.
-    :return: True, если найдена транзакция с указанной суммой и количеством подтверждений, иначе False.
+    :return: True, если найдена транзакция с указанной суммой и нужным числом подтверждений, иначе False.
     """
-    tron = Tron()
-
+    print("Используем TronGrid API Key для создания клиента Tron...")
+    client = Tron(HTTPProvider(api_key="c18c867b-e173-476c-9e41-5a4b45fa19e3"))
+    
+    api_url = f"https://api.trongrid.io/v1/accounts/{wallet_address}/transactions/trc20"
+    params = {
+        'limit': 200,
+        'only_confirmed': True,
+    }
+    
+    print(f"Формируем запрос к TronGrid API для адреса: {wallet_address}")
+    print(f"URL запроса: {api_url}")
+    print("Параметры запроса:", params)
+    
     try:
-        # Получаем последний номер блока
-        latest_block = tron.get_latest_block_number()
-        print(f"Последний номер блока: {latest_block}")  # Логируем номер последнего блока
+        response = requests.get(api_url, params=params)
+        print("Ответ от TronGrid API получен, статус:", response.status_code)
+        if response.status_code != 200:
+            print(f"Ошибка API TronGrid: статус {response.status_code}")
+            return False
+        
+        data = response.json()
+        transactions = data.get("data", [])
+        print(f"Найдено транзакций: {len(transactions)}")
+        if not transactions:
+            print("Транзакций не найдено.")
+            return False
+        
+        try:
+            latest_block = client.get_latest_block_number()
+            print(f"Последний номер блока: {latest_block}")
+        except Exception as e:
+            print(f"Ошибка при получении последнего номера блока. Проверьте API ключ. Детали ошибки: {e}")
+            return False
+        
+        for tx in transactions:
+            tx_id = tx.get("transaction_id")
+            print(f"\nПроверка транзакции: {tx_id}")
+            
+            try:
+                # Получаем сумму транзакции и конвертируем из Sun в USDT
+                tx_amount_sun = int(tx.get("value", 0))
+                tx_amount = tx_amount_sun / 1_000_000
+            except (TypeError, ValueError):
+                print("Ошибка при преобразовании суммы транзакции.")
+                continue
 
-        # Проверяем транзакции в последних блоках
-        for block_number in range(latest_block, latest_block - 10, -1):  # Проверяем последние 10 блоков
-            print(f"Проверка блока: {block_number}")  # Логируем проверяемый блок
-            block = tron.get_block(block_number)
-            transactions = block.get('transactions', [])
-            print(f"Найдено транзакций в блоке {block_number}: {len(transactions)}")  # Логируем количество транзакций в блоке
+            # Пробуем получить номер блока из ответа API
+            tx_block_number = int(tx.get("block", 0))
+            # Если номер блока равен 0, запрашиваем информацию о транзакции через Tronpy
+            if tx_block_number == 0:
+                print("Номер блока транзакции равен 0, пытаемся получить информацию через get_transaction_info...")
+                try:
+                    tx_info = client.get_transaction_info(tx_id)
+                    tx_block_number = int(tx_info.get("blockNumber", 0))
+                    print(f"Получен номер блока через get_transaction_info: {tx_block_number}")
+                except Exception as e:
+                    print(f"Ошибка при получении информации о транзакции: {e}")
+                    continue
 
-            for tx in transactions:
-                # Логируем информацию о транзакции
-                print(f"Проверка транзакции: {tx.get('txID')}")
-                
-                if tx.get('raw_data', {}).get('contract', [{}])[0].get('type') == 'TriggerSmartContract':
-                    contract = tx.get('raw_data', {}).get('contract', [{}])[0]
-                    parameter_value = contract.get('parameter', {}).get('value', {})
-                    
-                    # Логируем информацию о контракте и параметрах
-                    print(f"Контракт: {parameter_value.get('contract_address')}")
-                    print(f"Сумма транзакции: {parameter_value.get('amount', 0)}")
-
-                    if parameter_value.get('contract_address') == 'USDT_CONTRACT_ADDRESS':  # Указываем адрес контракта USDT
-                        try:
-                            amount = float(parameter_value.get('amount', 0))
-                        except (TypeError, ValueError):
-                            print("Ошибка при получении суммы транзакции.")  # Логируем ошибку при получении суммы
-                            continue  # Если не удалось получить сумму, пропускаем транзакцию
-
-                        # Получаем номер блока, в котором записана транзакция
-                        block_number = tx.get('blockNumber')
-                        confirmations = latest_block - block_number + 1 if block_number is not None else 0
-                        print(f"Количество подтверждений: {confirmations}")  # Логируем количество подтверждений
-
-                        # Если сумма совпадает и количество подтверждений удовлетворяет условию
-                        if amount == expected_amount and confirmations >= min_confirmations:
-                            print(f"Найдена транзакция: {tx}")  # Логируем найденную транзакцию
-                            return True
-
-        return False  # Если ни одна транзакция не соответствует условиям
-
-    except Exception as e:
-        print(f"Ошибка при вызове API Tron: {e}")  # Логируем ошибку при вызове API
+            confirmations = latest_block - tx_block_number + 1 if tx_block_number else 0
+            print(f"Сумма транзакции: {tx_amount} USDT")
+            print(f"Номер блока транзакции: {tx_block_number}")
+            print(f"Подтверждений: {confirmations}")
+            
+            # Сравнение сумм с учетом округления до 4 знаков после запятой
+            if abs(round(tx_amount, 4) - round(expected_amount, 4)) < 0.0001 and confirmations >= min_confirmations:
+                print(f"Найдена нужная транзакция: {tx}")
+                return True
+        
+        print("Подходящая транзакция не найдена среди полученных данных.")
         return False
-
-
-# # Пример запуска функции (для тестирования):
-# if __name__ == '__main__':
-#     test_wallet = "TXXXXXXXXXXXXXXXXXXXXXXXXXX"  # замените на реальный адрес кошелька
-#     test_amount = 100.0  # ожидаемая сумма в TRX
-#     result = check_wallet_deposit(test_wallet, test_amount)
-#     print("Результат проверки:", result)
+    
+    except Exception as e:
+        print(f"Ошибка при вызове API TronGrid: {e}")
+        return False

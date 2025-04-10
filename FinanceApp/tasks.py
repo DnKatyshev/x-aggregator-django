@@ -52,16 +52,6 @@ def check_deposit_payment_for_deposit(deposit_id):
         # Если пополнения нет, повторно вызываем задачу через 60 секунд.
         check_deposit_payment_for_deposit.apply_async(args=[deposit_id], countdown=60)
 
-def simulate_tron_deposit_check(wallet_address, expected_amount):
-    """
-    Симуляция проверки поступления средств.
-    В реальной интеграции нужно подключаться к TRON API для проверки транзакций.
-    Здесь возвращается True случайным образом для демонстрации.
-    """
-    import random
-    return random.choice([False, False, True])  # шанс получения средств
-
-
 @shared_task(bind=True)
 def check_deposit_task(self, deposit_id):
     try:
@@ -72,7 +62,7 @@ def check_deposit_task(self, deposit_id):
             return
 
         # Проверка поступления средств (симуляция)
-        funds_arrived = simulate_tron_deposit_check(deposit.target_wallet, deposit.amount)
+        funds_arrived = check_wallet_deposit(deposit.target_wallet, deposit.amount)
 
         if funds_arrived:
             with transaction.atomic():
