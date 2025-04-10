@@ -1,10 +1,110 @@
+import logging
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.decorators import api_view
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 import requests
 from .models import TraderDetails, TraderContract, Directions, Trader
+from .serializer import TraderDetailsSerializer
 
+logger = logging.getLogger(__name__)
+
+
+class TraderDetailsViewSet(viewsets.ViewSet):
+    """
+    API для массового получения и обновления реквизитов трейдера.
+
+    **GET /trader-details/**
+    Возвращает все активные реквизиты трейдера.
+
+    **PUT /trader-details/**
+    Принимает массив реквизитов с валютой, переданной в виде кода.
+    - Если объект содержит поле `id` и соответствует активному реквизиту, то он обновляется.
+    - Если поле `id` отсутствует, создаётся новый реквизит.
+    - Если в реквизите присутствуют лишние поля, они логируются и не сохраняются.
+    - Реквизиты, ранее активные, но не указанные в запросе (по id), деактивируются.
+    """
+
+    def get_queryset(self):
+        # Предполагается, что к объекту трейдера можно обратиться через request.user.trader
+        trader = self.request.user.trader
+        return TraderDetails.objects.filter(trader=trader, is_details_active=True)
+
+    def list(self, request):
+        """
+        Получение списка активных реквизитов трейдера.
+        """
+        qs = self.get_queryset()
+        serializer = TraderDetailsSerializer(qs, many=True)
+        return Response(serializer.data)
+
+    @swagger_auto_schema(
+        request_body=TraderDetailsSerializer(many=True),
+        responses={200: "Ответ содержит списки добавленных, обновлённых и не сохранённых реквизитов"}
+    )
+    def update(self, request):
+        """
+        Массовое создание реквизитов трейдера.
+
+        Обработка:
+          - Все объекты в запросе воспринимаются как новые (id никогда не передаётся).
+          - Для каждого элемента выполняется валидация, требующая наличие хотя бы одного из полей:
+            card_number, phone_number или extra_field.
+          - Если элемент проходит валидацию, создаётся новый реквизит, а если нет – возвращается ошибка для этого элемента.
+          - Лишние поля логируются, но не сохраняются.
+          - После обработки новых записей, все ранее активные реквизиты, которых нет среди новых, деактивируются.
+
+        **Пример запроса (PUT):**
+        ```json
+        [
+            {
+                "currency": "RUB",
+                "card_number": "1234 5678 9012 3456",
+                "fio": "Иванов Иван Иванович",
+                "extra_field": "Дополнительные данные"
+            },
+            {
+                "currency": "USD",
+                "fio": "Петров Петр Петрович",
+                "phone_number": "+71234567890"
+            }
+        ]
+        ```
+        """
+        trader = self.request.user.trader
+        payload = request.data
+
+        added = []
+        failed = []
+        new_ids = []
+        # Получаем список изначально активных записей для последующей деактивации
+        old_active_qs = self.get_queryset()
+        old_ids = list(old_active_qs.values_list('id', flat=True))
+
+        with transaction.atomic():
+            for item in payload:
+                serializer = TraderDetailsSerializer(data=item, context={'trader': trader})
+                if serializer.is_valid():
+                    instance = serializer.save()
+                    added.append(serializer.data)
+                    new_ids.append(instance.id)
+                else:
+                    failed.append({"item": item, "error": serializer.errors})
+            # Деактивируем ранее активные реквизиты, которых нет среди вновь созданных
+            TraderDetails.objects.filter(trader=trader, is_details_active=True).exclude(id__in=new_ids).update(
+                is_details_active=False,
+                blocked_at=timezone.now()
+            )
+
+        response_data = {
+            "added": added,
+            "failed": failed
+        }
+        return Response(response_data, status=status.HTTP_200_OK)
 # Эндпоинт для передачи реквизитов трейдера по нужному направлению
 @swagger_auto_schema(
     method='get',
@@ -27,7 +127,7 @@ from .models import TraderDetails, TraderContract, Directions, Trader
                 "application/json": [
                     {
                         "fio": "Иванова Мария Ивановна",
-                        "card_number": "12-3456-7890-1234",
+                        "card_number": "4212-3456-7890-1234",
                         "phone_number": "+79001234567"
                     }
                 ]

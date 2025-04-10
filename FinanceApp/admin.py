@@ -35,6 +35,17 @@ class OrdersAdmin(admin.ModelAdmin):
             "classes": ("collapse",)
         })
     )
+    merchant_fieldsets = (
+        (None, {
+            "fields": (
+                "created_at", "updated_at",
+                "status", "requisite", "incoming_amount", "outgoing_amount"
+            )
+        }),
+    )
+    merchant_list_display = (
+        "created_at", "updated_at", "status", "requisite", "incoming_amount", "outgoing_amount"
+    )
 
     def get_readonly_fields(self, request, obj=None):
         # Если объект уже существует и его статус "завершено" (confirmed), делаем все поля только для чтения.
@@ -46,6 +57,34 @@ class OrdersAdmin(admin.ModelAdmin):
         if obj and obj.status == Orders.Status.COMPLETED:
             return False
         return super().has_delete_permission(request, obj=obj)
+
+    def get_fieldsets(self, request, obj=None):
+        """
+        Возвращаем поле(ы) для отображения в зависимости от принадлежности пользователя к группе Мерчант.
+        """
+        if request.user.groups.filter(name='Мерчант').exists():
+            return self.merchant_fieldsets
+        return super().get_fieldsets(request, obj)
+
+    def get_list_display(self, request):
+        """
+        Если пользователь из группы Мерчант — возвращаем упрощённый набор полей для списка объектов.
+        """
+        if request.user.groups.filter(name='Мерчант').exists():
+            return self.merchant_list_display
+        return super().get_list_display(request)
+
+    def get_queryset(self, request):
+        """
+        Фильтруем queryset так, чтобы пользователь из группы merchant видел только свои сделки.
+        Остальные пользователи видят все сделки.
+        """
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name='Мерчант').exists():
+            qs = qs.filter(merchant=request.user.merchant)
+        if request.user.groups.filter(name='Трейдер (Платформа)').exists():
+            qs = qs.filter(trader=request.user.trader)
+        return qs
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
