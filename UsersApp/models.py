@@ -10,6 +10,7 @@ from config import settings
 
 class UserGroup(Group):
     class Meta:
+        proxy = True
         verbose_name = 'Группа'
         verbose_name_plural = 'Группы'
 
@@ -52,7 +53,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
                                    help_text='Позволяет пользоваться Django админкой')
 
     groups = models.ManyToManyField(
-        Group,
+        UserGroup,
         verbose_name='Группы',
         blank=True,
         related_name="user_accounts_groups",

@@ -2,27 +2,27 @@ import base64
 import io
 
 import qrcode
-from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
 
 from FinanceApp.models import Orders, Deposit
-from TraderApp.models import Trader
+from FinanceApp.utils import order_deadlines
+from MerchantApp.models import MerchantContracts
+from TraderApp.models import Trader, TraderContract
+from utils.calculate import calc_course_for_order
 
 
 @admin.register(Orders)
 class OrdersAdmin(admin.ModelAdmin):
-    list_display = (
-        "id", "direction", "merchant", "trader", "incoming_amount", "outgoing_amount",
-        "country", "status", "rate", "stock_market", "created_at", "updated_at"
-    )
+    list_display = ("id", "direction", "merchant", "trader", "incoming_amount", "outgoing_amount", "country", "status",
+                    "created_at", "updated_at")
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
     search_fields = ("id", "merchant__user_account__username", "trader__user_account__username")
     ordering = ("-created_at",)
     readonly_fields = ("id", "created_at", "updated_at")
     fieldsets = (
         ("Основная информация", {
-            "fields": ("direction", "merchant", "trader", "country", "status", "stock_market", "rate")
+            "fields": ("direction", "merchant", "trader", "country", "status", "stock_market", "rate", "requisite")
         }),
         ("Финансовая информация", {
             "fields": (
@@ -31,11 +31,42 @@ class OrdersAdmin(admin.ModelAdmin):
             "classes": ("collapse",)
         }),
         ("Системные данные", {
-            "fields": ("id", "created_at", "updated_at"),
+            "fields": ("id", "created_at", "updated_at", 'merchant_deadline', 'trader_deadline'),
             "classes": ("collapse",)
         })
     )
 
+    def get_readonly_fields(self, request, obj=None):
+        # Если объект уже существует и его статус "завершено" (confirmed), делаем все поля только для чтения.
+        if obj and obj.status == Orders.Status.COMPLETED:
+            return [field.name for field in self.model._meta.fields]
+        return super().get_readonly_fields(request, obj=obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj and obj.status == Orders.Status.COMPLETED:
+            return False
+        return super().has_delete_permission(request, obj=obj)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if {'merchant_deadline', 'trader_deadline'}.intersection(form.changed_data):
+            order_deadlines(obj)
+        if {'incoming_amount'}.intersection(form.changed_data):
+            # решение временное нужен нормальный единый калькулятор
+            contract = MerchantContracts.objects.filter(merchant=obj.merchant, direction=obj.direction).first()
+            trader_contract = TraderContract.objects.filter(trader=obj.trader, direction=obj.direction).first()
+            fee_course = obj.rate * (1 - contract.fee / 100) if obj.rate > 1 else (1 / obj.rate) / (1 - contract.fee / 100)
+            outgoing = obj.incoming_amount * fee_course if obj.rate > 1 else obj.incoming_amount / fee_course
+            out_without_fee = obj.incoming_amount * obj.rate if obj.rate > 1 else obj.incoming_amount / (1 / obj.rate)
+            abs_fee = out_without_fee - outgoing
+            obj.outgoing_amount = outgoing
+            obj.commission = abs_fee
+            obj.commission_trader = abs_fee * trader_contract.fee * 0.1
+            obj.save()
+        if {'status'}.intersection(form.changed_data) and obj.status == Orders.Status.COMPLETED:
+            obj.completed()
+        if {'status'}.intersection(form.changed_data) and obj.status == Orders.Status.CANCELED:
+            obj.canceled()
 
 @admin.register(Deposit)
 class DepositAdmin(admin.ModelAdmin):

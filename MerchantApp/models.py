@@ -25,11 +25,6 @@ class Merchant(models.Model):
         verbose_name = "Мерчант"
         verbose_name_plural = "Мерчанты"
 
-    def save(self, *args, **kwargs):
-        if self.balance is not None:
-            self.balance = round(self.balance, 6)
-        super().save(*args, **kwargs)
-
 
 class MerchantContracts(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -50,4 +45,4 @@ class MerchantContracts(models.Model):
         verbose_name_plural = "Контракты мерчантов"
 
     def __str__(self):
-        return f'{self.merchant}{self.direction}'
+        return f'{self.merchant} {self.direction}'

@@ -4,21 +4,21 @@ from django.db import models
 
 from MainApp.models import Directions, Countries, StockMarkets
 from MerchantApp.models import Merchant
-from TraderApp.models import Trader
+from TraderApp.models import Trader, TraderDetails
 
 
 class Orders(models.Model):
     class Status(models.TextChoices):
-        PENDING = 'pending'
-        COMPLETED = 'confirmed'
-        EXPIRED = 'expired'
-        DISPUTE = 'dispute'
-        CANCELED = 'canceled'
+        PENDING = ('pending', '⚪ новая')
+        COMPLETED = ('confirmed', '✅ завершено')
+        DISPUTE = ('dispute', '📢 спор')
+        CANCELED = ('canceled', '🔴 отменено')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
     trader = models.ForeignKey(Trader, blank=True, null=True, on_delete=models.CASCADE, verbose_name='Трейдер')
+    requisite = models.ForeignKey(TraderDetails, blank=True, null=True, on_delete=models.CASCADE, verbose_name='Реквизиты')
     incoming_amount = models.FloatField(verbose_name='Резерв входящей валюты')
     outgoing_amount = models.FloatField(verbose_name='Резерв исходящей валюты')
     country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
@@ -26,7 +26,7 @@ class Orders(models.Model):
     rate = models.FloatField(default=.00, verbose_name='Курс')
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
     invid = models.CharField(max_length=255, verbose_name='ИД ордера мерчанта', blank=True, null=True)
-    card = models.CharField(max_length=255, verbose_name='ИД карты', blank=True, null=True)
+    card = models.CharField(max_length=255, verbose_name='Номер карты', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
     commission = models.FloatField(default=.00, verbose_name='Общая комиссия',
@@ -35,13 +35,58 @@ class Orders(models.Model):
                                           help_text='Комиссия за заявку в USDT')
     commission_agent = models.FloatField(default=.00, verbose_name='Комиссия агента', blank=True, null=True,
                                          help_text='Комиссия за заявку в USDT')
+    merchant_deadline = models.PositiveSmallIntegerField(default=15, verbose_name='Время для мерчанта (в минутах)')
+    trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name='Общее время жизни заявки (в минутах)')
+    merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name='ID задачи для мерчанта')
+    trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name='ID задачи для трейдера')
+
 
     class Meta:
         verbose_name = "Заявка на обмен"
         verbose_name_plural = "Заявки на обмен"
 
     def __str__(self):
-        return f'{self.incoming_amount}{self.direction.give_away.name} -> {self.outgoing_amount}{self.direction.receive.name}'
+        return f'{self.incoming_amount} {self.direction.give_away.name} 🡆 {self.outgoing_amount} {self.direction.receive.name}'
+
+    def completed(self):
+        """
+        Списание средств трейдера, зачисление средств мерчанту и начисления вознаграждений
+        :return:
+        """
+        self.status = self.Status.COMPLETED
+        self.save()
+        self.trader.frozen_balance -= self.outgoing_amount + self.commission
+        self.trader.reward += self.commission_trader
+        self.trader.save()
+        self.merchant.balance += self.outgoing_amount
+        self.merchant.save()
+        # self.agant.reward += self.commission_agent
+        # self.agant.save()
+        return
+
+    def canceled(self):
+        """
+        Зачисление средств замороженых обратно трейдеру по сделке
+        :return:
+        """
+        self.status = self.Status.CANCELED
+        self.save()
+        self.trader.frozen_balance -= self.outgoing_amount + self.commission
+        self.trader.balance += self.outgoing_amount + self.commission
+        self.trader.save()
+        return
+
+    def pending(self):
+        """
+        Заморозка средств трейдера по сделке
+        :return:
+        """
+        self.status = self.Status.PENDING
+        self.save()
+        self.trader.balance -= self.outgoing_amount + self.commission
+        self.trader.frozen_balance += self.outgoing_amount + self.commission
+        self.trader.save()
+        return
 
 
 class Deposit(models.Model):
@@ -53,6 +98,7 @@ class Deposit(models.Model):
     deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
     status = models.BooleanField(default=False, verbose_name="Пополнено?")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
 
     class Meta:
         verbose_name = "Пополнение трейдера"
@@ -60,6 +106,12 @@ class Deposit(models.Model):
 
     def __str__(self):
         return f"{self.id} - {self.status}"
+
+    def confirm(self):
+        self.status = True
+        self.save()
+        self.trader.balance += self.amount
+        self.trader.save()
 
 
 class Withdraw(models.Model):

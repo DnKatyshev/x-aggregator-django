@@ -1,10 +1,11 @@
 from rest_framework import serializers
 
-from MainApp.models import Directions, Currencies, Banks, Countries
-from MerchantApp.models import MerchantContracts
-from TraderApp.models import TraderContract
+from MainApp.models import Directions, Currencies, Banks, Countries, StockMarkets
+from MerchantApp.models import MerchantContracts, Merchant
+from TraderApp.models import TraderContract, Trader, TraderDetails
 from utils.calculate import calc_course_for_order
 from .models import Orders
+from .utils import order_deadlines
 
 
 class OrdersSerializer(serializers.Serializer):
@@ -16,6 +17,7 @@ class OrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     operation = serializers.CharField(required=False, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+
 
     def create(self, validated_data):
         currency = validated_data.get('currency', 'RUB')
@@ -48,11 +50,20 @@ class OrdersSerializer(serializers.Serializer):
         outgoing_amount = calc_data['outgoing']
 
         # Получаем данные для ордера
-        trader_contract = TraderContract.objects.filter(direction=contract.direction).first()  # TODO: улучшить выборку
+        requisites = []
+        for trader_contract in TraderContract.objects.filter(direction=contract.direction):
+            if trader_contract.min_limit <= float(incoming_amount) <= trader_contract.max_limit:
+                for requisite in trader_contract.requisites.all():
+                    if requisite.is_details_active:
+                        requisites.append((trader_contract, requisite))
+        trader_contract, requisite = requisites[0]  # TODO Нужно реализовать выборку среди реквезитов
+        if not requisite:
+            raise serializers.ValidationError('Реквизиты не найдены')
         order_data = {
             'direction': contract.direction,
             'merchant': contract.merchant,
             'trader': trader_contract.trader,
+            'requisite': requisite,
             'incoming_amount': incoming_amount,
             'outgoing_amount': outgoing_amount,
             'country': Countries.objects.get(code='RUS'),  # TODO: определить страну по контракту или активу
@@ -62,11 +73,15 @@ class OrdersSerializer(serializers.Serializer):
             'card': validated_data.get('card', ''),
             'commission': calc_data['abs_fee'],
             'commission_trader': calc_data['abs_fee'] * (trader_contract.fee * 0.1),
-            'commission_agent': 0  # TODO: добавить расчет комиссии агента
+            'commission_agent': 0,  # TODO: добавить расчет комиссии агента
+            'merchant_deadline': contract.sla,
+            'trader_deadline': contract.lifetime_order,
         }
 
         # Создаем и возвращаем новый ордер
         order = Orders.objects.create(**order_data)
+        order.pending()
+        order_deadlines(order)
         return order
 
     @staticmethod
@@ -98,29 +113,34 @@ class BasicOrdersSerializer(serializers.Serializer):
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
 
-    def create(self, validated_data):
-        contract = validated_data.get('contract')
+    def create(self, validated_data) -> Orders:
+        contract_id = validated_data.get('contract')
         incoming_amount = validated_data.get('sum')
-        merchant = validated_data.get('merchant')
 
-        # Определяем контракт мерчанта
-        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
+        merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
         match merchant_contracts.count():
             case 0:
                 raise serializers.ValidationError('Контракт мерчанта не найден')
             case 1:
                 contract = merchant_contracts.first()
 
-        # Вычисляем исходящую сумму
         calc_data = calc_course_for_order(float(incoming_amount), contract)
         outgoing_amount = calc_data['outgoing']
 
-        # Получаем данные для ордера
-        trader_contract = TraderContract.objects.filter(direction=contract.direction).first()  # TODO: улучшить выборку
+        requisites = []
+        for trader_contract in TraderContract.objects.filter(direction=contract.direction):
+            if trader_contract.min_limit <= float(incoming_amount) <= trader_contract.max_limit:
+                for requisite in trader_contract.requisites.all():
+                    if requisite.is_details_active:
+                        requisites.append((trader_contract, requisite))
+        trader_contract, requisite = requisites[0]  # TODO Нужно реализовать выборку среди реквезитов
+        if not requisite:
+            raise serializers.ValidationError('Реквизиты не найдены')
         order_data = {
             'direction': contract.direction,
             'merchant': contract.merchant,
             'trader': trader_contract.trader,
+            'requisite': requisite,
             'incoming_amount': incoming_amount,
             'outgoing_amount': outgoing_amount,
             'country': Countries.objects.get(code='RUS'),  # TODO: определить страну по контракту или активу
@@ -130,9 +150,11 @@ class BasicOrdersSerializer(serializers.Serializer):
             'card': validated_data.get('card', ''),
             'commission': calc_data['abs_fee'],
             'commission_trader': calc_data['abs_fee'] * (trader_contract.fee * 0.1),
-            'commission_agent': 0  # TODO: добавить расчет комиссии агента
+            'commission_agent': 0,  # TODO: добавить расчет комиссии агента
+            'merchant_deadline': contract.sla,
+            'trader_deadline': contract.lifetime_order,
         }
-
-        # Создаем и возвращаем новый ордер
         order = Orders.objects.create(**order_data)
+        order.pending()
+        order_deadlines(order)
         return order

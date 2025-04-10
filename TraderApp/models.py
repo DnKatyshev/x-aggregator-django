@@ -1,6 +1,6 @@
 import uuid
 from django.db import models
-from MainApp.models import Directions
+from MainApp.models import Directions, Currencies
 from UsersApp.models import UserAccounts
 
 
@@ -18,22 +18,35 @@ class Trader(models.Model):
     address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
     address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
 
-    # Метод сохранения с округлением значений баланса и вознаграждения
-    def save(self, *args, **kwargs):
-        if self.balance is not None:
-            self.balance = round(self.balance, 6)  # Округление баланса до 6 знаков после запятой
-        if self.frozen_balance is not None:
-            self.frozen_balance = round(self.frozen_balance, 6)  # Округление замороженного баланса
-        if self.reward is not None:
-            self.reward = round(self.reward, 2)  # Округление вознаграждения до 2 знаков после запятой
-        super().save(*args, **kwargs)  # Сохранение объекта в базу данных
-
     class Meta:
         verbose_name = "Трейдер"
         verbose_name_plural = "Трейдеры"
 
     def __str__(self):
         return f"{self.user_account.username}"
+
+
+# Модель для реквизитов трейдера
+class TraderDetails(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор")
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
+    currency = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name="Валюта")
+    card_number = models.CharField(max_length=255, null=True, blank=True, verbose_name="Номер карты",
+                                   help_text='Пример формата: XXXX XXXX XXXX XXXX')
+    fio = models.CharField(max_length=255, verbose_name="ФИО")
+    phone_number = models.CharField(max_length=20, null=True, blank=True, verbose_name="Номер телефона",
+                                    help_text='Формат: +7XXXXXXXXXX')
+    is_details_active = models.BooleanField(default=True, verbose_name="Активность реквизитов трейдера")
+    blocked_at = models.DateTimeField(null=True, blank=True, verbose_name="Дата блокировки")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
+
+    class Meta:
+        verbose_name = "Реквизит трейдера"
+        verbose_name_plural = "Реквизиты трейдеров"
+
+    def __str__(self):
+        return f"{self.fio} ({self.phone_number}) ({self.card_number})"     # f"{self.trader.username} {self.currency.name} - {self.is_details_active}"
 
 
 class TraderContract(models.Model):
@@ -45,6 +58,7 @@ class TraderContract(models.Model):
     max_limit = models.FloatField(verbose_name="Максимальный лимит",
                                   help_text='Максимальная сумма, до которой будет приниматься заявка')
     fee = models.FloatField(default=.00, verbose_name="Комиссия трейдера (%)")
+    requisites = models.ManyToManyField(TraderDetails, verbose_name="Реквизиты трейдера")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")
 
@@ -55,26 +69,6 @@ class TraderContract(models.Model):
     def __str__(self):
         return f"{self.trader} - {self.direction}"
 
-
-# Модель для реквизитов трейдера
-class TraderDetails(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор")
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-    card_number = models.CharField(max_length=255, verbose_name="Номер карты",
-                                   help_text='Пример формата: XXXX XXXX XXXX XXXX')
-    fio = models.CharField(max_length=255, verbose_name="ФИО")
-    phone_number = models.CharField(max_length=20, verbose_name="Номер телефона", help_text='Формат: +7XXXXXXXXXX')
-    is_details_active = models.BooleanField(default=True, verbose_name="Активность реквизитов трейдера")
-    blocked_at = models.DateTimeField(null=True, blank=True, verbose_name="Дата блокировки")  # Время блокировки, если реквизиты стали неактивными
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-
-    class Meta:
-        verbose_name = "Реквизиты трейдера"
-        verbose_name_plural = "Реквизиты трейдеров"
-
-    def __str__(self):
-        return f"{self.fio} ({self.phone_number})"
 
 # # Модель для настроек процента трейдера
 # class Settings(models.Model):

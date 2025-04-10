@@ -253,3 +253,5 @@ fabric.properties
 media/
 media/*
 logs/
+/celerybeat-schedule-shm
+/celerybeat-schedule-wal

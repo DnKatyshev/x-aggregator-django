@@ -1,8 +1,14 @@
+import logging
+from datetime import timedelta
+
 from celery import shared_task
 from django.db import transaction
+from django.utils import timezone
 
-from .models import Deposit
+from FinanceApp.models import Deposit, Orders
 
+
+logger = logging.getLogger(__name__)
 
 def simulate_tron_deposit_check(wallet_address, expected_amount):
     """
@@ -44,3 +50,26 @@ def check_deposit_task(self, deposit_id):
     except Exception as e:
         # Повтор задачи при возникновении исключения (макс. 5 попыток, можно настроить)
         raise self.retry(exc=e, countdown=3, max_retries=5)
+
+
+@shared_task
+def handle_merchant_timeout(order_id):
+    try:
+        order = Orders.objects.get(pk=order_id)
+    except Orders.DoesNotExist:
+        return
+    # Если заявка всё ещё ожидает выполнения и клиент не отреагировал
+    if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.merchant_deadline):
+        order.canceled()
+        logger.info(f"Order canceled: {order.id} - merchant timeout")
+
+@shared_task
+def handle_trader_timeout(order_id):
+    try:
+        order = Orders.objects.get(pk=order_id)
+    except Orders.DoesNotExist:
+        return
+    # Если заявка всё ещё в ожидании и общее время истекло
+    if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.trader_deadline):
+        order.canceled()
+        logger.info(f"Order canceled: {order.id} - trader timeout")
