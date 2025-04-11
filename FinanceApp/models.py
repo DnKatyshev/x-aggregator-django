@@ -17,8 +17,8 @@ class Orders(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
-    trader = models.ForeignKey(Trader, blank=True, null=True, on_delete=models.CASCADE, verbose_name='Трейдер')
-    requisite = models.ForeignKey(TraderDetails, blank=True, null=True, on_delete=models.CASCADE, verbose_name='Реквизиты')
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name='Трейдер')
+    requisite = models.ForeignKey(TraderDetails, on_delete=models.CASCADE, verbose_name='Реквизиты')
     incoming_amount = models.FloatField(verbose_name='Резерв входящей валюты')
     outgoing_amount = models.FloatField(verbose_name='Резерв исходящей валюты')
     country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
@@ -106,12 +106,6 @@ class Deposit(models.Model):
 
     def __str__(self):
         return f"{self.id} - {self.status}"
-
-    def confirm(self):
-        self.status = True
-        self.save()
-        self.trader.balance += self.amount
-        self.trader.save()
 
 
 class Withdraw(models.Model):

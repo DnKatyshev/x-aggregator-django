@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 
+import requests
 from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
@@ -73,3 +74,14 @@ def handle_trader_timeout(order_id):
     if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.trader_deadline):
         order.canceled()
         logger.info(f"Order canceled: {order.id} - trader timeout")
+
+
+@shared_task
+def send_order_task(url, data):
+    try:
+        response = requests.post(url, json=data, timeout=10)
+        response.raise_for_status()
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Callback to {url} failed: {e}")
+    else:
+        logger.info(f"Callback successfully sent to {url}")

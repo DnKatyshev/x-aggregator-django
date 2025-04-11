@@ -1,7 +1,7 @@
 import base64
 import io
-
 import qrcode
+
 from django.contrib import admin
 from django.utils.safestring import mark_safe
 
@@ -9,7 +9,6 @@ from FinanceApp.models import Orders, Deposit
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import Trader, TraderContract
-from utils.calculate import calc_course_for_order
 
 
 @admin.register(Orders)
@@ -48,7 +47,9 @@ class OrdersAdmin(admin.ModelAdmin):
     )
 
     def get_readonly_fields(self, request, obj=None):
-        # Если объект уже существует и его статус "завершено" (confirmed), делаем все поля только для чтения.
+        """
+        Если объект уже существует и его статус "завершено" (confirmed), делаем все поля только для чтения.
+        """
         if obj and obj.status == Orders.Status.COMPLETED:
             return [field.name for field in self.model._meta.fields]
         return super().get_readonly_fields(request, obj=obj)
@@ -60,7 +61,7 @@ class OrdersAdmin(admin.ModelAdmin):
 
     def get_fieldsets(self, request, obj=None):
         """
-        Возвращаем поле(ы) для отображения в зависимости от принадлежности пользователя к группе Мерчант.
+        Возвращаем поле(я) для отображения в зависимости от принадлежности пользователя к группе Мерчант.
         """
         if request.user.groups.filter(name='Мерчант').exists():
             return self.merchant_fieldsets
@@ -74,19 +75,10 @@ class OrdersAdmin(admin.ModelAdmin):
             return self.merchant_list_display
         return super().get_list_display(request)
 
-    def get_queryset(self, request):
-        """
-        Фильтруем queryset так, чтобы пользователь из группы merchant видел только свои сделки.
-        Остальные пользователи видят все сделки.
-        """
-        qs = super().get_queryset(request)
-        if request.user.groups.filter(name='Мерчант').exists():
-            qs = qs.filter(merchant=request.user.merchant)
-        if request.user.groups.filter(name='Трейдер (Платформа)').exists():
-            qs = qs.filter(trader=request.user.trader)
-        return qs
-
     def save_model(self, request, obj, form, change):
+        """
+        При сохраненнии учитываем измененные поля и применяем действия
+        """
         super().save_model(request, obj, form, change)
         if {'merchant_deadline', 'trader_deadline'}.intersection(form.changed_data):
             order_deadlines(obj)

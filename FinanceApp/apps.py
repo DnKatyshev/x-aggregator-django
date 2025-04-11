@@ -9,3 +9,4 @@ class FinanceappConfig(AppConfig):
 
     def ready(self):
         import FinanceApp.tasks
+        import FinanceApp.signals
