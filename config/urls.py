@@ -17,9 +17,9 @@ Including another URLconf
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
+from django.views.generic import RedirectView
 
 from config import settings
-from TraderApp.views import get_active_trader_details, send_order_data
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 
@@ -34,11 +34,13 @@ schema_view = get_schema_view(
     public=True,
     permission_classes=(permissions.AllowAny,),
 )
+
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('FinanceApp.urls')),  # эндпоинты будут доступны по /api/order/ и /api/orders/
-    path('trader/', include('TraderApp.urls')),  # эндпоинты будут доступны по /trader/details/ и /trader/send-order/
-    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui')
+    path('api/', include('FinanceApp.urls')),
+    path('trader/', include('TraderApp.urls')),
+    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
+    path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

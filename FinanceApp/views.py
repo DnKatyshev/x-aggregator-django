@@ -5,6 +5,7 @@ import io
 import qrcode
 import hashlib
 
+from django.forms import model_to_dict
 from django.views import View
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -16,7 +17,7 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from MerchantApp.models import Merchant, MerchantContracts
 from .models import Orders
-from .serializers import OrdersSerializer
+from .serializers import OrdersSerializer, BasicOrdersSerializer
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
 
@@ -138,12 +139,9 @@ class CreateOrderView(APIView):
         except Merchant.DoesNotExist:
             return Response({'merchant': 'Мерчант не найден'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Доступ к user_account
-        user_account = merchant.user_account
-
         # Получаем api_key и login
-        api_key = user_account.api_key
-        login = user_account.username
+        api_key = merchant.user_account.api_key
+        login = merchant.user_account.username
 
         # Проверяем подпись
         signature_calculated = hashlib.sha256(f"{login}:{data['sum']}:{data['invid']}:{api_key}".encode()).hexdigest()
@@ -152,8 +150,25 @@ class CreateOrderView(APIView):
 
         serializer = OrdersSerializer(data=data)
         if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            x = serializer.save()
+            data_ser = model_to_dict(x, fields=['status'])
+            data_ser['id'] = x.invid
+            data_ser['exist'] = 'new'   # if x.created_at == x.updated_at else 'already'
+            data_ser['time'] = x.created_at
+            data_ser['operation'] = 'Пополнение' if x.direction.give_away.asset.code == 'RUB' else 'Вывод'
+            data_ser['card'] = {}
+            data_ser['card']['number'] = x.requisite.card_number if x.requisite.card_number else None
+            data_ser['card']['telefon'] = x.requisite.phone_number if x.requisite.phone_number else None
+            # data_ser['card']['account_number'] = x.requisite.account_number
+            data_ser['card']['bank_id_code'] = x.direction.give_away.bank.code_nspk
+            data_ser['sum'] = x.incoming_amount
+            data_ser['fio'] = x.requisite.fio if x.requisite.fio else None
+            data_ser['sbp'] = x.direction.give_away.code == 'SBPRUB'
+            data_ser['account_transfer'] = x.direction.give_away.code == 'ACCOUNTRUB'
+            data_ser['trans_gov'] = x.country.code != 'RUS'
+            data_ser['trans_gov_country'] = None if x.country.code == 'RUS' else x.country.code
+            data_ser['appeal_insured'] = 'false'    # Был ли ордер подтвержден чеком трейдера
+            return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -201,14 +216,20 @@ class BasicCreateOrderView(APIView):
             return Response({'merchant': 'Контракт не найден'}, status=status.HTTP_404_NOT_FOUND)
 
         # Проверяем подпись
-        signature_calculated = hashlib.sha256(f"{contract.merchant.user_account}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()).hexdigest()
+        signature_calculated = hashlib.sha256(f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()).hexdigest()
         if signature_calculated != data['signature']:
             return Response({'signature': 'Неверная сигнатура'}, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer = OrdersSerializer(data=data)
+        serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            x = serializer.save()
+            data_ser = model_to_dict(x, fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at'])
+            data_ser['currency'] = x.direction.give_away.code
+            data_ser['requisite'] = model_to_dict(x.requisite, fields=['card_number', 'phone_number', 'fio'])
+            data_ser['country'] = x.country.code
+            data_ser['stock_market'] = x.stock_market.name
+
+            return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
