@@ -105,10 +105,10 @@ class DepositAdmin(admin.ModelAdmin):
     list_filter = ("deposit_type", "status", "created_at")
     search_fields = ("trader__user_account__username", "id")
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "qr_code_display")   # "target_wallet"
+    readonly_fields = ("id", "created_at", "qr_code_display")   # "wallet_address"
     fieldsets = (
         (None, {
-            "fields": ("trader", "amount", "deposit_type", "status", "target_wallet", "qr_code_display")
+            "fields": ("trader", "amount", "deposit_type", "status", "wallet_address", "qr_code_display")
         }),
         ("Технические данные", {
             "fields": ("id", "created_at"),
@@ -144,9 +144,9 @@ class DepositAdmin(admin.ModelAdmin):
                     form.base_fields['trader'].disabled = True
                 if 'status' in form.base_fields:
                     form.base_fields['status'].disabled = True
-                if 'target_wallet' in form.base_fields:
-                    form.base_fields['target_wallet'].initial = 'hjfKSDF2326F7JDfl23DLSAFsfds342few'
-                    form.base_fields['target_wallet'].disabled = True
+                if 'wallet_address' in form.base_fields:
+                    form.base_fields['wallet_address'].initial = 'hjfKSDF2326F7JDfl23DLSAFsfds342few'
+                    form.base_fields['wallet_address'].disabled = True
             except Trader.DoesNotExist:
                 pass
         return form
@@ -154,14 +154,14 @@ class DepositAdmin(admin.ModelAdmin):
 
     def qr_code_display(self, obj):
         """
-        Генерация и отображение QR-кода для target_wallet.
+        Генерация и отображение QR-кода для wallet_address.
         Если кошелек отсутствует, возвращается сообщение.
         """
-        if not obj.target_wallet:
+        if not obj.wallet_address:
             return "Кошелек не назначен"
 
         qr = qrcode.QRCode(version=1, box_size=10, border=4)
-        qr.add_data(obj.target_wallet)
+        qr.add_data(obj.wallet_address)
         qr.make(fit=True)
         img = qr.make_image(fill_color='black', back_color='white')
         buffer = io.BytesIO()

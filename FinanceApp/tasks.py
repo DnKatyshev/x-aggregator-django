@@ -1,15 +1,14 @@
 import logging
-from datetime import timedelta
-
 import requests
+
+from datetime import timedelta
 from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
 
-from FinanceApp.models import Deposit, Orders
+from FinanceApp.models import Orders
 from .models import Deposit
 from utils.tron_service import check_wallet_deposit
-from django.utils import timezone
 
 
 logger = logging.getLogger(__name__)
@@ -40,7 +39,7 @@ def check_deposit_payment_for_deposit(deposit_id):
 
     # Проверяем пополнение через Tron.
     if check_wallet_deposit(deposit.wallet_address, deposit.amount):
-        deposit.status = 'paid'
+        deposit.status = True
         deposit.save()
         print(f"Пополнение найдено и статус обновлен для депозита ID: {deposit.id}")
     else:

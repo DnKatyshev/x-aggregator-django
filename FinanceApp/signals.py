@@ -2,8 +2,8 @@ import logging
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from .models import Orders
-from .tasks import send_order_task
+from .models import Orders, Deposit
+from .tasks import send_order_task, check_deposit_payment_for_deposit
 
 logger = logging.getLogger(__name__)
 
@@ -24,3 +24,10 @@ def order_created_handler(sender, instance, created, **kwargs):
             send_order_task.delay(trader.address_sent, data)
         else:
             logger.warning('Не возможно отправить заявку трейдеру, нет URL')
+
+
+@receiver(post_save, sender=Deposit)
+def on_deposit_created(sender, instance, created, **kwargs):
+    # Если дипозит новый, то запускаем задачу проверки поступления средств
+    if created:
+        check_deposit_payment_for_deposit.delay(instance.id)

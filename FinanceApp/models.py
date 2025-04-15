@@ -17,8 +17,8 @@ class Orders(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name='Трейдер')
-    requisite = models.ForeignKey(TraderDetails, on_delete=models.CASCADE, verbose_name='Реквизиты')
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name='Трейдер', blank=True, null=True)
+    requisite = models.ForeignKey(TraderDetails, on_delete=models.CASCADE, verbose_name='Реквизиты', blank=True, null=True)
     incoming_amount = models.FloatField(verbose_name='Резерв входящей валюты')
     outgoing_amount = models.FloatField(verbose_name='Резерв исходящей валюты')
     country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
@@ -89,24 +89,14 @@ class Orders(models.Model):
         return
 
 
-# @receiver(post_save, sender=Deposit)
-# def start_check_deposit_task(sender, instance, created, **kwargs):
-#     if created and instance.status == 'not_paid':
-#         # Запускаем задачу проверки сразу после создания депозита.
-#         check_deposit_payment_for_deposit.apply_async(args=[instance.id], countdown=10)
-
 class Deposit(models.Model):
     dep_choices = [("insurance", "Страховой"), ("working", "Рабочий")]
-    STATUS_CHOICES = [
-        ('not_paid', 'Не оплачен'),
-        ('paid', 'Оплачен'),
-    ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, related_name="deposits", verbose_name="Трейдер")
     amount = models.FloatField(default=.00, verbose_name="Сумма пополнения USDT")
     wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька")
     deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='not_paid', verbose_name="Статус")
+    status = models.BooleanField(default=False, verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
 
