@@ -1,5 +1,6 @@
 from rest_framework.serializers import ModelSerializer, DecimalField, BooleanField, DateTimeField, UUIDField, CharField
-from .models import Trader
+from .models import Trader, TraderDetails
+from rest_framework import serializers
 
 class TraderSerializer(ModelSerializer):
     id = UUIDField(read_only=True)
@@ -22,3 +23,9 @@ class TraderSerializer(ModelSerializer):
             'created_at',
             'updated_at'
         ]
+
+class TraderDetailsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TraderDetails
+        # перечисляем поля, которые придут из запроса
+        fields = ['card_number', 'fio', 'phone_number', 'is_details_active', 'blocked_at']

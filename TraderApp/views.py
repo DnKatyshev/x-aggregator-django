@@ -4,6 +4,10 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 import requests
 from .models import TraderDetails, TraderContract, Directions, Trader
+from .serializer import TraderDetailsSerializer
+from rest_framework import status
+from utils.authentication import APIKeyAuthentication
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 
 # Эндпоинт для передачи реквизитов трейдера по нужному направлению
 @swagger_auto_schema(
@@ -38,6 +42,7 @@ from .models import TraderDetails, TraderContract, Directions, Trader
     },
     tags=["Trader"]
 )
+
 @api_view(['GET'])
 def get_active_trader_details(request):
     direction_id = request.GET.get("direction_id")
@@ -104,3 +109,61 @@ def send_order_data(request):
     if response.status_code == 200:
         return Response({"message": "Order sent successfully"})
     return Response({"error": "Failed to send order"}, status=500)
+
+
+@api_view(['POST'])
+@authentication_classes([APIKeyAuthentication])
+@permission_classes([])  # без DRF‑пользователя
+def receive_trader_details(request, trader_id):
+    """
+    Принимает список реквизитов для заданного трейдера и сохраняет их.
+    """
+    # 1) Проверяем, что трейдер существует
+    try:
+        trader = Trader.objects.get(id=trader_id)
+    except Trader.DoesNotExist:
+        return Response(
+            {"error": "Трейдер не найден"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    # 2) Проверяем, что пришёл список
+    data = request.data
+    if not isinstance(data, list):
+        return Response(
+            {"error": "Ожидается JSON‑массив объектов"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    created_ids = []
+    errors = []
+
+    # 3) Валидация и сохранение каждого объекта
+    for idx, item in enumerate(data):
+        serializer = TraderDetailsSerializer(data=item)
+        if serializer.is_valid():
+            detail = serializer.save(trader=trader)
+            created_ids.append(str(detail.id))
+        else:
+            errors.append({
+                "index": idx,
+                "errors": serializer.errors
+            })
+
+    # 4) Если есть ошибки — отдадим 400 с деталями
+    if errors:
+        return Response(
+            {"errors": errors},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # 5) Всё ок — 201 Created
+    return Response(
+        {
+            "message": "Реквизиты успешно сохранены",
+            "created_ids": created_ids
+        },
+        status=status.HTTP_201_CREATED
+    )
+
+#check if zayvka vypolneno in Trader add url to send merchant
