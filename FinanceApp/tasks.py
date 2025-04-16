@@ -38,7 +38,7 @@ def check_deposit_payment_for_deposit(deposit_id):
         return
 
     # Проверяем пополнение через Tron.
-    if check_wallet_deposit(deposit.wallet_address, deposit.amount):
+    if check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at):
         deposit.status = True
         deposit.save()
         print(f"Пополнение найдено и статус обновлен для депозита ID: {deposit.id}")
