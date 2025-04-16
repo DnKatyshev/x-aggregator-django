@@ -64,8 +64,8 @@ async def _check_deposit_payment(deposit_id: int):
     if deposit.status == 'paid':
         return
 
-    # истёк ли таймаут (24 часа)?
-    threshold = timezone.now() - timezone.timedelta(hours=24)
+    # истёк ли таймаут?
+    threshold = timezone.now() - timezone.timedelta(hours=1)
     if deposit.created_at < threshold:
         await sync_to_async(deposit.delete)()
         logger.info(f"Депозит ID {deposit_id} удалён — время ожидания истекло")

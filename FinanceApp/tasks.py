@@ -29,8 +29,8 @@ def check_deposit_payment_for_deposit(deposit_id):
     if deposit.status == 'paid':
         return
 
-    # Проверяем, не истёк ли срок ожидания (например, 24 часа).
-    time_threshold = timezone.now() - timezone.timedelta(hours=24)
+    # Проверяем, не истёк ли срок ожидания
+    time_threshold = timezone.now() - timezone.timedelta(hours=1)
     if deposit.created_at < time_threshold:
         # Например, удаляем депозит или меняем статус на 'expired'
         deposit.delete()
