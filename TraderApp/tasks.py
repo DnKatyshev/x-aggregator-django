@@ -72,7 +72,11 @@ async def _check_deposit_payment(deposit_id: int):
         return
 
     # проверяем через Tron
-    paid = await sync_to_async(check_wallet_deposit)(deposit.wallet_address, deposit.amount)
+    paid = await sync_to_async(check_wallet_deposit)(
+    deposit.wallet_address,
+    deposit.amount,
+    deposit.created_at  # <-- вот это важно: передаём дату создания депозита
+)
     if paid:
         deposit.status = 'paid'
         await sync_to_async(deposit.save)()
