@@ -26,7 +26,7 @@ class Trader(models.Model):
         return f"{self.user_account.username}"
 
 
-# Модель для реквизитов трейдера
+# Модель для реквизитов трейдера. remove, in Order save rekvizity. to do- add blacklist for TraderDetails(rekvizitov)
 class TraderDetails(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор")
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
@@ -68,44 +68,6 @@ class TraderContract(models.Model):
 
     def __str__(self):
         return f"{self.trader} - {self.direction}"
-
-
-# # Модель для настроек процента трейдера
-# class Settings(models.Model):
-#     # Уникальный идентификатор для каждой записи
-#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-#
-#     # Роль, для которой предназначены настройки (поставщик, торговец, трейдер)
-#     class PercentSettingsRole(models.TextChoices):
-#         PROVIDER = 'PROVIDER'  # Поставщик
-#         MERCHANT = 'MERCHANT'  # Торговец
-#         TRAIDER = 'TRAIDER'  # Трейдер
-#
-#     percent_settings_role = models.CharField(max_length=50, choices=PercentSettingsRole.choices,
-#                                              verbose_name="Для кого настройка?")
-#     country = models.CharField(max_length=255, verbose_name='Страна/Регион')
-#     currency = models.CharField(max_length=255, verbose_name='Валюта')
-#
-#     # Метод, применяемый для настроек (например, банковский метод)
-#     method = models.CharField(max_length=255, verbose_name='Метод')
-#     rate = models.FloatField(default=.00, verbose_name='Курс')
-#
-#     # Банк, если применимо (может быть пустым)
-#     bank = models.CharField(max_length=255, blank=True, null=True, verbose_name='Банк')
-#
-#     deposit_percent = models.FloatField(default=.0, verbose_name='Процент с депозита')
-#     withdraw_percent = models.FloatField(default=.0, verbose_name='Процент с вывода')
-#
-#     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-#     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-#
-#     class Meta:
-#         verbose_name = "Настройки валютных курсов и процентов"
-#         verbose_name_plural = "Настройки валютных курсов и процентов"
-#
-#     def __str__(self):
-#         return f"{self.percent_settings_role} - {self.country} - {self.currency} - ({self.method})"
-
 
 
 # # Additional models

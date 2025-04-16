@@ -1,18 +1,17 @@
 import logging
-
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.response import Response
-from rest_framework.decorators import api_view
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-import requests
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from utils.authentication import APIKeyAuthentication
+import httpx
+from asgiref.sync import sync_to_async
+
 from .models import TraderDetails, TraderContract, Directions, Trader
 from .serializer import TraderDetailsSerializer
-from rest_framework import status
-from utils.authentication import APIKeyAuthentication
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
 
 logger = logging.getLogger(__name__)
 
@@ -20,102 +19,71 @@ logger = logging.getLogger(__name__)
 class TraderDetailsViewSet(viewsets.ViewSet):
     """
     API для массового получения и обновления реквизитов трейдера.
-
-    **GET /trader-details/**
-    Возвращает все активные реквизиты трейдера.
-
-    **PUT /trader-details/**
-    Принимает массив реквизитов с валютой, переданной в виде кода.
-    - Если объект содержит поле `id` и соответствует активному реквизиту, то он обновляется.
-    - Если поле `id` отсутствует, создаётся новый реквизит.
-    - Если в реквизите присутствуют лишние поля, они логируются и не сохраняются.
-    - Реквизиты, ранее активные, но не указанные в запросе (по id), деактивируются.
     """
 
     def get_queryset(self):
-        # Предполагается, что к объекту трейдера можно обратиться через request.user.trader
+        # Синхронный, но мы будем вызывать его через sync_to_async
         trader = self.request.user.trader
         return TraderDetails.objects.filter(trader=trader, is_details_active=True)
 
-    def list(self, request):
+    async def list(self, request):
         """
         Получение списка активных реквизитов трейдера.
         """
-        qs = self.get_queryset()
+        qs = await sync_to_async(list)(self.get_queryset())
         serializer = TraderDetailsSerializer(qs, many=True)
         return Response(serializer.data)
 
     @swagger_auto_schema(
         request_body=TraderDetailsSerializer(many=True),
-        responses={200: "Ответ содержит списки добавленных, обновлённых и не сохранённых реквизитов"}
+        responses={200: "Ответ содержит списки добавленных и не сохранённых реквизитов"}
     )
-    def update(self, request):
+    async def update(self, request):
         """
-        Массовое создание реквизитов трейдера.
-
-        Обработка:
-          - Все объекты в запросе воспринимаются как новые (id никогда не передаётся).
-          - Для каждого элемента выполняется валидация, требующая наличие хотя бы одного из полей:
-            card_number, phone_number или extra_field.
-          - Если элемент проходит валидацию, создаётся новый реквизит, а если нет – возвращается ошибка для этого элемента.
-          - Лишние поля логируются, но не сохраняются.
-          - После обработки новых записей, все ранее активные реквизиты, которых нет среди новых, деактивируются.
-
-        **Пример запроса (PUT):**
-        ```json
-        [
-            {
-                "currency": "RUB",
-                "card_number": "1234 5678 9012 3456",
-                "fio": "Иванов Иван Иванович",
-                "extra_field": "Дополнительные данные"
-            },
-            {
-                "currency": "USD",
-                "fio": "Петров Петр Петрович",
-                "phone_number": "+71234567890"
-            }
-        ]
-        ```
+        Массовое создание/обновление реквизитов трейдера.
         """
-        trader = self.request.user.trader
+        result = await sync_to_async(self._update_sync)(request)
+        return Response(result, status=status.HTTP_200_OK)
+
+    def _update_sync(self, request):
+        """
+        Синхронная реализация логики, обёрнутая в async через sync_to_async.
+        """
+        trader = request.user.trader
         payload = request.data
 
         added = []
         failed = []
         new_ids = []
-        # Получаем список изначально активных записей для последующей деактивации
-        old_active_qs = self.get_queryset()
-        old_ids = list(old_active_qs.values_list('id', flat=True))
+
+        # Получаем ранее активные
+        old_qs = self.get_queryset()
+        old_ids = list(old_qs.values_list('id', flat=True))
 
         with transaction.atomic():
             for item in payload:
                 serializer = TraderDetailsSerializer(data=item, context={'trader': trader})
                 if serializer.is_valid():
-                    instance = serializer.save()
+                    inst = serializer.save()
                     added.append(serializer.data)
-                    new_ids.append(instance.id)
+                    new_ids.append(inst.id)
                 else:
                     failed.append({"item": item, "error": serializer.errors})
-            # Деактивируем ранее активные реквизиты, которых нет среди вновь созданных
-            TraderDetails.objects.filter(trader=trader, is_details_active=True).exclude(id__in=new_ids).update(
+
+            # Деактивируем старые, не вошедшие в новый список
+            TraderDetails.objects.filter(
+                trader=trader, is_details_active=True
+            ).exclude(id__in=new_ids).update(
                 is_details_active=False,
                 blocked_at=timezone.now()
             )
 
-        response_data = {
-            "added": added,
-            "failed": failed
-        }
-        return Response(response_data, status=status.HTTP_200_OK)
-# Эндпоинт для передачи реквизитов трейдера по нужному направлению
+        return {"added": added, "failed": failed}
+
+
 @swagger_auto_schema(
     method='get',
     operation_summary="Получение активных реквизитов трейдера",
-    operation_description=(
-        "Эндпоинт возвращает реквизиты трейдеров, активных для заданного направления. "
-        "Передается параметр 'direction_id' в GET-запросе."
-    ),
     manual_parameters=[
         openapi.Parameter(
             'direction_id', openapi.IN_QUERY,
@@ -126,113 +94,135 @@ class TraderDetailsViewSet(viewsets.ViewSet):
     responses={
         200: openapi.Response(
             description="Список активных реквизитов трейдера",
-            examples={
-                "application/json": [
-                    {
-                        "fio": "Иванова Мария Ивановна",
-                        "card_number": "4212-3456-7890-1234",
-                        "phone_number": "+79001234567"
-                    }
-                ]
-            }
+            examples={"application/json": [
+                {"fio": "Иванова Мария", "card_number": "4212-3456-7890-1234", "phone_number": "+79001234567"}
+            ]}
         ),
         400: openapi.Response(description="Ошибка: отсутствует параметр direction_id"),
         404: openapi.Response(description="Ошибка: неверный direction_id")
     },
     tags=["Trader"]
 )
-
 @api_view(['GET'])
-def get_active_trader_details(request):
+async def get_active_trader_details(request):
     direction_id = request.GET.get("direction_id")
     if not direction_id:
-        return Response({"error": "direction_id is required"}, status=400)
+        return Response({"error": "direction_id is required"}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        direction = Directions.objects.get(id=direction_id)
+        direction = await sync_to_async(Directions.objects.get)(id=direction_id)
     except Directions.DoesNotExist:
-        return Response({"error": "Invalid direction_id"}, status=404)
+        return Response({"error": "Invalid direction_id"}, status=status.HTTP_404_NOT_FOUND)
 
-    active_traders = TraderContract.objects.filter(direction=direction).values_list("trader", flat=True)
-    active_details = TraderDetails.objects.filter(is_details_active=True, trader__id__in=active_traders)
+    trader_ids = await sync_to_async(list)(
+        TraderContract.objects.filter(direction=direction)
+        .values_list("trader", flat=True)
+    )
+
+    details_qs = TraderDetails.objects.filter(is_details_active=True, trader__id__in=trader_ids)
+    details = await sync_to_async(list)(details_qs)
 
     data = [
-        {"fio": detail.fio, "card_number": detail.card_number, "phone_number": detail.phone_number}
-        for detail in active_details
+        {"fio": d.fio, "card_number": d.card_number, "phone_number": d.phone_number}
+        for d in details
     ]
-
     return Response(data)
 
 
-# Эндпоинт для передачи данных по новой заявке (передаем валюты)
 @swagger_auto_schema(
     method='post',
     operation_summary="Отправка данных заявки",
-    operation_description=(
-        "Эндпоинт для передачи данных заявки трейдеру через callback адрес. "
-        "Принимает 'trader_id' и 'order_data' в теле запроса."
-    ),
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
         required=["trader_id", "order_data"],
         properties={
             "trader_id": openapi.Schema(type=openapi.TYPE_STRING, description="ID трейдера"),
-            "order_data": openapi.Schema(type=openapi.TYPE_OBJECT, description="Данные заявки в формате JSON")
+            "order_data": openapi.Schema(type=openapi.TYPE_OBJECT, description="Данные заявки")
         }
     ),
     responses={
         200: openapi.Response(description="Заявка успешно отправлена"),
-        400: openapi.Response(description="Ошибка: отсутствуют trader_id и order_data, либо трейдер не имеет callback адреса"),
-        404: openapi.Response(description="Ошибка: трейдер не найден"),
+        400: openapi.Response(description="Ошибка: нет trader_id/order_data или нет callback URL"),
+        404: openapi.Response(description="Трейдер не найден"),
         500: openapi.Response(description="Ошибка при отправке заявки")
     },
     tags=["Trader"]
 )
 @api_view(["POST"])
-def send_order_data(request):
+async def send_order_data(request):
     trader_id = request.data.get("trader_id")
     order_data = request.data.get("order_data")
-
     if not trader_id or not order_data:
-        return Response({"error": "trader_id and order_data are required"}, status=400)
+        return Response({"error": "trader_id and order_data are required"}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        trader = Trader.objects.get(id=trader_id)
-        if not trader.address_sent:
-            return Response({"error": "Trader has no address_sent callback"}, status=400)
+        trader = await sync_to_async(Trader.objects.get)(id=trader_id)
     except Trader.DoesNotExist:
-        return Response({"error": "Trader not found"}, status=404)
+        return Response({"error": "Trader not found"}, status=status.HTTP_404_NOT_FOUND)
 
-    response = requests.post(trader.address_sent, json=order_data)
+    if not trader.address_sent:
+        return Response({"error": "Trader has no callback URL"}, status=status.HTTP_400_BAD_REQUEST)
 
-    if response.status_code == 200:
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(trader.address_sent, json=order_data, timeout=10)
+
+    if resp.status_code == 200:
         return Response({"message": "Order sent successfully"})
-    return Response({"error": "Failed to send order"}, status=500)
+    return Response({"error": "Failed to send order"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-
+@swagger_auto_schema(
+    method='post',
+    operation_summary="Приём реквизитов трейдера",
+    operation_description=(
+        "Принимает список реквизитов для трейдера и сохраняет их. "
+        "Если какой‑то объект некорректен — вернёт 400 с деталями ошибок."
+    ),
+    manual_parameters=[
+        openapi.Parameter(
+            name='trader_id',
+            in_=openapi.IN_PATH,
+            description='UUID трейдера',
+            type=openapi.TYPE_STRING,
+            required=True
+        )
+    ],
+    request_body=TraderDetailsSerializer(many=True),
+    responses={
+        201: openapi.Response(
+            description="Реквизиты успешно сохранены",
+            schema=openapi.Schema(
+                type=openapi.TYPE_OBJECT,
+                properties={
+                    'message': openapi.Schema(type=openapi.TYPE_STRING),
+                    'created_ids': openapi.Schema(
+                        type=openapi.TYPE_ARRAY,
+                        items=openapi.Schema(type=openapi.TYPE_STRING)
+                    )
+                }
+            )
+        ),
+        400: openapi.Response(description="Ошибка: неверный формат данных или валидация не пройдена"),
+        404: openapi.Response(description="Ошибка: трейдер не найден")
+    },
+    tags=['Trader']
+)
 @api_view(['POST'])
 @authentication_classes([APIKeyAuthentication])
 @permission_classes([])  # без DRF‑пользователя
-def receive_trader_details(request, trader_id):
+async def receive_trader_details(request, trader_id):
     """
     Принимает список реквизитов для заданного трейдера и сохраняет их.
     """
     # 1) Проверяем, что трейдер существует
     try:
-        trader = Trader.objects.get(id=trader_id)
+        trader = await sync_to_async(Trader.objects.get)(id=trader_id)
     except Trader.DoesNotExist:
-        return Response(
-            {"error": "Трейдер не найден"},
-            status=status.HTTP_404_NOT_FOUND
-        )
+        return Response({"error": "Трейдер не найден"}, status=status.HTTP_404_NOT_FOUND)
 
     # 2) Проверяем, что пришёл список
     data = request.data
     if not isinstance(data, list):
-        return Response(
-            {"error": "Ожидается JSON‑массив объектов"},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"error": "Ожидается JSON‑массив объектов"}, status=status.HTTP_400_BAD_REQUEST)
 
     created_ids = []
     errors = []
@@ -241,27 +231,17 @@ def receive_trader_details(request, trader_id):
     for idx, item in enumerate(data):
         serializer = TraderDetailsSerializer(data=item)
         if serializer.is_valid():
-            detail = serializer.save(trader=trader)
+            detail = await sync_to_async(serializer.save)(trader=trader)
             created_ids.append(str(detail.id))
         else:
-            errors.append({
-                "index": idx,
-                "errors": serializer.errors
-            })
+            errors.append({"index": idx, "errors": serializer.errors})
 
     # 4) Если есть ошибки — отдадим 400 с деталями
     if errors:
-        return Response(
-            {"errors": errors},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"errors": errors}, status=status.HTTP_400_BAD_REQUEST)
 
     # 5) Всё ок — 201 Created
     return Response(
-        {
-            "message": "Реквизиты успешно сохранены",
-            "created_ids": created_ids
-        },
+        {"message": "Реквизиты успешно сохранены", "created_ids": created_ids},
         status=status.HTTP_201_CREATED
     )
-
