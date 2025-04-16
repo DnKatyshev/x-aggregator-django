@@ -1,5 +1,8 @@
 import uuid
-from django.db import models
+
+from django.db import models, transaction
+from django.core.exceptions import ValidationError
+
 from MainApp.models import Directions, Currencies
 from UsersApp.models import UserAccounts
 
@@ -8,10 +11,12 @@ class Trader(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="trader",
                                      verbose_name="Пользователь")
+    title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     is_active = models.BooleanField(default=True, verbose_name='Активен?')
     balance = models.FloatField(default=.00, verbose_name='Баланс трейдера в USDT')
     frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс трейдера')
-    reward = models.FloatField(default=0.00, verbose_name='Вознаграждение трейдера')
+    state_balance = models.FloatField(default=.00, verbose_name='Страховой баланс трейдера')
+    reward = models.FloatField(default=.00, verbose_name='Вознаграждение трейдера')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
@@ -23,7 +28,7 @@ class Trader(models.Model):
         verbose_name_plural = "Трейдеры"
 
     def __str__(self):
-        return f"{self.user_account.username}"
+        return f"{self.title}"
 
 
 # Модель для реквизитов трейдера. remove, in Order save rekvizity. to do- add blacklist for TraderDetails(rekvizitov)
@@ -53,12 +58,6 @@ class TraderContract(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
-    min_limit = models.FloatField(verbose_name="Минимальный лимит",
-                                  help_text='Минимальная сумма, от которой будет приниматься заявка')
-    max_limit = models.FloatField(verbose_name="Максимальный лимит",
-                                  help_text='Максимальная сумма, до которой будет приниматься заявка')
-    fee = models.FloatField(default=.00, verbose_name="Комиссия трейдера (%)")
-    requisites = models.ManyToManyField(TraderDetails, verbose_name="Реквизиты трейдера")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")
 
@@ -70,76 +69,110 @@ class TraderContract(models.Model):
         return f"{self.trader} - {self.direction}"
 
 
-# # Additional models
-# class CredsTrader(models.Model):
-#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-#
-#     user_id = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-#     phone_id = models.ForeignKey('TraderPhone', on_delete=models.CASCADE, verbose_name='Телефон трейдера')
-#
-#     card_number = models.CharField(max_length=16, blank=True, null=True, verbose_name='Номер карты')
-#     method = models.CharField(max_length=255, verbose_name='Метод сделки')
-#     bank = models.CharField(max_length=255, blank=True, null=True, verbose_name='Банк карты')
-#     holder = models.CharField(max_length=255, blank=True, null=True, verbose_name='Инициалы держателя карты')
-#     status = models.BooleanField(default=False, verbose_name='Активно?')
-#
-#     max_op = models.IntegerField(default=10, verbose_name='Максимальное кол-во сделок в один момент')
-#
-#     country = models.CharField(max_length=50, verbose_name='Регион')
-#     currency = models.CharField(max_length=50, verbose_name='Валюта')
-#
-#     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-#     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-#
-#     class Meta:
-#         verbose_name = "Сущность данных карт трейдера"
-#         verbose_name_plural = "Сущность данных карт трейдера"
-#
-#
-# # Зачем нам эта модель, если мы можем добавить любое поле в модель Trader, чтобы фильтровать их?
-# class Group(models.Model):
-#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-#
-#     title = models.CharField(max_length=100, blank=True, null=True, verbose_name="Название")
-#     status = models.BooleanField(default=False, verbose_name='Активно?')
-#
-#     total_raward = models.FloatField(default=.00, verbose_name='Общее кол-во вознаграждений в группе')
-#
-#     include_self = models.BooleanField(default=False, verbose_name='Наши трейдеры?')
-#     self_limit = models.IntegerField(verbose_name='Суточный лимит на наших трейдеров')
-#
-#     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-#     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-#
-#     class Meta:
-#         verbose_name = "Сущность группы"
-#         verbose_name_plural = "Сущность группы"
-#
-#
-# # Можно спросить у Даррела насчёт этого
-# class Provider(models.Model):
-#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-#
-#     group_id = models.ForeignKey(Group, on_delete=models.CASCADE, verbose_name='Группа')
-#
-#     provider_params = models.JSONField(verbose_name="Параметры запроса", blank=True, null=True)
-#     status = models.BooleanField(default=False, verbose_name='Активно?')
-#     day_limit = models.IntegerField(verbose_name='Дневной лимит')
-#
-#     deposit_status = models.BooleanField(default=False, verbose_name='Статус депозита')
-#     withdraw_status = models.BooleanField(default=False, verbose_name='Статус вывода')
-#
-#     referal_id = models.CharField(max_length=255, blank=True, null=True, verbose_name='ID реферала')
-#
-#     min_dep_amount = models.FloatField(default=.00, verbose_name="Минимальный депозит")
-#     max_dep_amount = models.FloatField(default=.00, verbose_name="Максимальный депозит")
-#
-#     max_with_amount = models.FloatField(default=.00, verbose_name='Максимальный вывод')
-#     min_with_amount = models.FloatField(default=.00, verbose_name='Минимальный вывод')
-#
-#     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-#     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-#
-#     class Meta:
-#         verbose_name = "Сущность провайдера"
-#         verbose_name_plural = "Сущность провайдера"
+class TraderContractRange(models.Model):
+    contract = models.ForeignKey(TraderContract, on_delete=models.CASCADE, related_name='ranges', verbose_name="Контракт")
+    min_limit = models.FloatField(verbose_name="Минимальный лимит",
+                                  help_text="Минимальная сумма, от которой будет приниматься заявка")
+    max_limit = models.FloatField(verbose_name="Максимальный лимит",
+                                  help_text="Максимальная сумма, до которой будет приниматься заявка")
+    fee = models.FloatField(default=0.00, verbose_name="Комиссия трейдера (%)")
+
+    class Meta:
+        verbose_name = "Диапазон контракта"
+        verbose_name_plural = "Диапазоны контракта"
+        unique_together = (('contract', 'min_limit', 'max_limit'),)
+        ordering = ['min_limit']
+
+    def __str__(self):
+        return f"Диапазон {self.min_limit} - {self.max_limit} (комиссия: {self.fee}%)"
+
+    def clean(self):
+        """
+        Проверяем, что минимальное значение меньше максимального.
+        """
+        if self.min_limit >= self.max_limit:
+            raise ValidationError("Минимальный лимит должен быть меньше максимального.")
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        """
+         – Выполняется валидация и корректировка пересечений.
+         – После сохранения происходит стягивание диапазонов.
+         – Диапазон, в котором меняются границы (текущий), считается авторитетным.
+        """
+        self.full_clean()
+        accuracy = self.contract.direction.give_away.asset.accuracy
+        delta = 1 / (10 ** accuracy)
+        overlapping_qs = TraderContractRange.objects.filter(contract=self.contract) \
+            .exclude(pk=self.pk) \
+            .filter(min_limit__lt=self.max_limit, max_limit__gt=self.min_limit) \
+            .order_by('min_limit')
+        updated_instances = []
+        new_ranges = []
+        for rng in list(overlapping_qs):
+            if rng.min_limit < self.min_limit and rng.max_limit > self.max_limit:
+                original_max = rng.max_limit
+                rng.max_limit = self.min_limit - delta
+                updated_instances.append(rng)
+                new_ranges.append(TraderContractRange(
+                    contract=rng.contract,
+                    min_limit=self.max_limit + delta,
+                    max_limit=original_max,
+                    fee=self.fee
+                ))
+            elif rng.min_limit < self.min_limit < rng.max_limit:
+                rng.max_limit = self.min_limit - delta
+                updated_instances.append(rng)
+            elif rng.min_limit < self.max_limit < rng.max_limit:
+                rng.min_limit = self.max_limit + delta
+                updated_instances.append(rng)
+            elif self.min_limit <= rng.min_limit and self.max_limit >= rng.max_limit:
+                rng.delete()
+        if updated_instances:
+            TraderContractRange.objects.bulk_update(updated_instances, ['min_limit', 'max_limit'])
+        if new_ranges:
+            TraderContractRange.objects.bulk_create(new_ranges)
+        super().save(*args, **kwargs)
+        self._stitch_ranges(accuracy, authoritative_pk=self.pk)
+
+    def _stitch_ranges(self, accuracy, authoritative_pk=None):
+        """
+        Общий метод для стягивания (stitching) диапазонов.
+         – Если среди пары соседних диапазонов один является авторитетным (его pk совпадает с authoritative_pk),
+           то корректируется только его сосед.
+         – Если ни один диапазон не является авторитетным, корректировка производится по критерию комиссии.
+        """
+        delta = 1 / (10 ** accuracy)
+        ranges = list(TraderContractRange.objects.filter(contract=self.contract).order_by('min_limit'))
+        if not ranges or len(ranges) == 1:
+            return
+        updates = []
+        for i in range(len(ranges) - 1):
+            left, right = ranges[i], ranges[i + 1]
+            desired_right_min = left.max_limit + delta
+            if abs(right.min_limit - desired_right_min) > 1e-9:
+                if authoritative_pk is not None and left.pk == authoritative_pk:
+                    right.min_limit = left.max_limit + delta
+                    updates.append(right)
+                elif authoritative_pk is not None and right.pk == authoritative_pk:
+                    left.max_limit = right.min_limit - delta
+                    updates.append(left)
+                else:
+                    if left.fee >= right.fee:
+                        left.max_limit = right.min_limit - delta
+                        updates.append(left)
+                    else:
+                        right.min_limit = left.max_limit + delta
+                        updates.append(right)
+        if updates:
+            TraderContractRange.objects.bulk_update(updates, ['min_limit', 'max_limit'])
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        """
+        Переопределённый метод delete:
+         – После удаления диапазона происходит стягивание для оставшихся диапазонов.
+        """
+        result = super().delete(*args, **kwargs)
+        self._stitch_ranges(self.contract.direction.give_away.asset.accuracy)
+        return result

@@ -26,7 +26,7 @@ class Orders(models.Model):
     rate = models.FloatField(default=.00, verbose_name='Курс')
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
     invid = models.CharField(max_length=255, verbose_name='ИД ордера мерчанта', blank=True, null=True)
-    card = models.CharField(max_length=255, verbose_name='Номер карты', blank=True, null=True)
+    card = models.CharField(max_length=255, verbose_name='Номер карты', blank=True, null=True, help_text='Клиентская карта')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
     commission = models.FloatField(default=.00, verbose_name='Общая комиссия',
@@ -120,4 +120,4 @@ class Withdraw(models.Model):
         verbose_name_plural = "Выводы средств мерчантов"
 
     def __str__(self):
-        return f"{self.id} - {self.status}"
+        return f"{self.id} - {self.merchant}"

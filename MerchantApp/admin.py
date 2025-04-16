@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 
 from MerchantApp.models import Merchant, MerchantContracts
-from utils.calculate import calc_course_for_order
+from utils.calculate import CalcCourse
 
 
 @admin.register(Merchant)
@@ -24,6 +24,6 @@ class MerchantContractsAdmin(admin.ModelAdmin):
     @admin.action(description="Выполнить расчет (тестовая)")
     def calculate_action(self, request, queryset):
         for сontract in queryset:
-            course = calc_course_for_order(contract_merchant=сontract, incoming=100.0)
+            course = CalcCourse().get(contract_merchant=сontract, incoming=100.0)
             break
         self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)

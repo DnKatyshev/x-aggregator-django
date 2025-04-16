@@ -255,3 +255,4 @@ media/*
 logs/
 /celerybeat-schedule-shm
 /celerybeat-schedule-wal
+/staticfiles/

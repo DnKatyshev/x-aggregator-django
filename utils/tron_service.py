@@ -1,4 +1,4 @@
-import requests
+import httpx
 from tronpy import Tron
 from tronpy.providers import HTTPProvider
 
@@ -25,11 +25,13 @@ def check_wallet_deposit(wallet_address, expected_amount, min_confirmations=3):
     print("Параметры запроса:", params)
     
     try:
-        response = requests.get(api_url, params=params)
-        print("Ответ от TronGrid API получен, статус:", response.status_code)
-        if response.status_code != 200:
-            print(f"Ошибка API TronGrid: статус {response.status_code}")
-            return False
+        with httpx.Client(timeout=10.0) as h_client:
+            response = h_client.post(api_url, params=params)
+            response.raise_for_status()
+            print("Ответ от TronGrid API получен, статус:", response.status_code)
+            if response.status_code != 200:
+                print(f"Ошибка API TronGrid: статус {response.status_code}")
+                return False
         
         data = response.json()
         transactions = data.get("data", [])

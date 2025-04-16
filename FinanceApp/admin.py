@@ -8,7 +8,8 @@ from django.utils.safestring import mark_safe
 from FinanceApp.models import Orders, Deposit
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import MerchantContracts
-from TraderApp.models import Trader, TraderContract
+from TraderApp.models import Trader, TraderContract, TraderContractRange
+from utils.calculate import CalcCourse
 
 
 @admin.register(Orders)
@@ -84,15 +85,17 @@ class OrdersAdmin(admin.ModelAdmin):
             order_deadlines(obj)
         if {'incoming_amount'}.intersection(form.changed_data):
             # решение временное нужен нормальный единый калькулятор
-            contract = MerchantContracts.objects.filter(merchant=obj.merchant, direction=obj.direction).first()
-            trader_contract = TraderContract.objects.filter(trader=obj.trader, direction=obj.direction).first()
-            fee_course = obj.rate * (1 - contract.fee / 100) if obj.rate > 1 else (1 / obj.rate) / (1 - contract.fee / 100)
-            outgoing = obj.incoming_amount * fee_course if obj.rate > 1 else obj.incoming_amount / fee_course
-            out_without_fee = obj.incoming_amount * obj.rate if obj.rate > 1 else obj.incoming_amount / (1 / obj.rate)
-            abs_fee = out_without_fee - outgoing
+            merchant_contract = MerchantContracts.objects.filter(merchant=obj.merchant, direction=obj.direction).first()
+            selected_range = TraderContractRange.objects.filter(
+                contract__trader=obj.trader,
+                contract__direction=obj.direction,
+                min_limit__lte=obj.incoming_amount,
+                max_limit__gte=obj.incoming_amount
+            ).order_by('fee').first()
+            outgoing, abs_fee = CalcCourse._basic_calc(obj.rate, obj.incoming_amount, merchant_contract.fee, obj.rate > 1)
             obj.outgoing_amount = outgoing
             obj.commission = abs_fee
-            obj.commission_trader = abs_fee * trader_contract.fee * 0.1
+            obj.commission_trader = abs_fee * selected_range.fee * 0.1
             obj.save()
         if {'status'}.intersection(form.changed_data) and obj.status == Orders.Status.COMPLETED:
             obj.completed()

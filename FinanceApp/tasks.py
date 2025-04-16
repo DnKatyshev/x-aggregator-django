@@ -1,5 +1,5 @@
 import logging
-import requests
+import httpx
 
 from datetime import timedelta
 from celery import shared_task
@@ -104,9 +104,12 @@ def handle_trader_timeout(order_id):
 @shared_task
 def send_order_task(url, data):
     try:
-        response = requests.post(url, json=data, timeout=10)
-        response.raise_for_status()
-    except requests.exceptions.RequestException as e:
+        with httpx.Client(timeout=10.0) as client:
+            response = client.post(url, json=data)
+            response.raise_for_status()
+    except httpx.RequestError as e:
         logger.error(f"Callback to {url} failed: {e}")
+    except httpx.HTTPStatusError as e:
+        logger.error(f"Callback to {url} returned an error: {e.response.status_code} - {e.response.text}")
     else:
         logger.info(f"Callback successfully sent to {url}")

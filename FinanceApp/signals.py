@@ -16,7 +16,6 @@ def order_created_handler(sender, instance, created, **kwargs):
             data = {
                 'id': str(instance.id),
                 'status': instance.status,
-                'invid': instance.invid,
                 'currency': instance.direction.give_away.code,
                 'sum': instance.incoming_amount,
                 'created_at': instance.created_at.isoformat(),
