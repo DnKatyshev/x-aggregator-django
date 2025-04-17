@@ -1,15 +1,6 @@
 from django.urls import path
-from .views import get_active_trader_details, send_order_data, receive_trader_details
-
-urlpatterns = [
-    path("send-order/", send_order_data, name="send_order_data"),
-    path(
-        'api/traders/details/<uuid:trader_id>/',
-        receive_trader_details,
-        name='receive_trader_details'
-    ),
-    path("details/", get_active_trader_details, name="get_active_trader_details"),
-]
+from .views import get_active_trader_details, send_order_data, receive_trader_details, test_trader_details, \
+    test_trader_order
 
 urlpatterns = [
     # path("details/", get_active_trader_details, name="get_active_trader_details"),
@@ -19,4 +10,6 @@ urlpatterns = [
         receive_trader_details,
         name='receive_trader_details'
     ),
+    path('test-trader-details/', test_trader_details, name='test_trader_details'),
+    path('test-trader-order/', test_trader_order, name='test_trader_order'),
 ]

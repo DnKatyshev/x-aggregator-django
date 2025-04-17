@@ -18,6 +18,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "created_at", "updated_at")
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
     search_fields = ("id", "merchant__user_account__username", "trader__user_account__username")
+    date_hierarchy = 'created_at'
     ordering = ("-created_at",)
     readonly_fields = ("id", "created_at", "updated_at")
     fieldsets = (

@@ -22,7 +22,7 @@ def order_created_handler(sender, instance, created, **kwargs):
             }
             send_order_task.delay(trader.address_sent, data)
         else:
-            logger.warning('Не возможно отправить заявку трейдеру, нет URL')
+            logger.warning(f'Не возможно отправить заявку трейдеру {trader.title}, нет URL')
 
 
 @receiver(post_save, sender=Deposit)

@@ -3,6 +3,7 @@ import logging
 
 import httpx
 from asgiref.sync import sync_to_async, async_to_sync
+from django.db.models import Q
 from rest_framework import serializers
 
 from MainApp.models import Countries
@@ -50,18 +51,28 @@ class OrdersSerializer(serializers.Serializer):
             if not merchant_contract:
                 raise serializers.ValidationError('Контракт мерчанта не найден')
         incoming_amount = float(sum_value)
+        if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
+            raise serializers.ValidationError('Заявка не подзодит под условия контракта')
         calc_data = CalcCourse().get(merchant_contract, incoming_amount)
         outgoing_amount = calc_data['outgoing']
-        requisites = async_to_sync(async_fetch_and_create_trader_details)(
-            incoming_amount, merchant_contract, calc_data['abs_fee']
-        )
-        if not requisites:
-            raise serializers.ValidationError('Реквизиты трейдеров не получены')
-        range_obj, requisite, commission_trader = min(requisites, key=lambda x: x[2])
+        ranges = TraderContractRange.objects.filter(
+            contract__direction=merchant_contract.direction,
+            min_limit__lte=incoming_amount,
+            max_limit__gte=incoming_amount
+        ).order_by('fee')
+        if not ranges:
+            raise serializers.ValidationError('Нет доступных трейдеров по лимитам')
+        tasks = [{'range_id': str(r.id),
+                  'endpoint': r.contract.trader.address_received,
+                  'payload': {'currency': r.contract.direction.give_away.code},
+                  'title': r.contract.trader.title,
+                  } for r in ranges]
+        responses = async_to_sync(query_trader_requisites)(tasks)
+        requisite, fee = get_best_requisite(responses, ranges)
         order_data = {
             'direction': merchant_contract.direction,
             'merchant': merchant_contract.merchant,
-            'trader': range_obj.contract.trader,
+            'trader': requisite.trader,
             'requisite': requisite,
             'incoming_amount': incoming_amount,
             'outgoing_amount': outgoing_amount,
@@ -71,7 +82,7 @@ class OrdersSerializer(serializers.Serializer):
             'invid': validated_data.get('invid'),
             'card': validated_data.get('card', ''),
             'commission': calc_data['abs_fee'],
-            'commission_trader': commission_trader,
+            'commission_trader': calc_data['abs_fee'] * (fee * 0.1),
             'commission_agent': 0,  # TODO: добавить расчет комиссии агента
             'merchant_deadline': merchant_contract.sla,
             'trader_deadline': merchant_contract.lifetime_order,
@@ -103,7 +114,7 @@ class OrdersSerializer(serializers.Serializer):
         return valid_currency and valid_bank
 
 
-async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_title: str) -> dict:
+async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_title: str) -> dict or None:
     """
     Асинхронно отправляет HTTP POST запрос к трейдеру.
     При успешном ответе возвращает данные в формате JSON,
@@ -119,49 +130,57 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
         logger.info(f"Запрос трейдеру {trader_title} отправлен успешно, статус: {response.status_code}")
         return response.json()
 
-
-async def async_fetch_and_create_trader_details(incoming_amount, merchant_contract, abs_fee):
+async def query_trader_requisites(tasks):
     """
-    Асинхронно перебирает объекты TraderContractRange, удовлетворяющие условиям по направлению и лимитам,
-    отправляет запросы для получения деталей трейдера и создает объекты TraderDetails.
-    Возвращает список кортежей:
-        (trader_contract_range, trader_details, commission_trader)
+    Асинхронно шлёт HTTP-запросы к трейдерам.
+    Возвращает список кортежей (range_id, response_json) или (range_id, None) при ошибке/таймауте.
     """
     results = []
     async with httpx.AsyncClient() as client:
-        qs = TraderContractRange.objects.filter(
-            contract__direction__give_away=merchant_contract.direction.give_away,
-            min_limit__lte=incoming_amount,
-            max_limit__gte=incoming_amount
-        ).order_by('fee')
-        tasks = []
-        mapping = []
-        async for range_obj in qs:
-            trader_contract = range_obj.contract
-            payload = {"currency": trader_contract.direction.give_away.code}
-            task = asyncio.wait_for(
-                fetch(client, trader_contract.trader.address_received, payload, trader_contract.trader.title),
-                timeout=0.5
-            )
-            tasks.append(task)
-            mapping.append(range_obj)
-        responses = await asyncio.gather(*tasks, return_exceptions=True) if tasks else []
-    for range_obj, resp in zip(mapping, responses):
-        if isinstance(resp, Exception) or resp is None:
-            continue
-        data = resp
-        trader_contract = range_obj.contract
-        trader_details = await sync_to_async(TraderDetails.objects.create)(
-            trader=trader_contract.trader,
-            currency=trader_contract.direction.give_away,
-            card_number=data.get("card_number"),
-            fio=data.get("fio"),
-            phone_number=data.get("phone_number"),
-            is_details_active=True
-        )
-        commission_trader = abs_fee * (range_obj.fee * 0.1)
-        results.append((range_obj, trader_details, commission_trader))
+        coros = []
+        for t in tasks:
+            coros.append(asyncio.wait_for(fetch(client, t['endpoint'], t['payload'], t.get('title', '')), timeout=0.5))
+        responses = await asyncio.gather(*coros, return_exceptions=True)
+        for t, resp in zip(tasks, responses):
+            if isinstance(resp, Exception) or resp is None:
+                results.append((t['range_id'], None))
+            else:
+                results.append((t['range_id'], resp))
     return results
+
+
+def get_best_requisite(responses, ranges):
+    results = []
+    for range_id, data in responses:
+        if not data:
+            continue
+        range = next((x for x in ranges if str(x.id) == range_id), None)
+        tc = range.contract
+        card = data.get('card_number') or None
+        phone = data.get('phone_number') or None
+        existing = TraderDetails.objects.filter(trader=tc.trader,currency=tc.direction.give_away
+                                                ).filter(Q(card_number=card) | Q(phone_number=phone)).first()
+        if existing:
+            if not existing.is_details_active:
+                continue
+            td = existing
+        else:
+            td = TraderDetails.objects.create(
+                trader=tc.trader,
+                currency=tc.direction.give_away,
+                card_number=card,
+                fio=data.get('fio'),
+                phone_number=phone,
+                is_details_active=True
+            )
+        results.append((range, td))
+    if not results:
+        raise serializers.ValidationError('Не удалось получить реквизиты от трейдеров')
+
+    # Выбор наименьшей комиссии
+    best_range, best_td = min(results, key=lambda x: x[0].fee)
+    return best_td, best_range.fee
+
 
 class BasicOrdersSerializer(serializers.Serializer):
     contract = serializers.CharField(required=True, write_only=True, allow_blank=False)
@@ -172,7 +191,7 @@ class BasicOrdersSerializer(serializers.Serializer):
 
     def create(self, validated_data) -> Orders:
         contract_id = validated_data.get('contract')
-        incoming_amount = validated_data.get('sum')
+        incoming_amount = float(validated_data.get('sum'))
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
         match merchant_contracts.count():
             case 0:
@@ -181,20 +200,28 @@ class BasicOrdersSerializer(serializers.Serializer):
                 merchant_contract = merchant_contracts.first()
             case _:
                 raise serializers.ValidationError('Контракт мерчанта не найден')
+        if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
+            raise serializers.ValidationError('Заявка не подходит под условия контракта')
         calc_data = CalcCourse().get(merchant_contract, incoming_amount)
         outgoing_amount = calc_data['outgoing']
-        requisites = async_to_sync(async_fetch_and_create_trader_details)(
-            incoming_amount, merchant_contract, calc_data['abs_fee']
-        )
-        if not requisites:
-            raise serializers.ValidationError('Реквизиты трейдеров не получены')
-
-        # Выбираем вариант с минимальной комиссией для трейдера
-        range_obj, requisite, commission_trader = min(requisites, key=lambda x: x[2])
+        ranges = TraderContractRange.objects.filter(
+            contract__direction=merchant_contract.direction,
+            min_limit__lte=incoming_amount,
+            max_limit__gte=incoming_amount
+        ).order_by('fee')
+        if not ranges:
+            raise serializers.ValidationError('Нет доступных трейдеров по лимитам')
+        tasks = [{'range_id': str(r.id),
+                  'endpoint': r.contract.trader.address_received,
+                  'payload': {'currency': r.contract.direction.give_away.code},
+                  'title': r.contract.trader.title,
+                  } for r in ranges]
+        responses = async_to_sync(query_trader_requisites)(tasks)
+        requisite, fee = get_best_requisite(responses, ranges)
         order_data = {
             'direction': merchant_contract.direction,
             'merchant': merchant_contract.merchant,
-            'trader': range_obj.contract.trader,
+            'trader': requisite.trader,
             'requisite': requisite,
             'incoming_amount': incoming_amount,
             'outgoing_amount': outgoing_amount,
@@ -204,7 +231,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             'invid': validated_data.get('invid'),
             'card': validated_data.get('card', ''),
             'commission': calc_data['abs_fee'],
-            'commission_trader': commission_trader,
+            'commission_trader': calc_data['abs_fee'] * (fee * 0.1),
             'commission_agent': 0,  # TODO: добавить расчет комиссии агента
             'merchant_deadline': merchant_contract.sla,
             'trader_deadline': merchant_contract.lifetime_order,

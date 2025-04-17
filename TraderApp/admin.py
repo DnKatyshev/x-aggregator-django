@@ -2,13 +2,48 @@ from django.contrib import admin
 from django.utils import timezone
 
 from TraderApp.models import Trader, TraderContract, TraderDetails, TraderContractRange
+from UsersApp.models import UserAccounts
 
 
 @admin.register(Trader)
 class TraderAdmin(admin.ModelAdmin):
-    list_display = ['id', 'user_account', 'balance', 'frozen_balance', 'reward', 'is_active', 'created_at', 'updated_at']
+    list_display = ['id', 'user_account', 'formatted_balance', 'formatted_frozen_balance', 'formatted_reward', 'is_active', 'created_at', 'updated_at']
     list_filter = ['is_active']
     search_fields = ['id', 'user_account__username', 'title']
+
+    fieldsets = (
+        ('Основная информация', {'fields': ('title', 'user_account', 'is_active')}),
+        ('Баланс трейдера', {'fields': (('balance', 'frozen_balance', 'state_balance', 'reward'),),
+                             "classes": ("collapse",)
+                             }),
+        ('Callbacks', {'fields': ('address_sent', 'address_received'), "classes": ("collapse",)}),
+        # ('Временные метки', {'fields': ('created_at', 'updated_at')}),
+    )
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name="Трейдер (Платформа)").exists():
+            try:
+                ua = request.user
+            except UserAccounts.DoesNotExist:
+                return qs.none()
+            return qs.filter(user_account=ua)
+        return qs
+
+    def formatted_balance(self, obj):
+        return f"{obj.balance:,.2f} USDT"
+    formatted_balance.short_description = 'Баланс'
+    formatted_balance.admin_order_field = 'balance'
+
+    def formatted_frozen_balance(self, obj):
+        return f"{obj.frozen_balance:,.2f} USDT"
+    formatted_frozen_balance.short_description = 'Замороженный баланс'
+    formatted_frozen_balance.admin_order_field = 'frozen_balance'
+
+    def formatted_reward(self, obj):
+        return f"{obj.reward:,.2f} USDT"
+    formatted_reward.short_description = 'Вознаграждение'
+    formatted_reward.admin_order_field = 'reward'
 
 
 class TraderContractRangeInline(admin.TabularInline):
@@ -28,7 +63,7 @@ class TraderContractAdmin(admin.ModelAdmin):
 class TraderDetailsAdmin(admin.ModelAdmin):
     list_display = ['id', 'trader', 'currency', 'card_number', 'fio', 'phone_number', 'is_details_active', 'created_at', 'updated_at']
     list_filter = ['is_details_active']
-    search_fields = ['id', 'trader__user_account__username', 'currency__name', 'card_number', 'fio', 'phone_number']
+    search_fields = ['id', 'trader__user_account__username', 'trader__title', 'currency__name', 'card_number', 'fio', 'phone_number']
 
     def get_form(self, request, obj=None, **kwargs):
         """

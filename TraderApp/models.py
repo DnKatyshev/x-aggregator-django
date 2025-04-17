@@ -31,7 +31,6 @@ class Trader(models.Model):
         return f"{self.title}"
 
 
-# Модель для реквизитов трейдера. remove, in Order save rekvizity. to do- add blacklist for TraderDetails(rekvizitov)
 class TraderDetails(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор")
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
@@ -41,7 +40,7 @@ class TraderDetails(models.Model):
     fio = models.CharField(max_length=255, verbose_name="ФИО")
     phone_number = models.CharField(max_length=20, null=True, blank=True, verbose_name="Номер телефона",
                                     help_text='Формат: +7XXXXXXXXXX')
-    is_details_active = models.BooleanField(default=True, verbose_name="Активность реквизитов трейдера")
+    is_details_active = models.BooleanField(default=True, verbose_name="Активный")
     blocked_at = models.DateTimeField(null=True, blank=True, verbose_name="Дата блокировки")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
@@ -51,7 +50,7 @@ class TraderDetails(models.Model):
         verbose_name_plural = "Реквизиты трейдеров"
 
     def __str__(self):
-        return f"{self.fio} ({self.phone_number}) ({self.card_number})"     # f"{self.trader.username} {self.currency.name} - {self.is_details_active}"
+        return f"{self.id} {self.is_details_active}"
 
 
 class TraderContract(models.Model):

@@ -1,6 +1,8 @@
 import logging
 from django.db import transaction
+from django.http import JsonResponse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
@@ -245,3 +247,21 @@ async def receive_trader_details(request, trader_id):
         {"message": "Реквизиты успешно сохранены", "created_ids": created_ids},
         status=status.HTTP_201_CREATED
     )
+
+@csrf_exempt
+def test_trader_details(request):
+    """
+    Всегда возвращает один и тот же набор реквизитов
+    """
+    return JsonResponse({
+        "card_number": "1234 5678 9012 3456",
+        "fio": "Иванов Иван Иванович",
+        "phone_number": "+79001234567",
+    })
+
+@csrf_exempt
+def test_trader_order(request):
+    """
+    Всегда возвращает один и тот же ответ
+    """
+    return JsonResponse({'message': 'Ok'})
