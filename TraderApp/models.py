@@ -26,7 +26,7 @@ class Trader(models.Model):
         return f"{self.user_account.username}"
 
 
-# Модель для реквизитов трейдера. remove, in Order save rekvizity. to do- add blacklist for TraderDetails(rekvizitov)
+# Модель для реквизитов трейдера. 
 class TraderDetails(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name="Уникальный идентификатор")
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")

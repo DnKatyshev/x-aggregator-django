@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 @receiver(post_save, sender=Orders)
 def order_completed_handler(sender, instance, created, **kwargs):
     """
-    Сигнал: при переходе заявки в статус COMPLETED отправляем callback трейдеру.
+    Сигнал: при переходе заявки в статус COMPLETED отправляем callback 
     """
     if not created and instance.status == Orders.Status.COMPLETED:
         trader = instance.trader
@@ -31,10 +31,10 @@ def order_completed_handler(sender, instance, created, **kwargs):
             }
             # fire-and-forget асинхронный HTTP‑callback
             asyncio.create_task(_send_order_callback(trader.address_sent, data))
-            logger.info(f"Уведомление трейдеру отправлено, Order ID: {instance.id}")
+            logger.info(f"Уведомление отправлено, Order ID: {instance.id}")
         else:
             logger.warning(
-                f"Не удалось отправить уведомление трейдеру (нет URL), Order ID: {instance.id}"
+                f"Не удалось отправить уведомление (нет URL), Order ID: {instance.id}"
             )
 
 

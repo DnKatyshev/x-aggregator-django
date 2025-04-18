@@ -11,12 +11,3 @@ urlpatterns = [
     path("details/", get_active_trader_details, name="get_active_trader_details"),
 ]
 
-urlpatterns = [
-    # path("details/", get_active_trader_details, name="get_active_trader_details"),
-    path("send-order/", send_order_data, name="send_order_data"),
-    path(
-        'api/traders/details/<uuid:trader_id>',
-        receive_trader_details,
-        name='receive_trader_details'
-    ),
-]
