@@ -111,7 +111,9 @@ class Deposit(models.Model):
 class Withdraw(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
+    wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька", help_text='Адрес куда выводить')
     amount = models.FloatField(verbose_name='Сумма')
+    status = models.BooleanField(default=False, verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
 
@@ -121,3 +123,12 @@ class Withdraw(models.Model):
 
     def __str__(self):
         return f"{self.id} - {self.merchant}"
+
+    def freeze(self, balance):
+        self.merchant.frozen_balance += balance
+        self.merchant.balance -= balance
+        self.merchant.save()
+
+    def approve(self, balance):
+        self.merchant.frozen_balance -= balance
+        self.merchant.save()

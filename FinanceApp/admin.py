@@ -3,19 +3,22 @@ import io
 import qrcode
 
 from django.contrib import admin
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.timezone import localtime
 
-from FinanceApp.models import Orders, Deposit
+from FinanceApp.models import Orders, Deposit, Withdraw
 from FinanceApp.utils import order_deadlines
-from MerchantApp.models import MerchantContracts
-from TraderApp.models import Trader, TraderContract, TraderContractRange
+from MerchantApp.models import MerchantContracts, Merchant
+from TraderApp.models import Trader, TraderContractRange
 from utils.calculate import CalcCourse
 
 
 @admin.register(Orders)
 class OrdersAdmin(admin.ModelAdmin):
     list_display = ("id", "direction", "merchant", "trader", "incoming_amount", "outgoing_amount", "country", "status",
-                    "created_at", "updated_at")
+                    'timestamps',)
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
     search_fields = ("id", "merchant__user_account__username", "trader__user_account__username")
     date_hierarchy = 'created_at'
@@ -40,13 +43,21 @@ class OrdersAdmin(admin.ModelAdmin):
         (None, {
             "fields": (
                 "created_at", "updated_at",
-                "status", "requisite", "incoming_amount", "outgoing_amount"
+                "status", "requisite", "incoming_amount", "outgoing_amount", "stock_market", "rate"
             )
         }),
     )
     merchant_list_display = (
         "created_at", "updated_at", "status", "requisite", "incoming_amount", "outgoing_amount"
     )
+
+    def timestamps(self, obj):
+        return format_html(
+            f'{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}',
+        )
+    timestamps.short_description = 'Создано / Обновлено'
+    # если хотим, чтобы по клику на заголовок сортировалось по created_at:
+    timestamps.admin_order_field = 'created_at'
 
     def get_readonly_fields(self, request, obj=None):
         """
@@ -57,6 +68,9 @@ class OrdersAdmin(admin.ModelAdmin):
         return super().get_readonly_fields(request, obj=obj)
 
     def has_delete_permission(self, request, obj=None):
+        """
+        Запрет на удаление заявок со статусом "завершено" (confirmed)
+        """
         if obj and obj.status == Orders.Status.COMPLETED:
             return False
         return super().has_delete_permission(request, obj=obj)
@@ -85,7 +99,6 @@ class OrdersAdmin(admin.ModelAdmin):
         if {'merchant_deadline', 'trader_deadline'}.intersection(form.changed_data):
             order_deadlines(obj)
         if {'incoming_amount'}.intersection(form.changed_data):
-            # решение временное нужен нормальный единый калькулятор
             merchant_contract = MerchantContracts.objects.filter(merchant=obj.merchant, direction=obj.direction).first()
             selected_range = TraderContractRange.objects.filter(
                 contract__trader=obj.trader,
@@ -175,3 +188,53 @@ class DepositAdmin(admin.ModelAdmin):
         return mark_safe(html)
 
     qr_code_display.short_description = "QR код кошелька"
+
+
+@admin.register(Withdraw)
+class WithdrawAdmin(admin.ModelAdmin):
+    list_display = ("id", "merchant", "amount", 'wallet_address', 'status', "created_at", "updated_at")
+    list_filter = ("created_at", 'status')
+    search_fields = ("merchant__user_account__username", "id", 'wallet_address')
+    readonly_fields = ('created_at', 'updated_at')
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name='Мерчант').exists():
+            return qs.filter(merchant__user_account=request.user)
+        return qs
+
+    def get_form(self, request, obj=None, **kwargs):
+        """
+        Для пользователя из группы мерчант заполняем поля и деактивируем те что не положено редактировать.
+        """
+        form = super().get_form(request, obj, **kwargs)
+        if not obj and request.user.groups.filter(name='Мерчант').exists():
+            try:
+                merchant = Merchant.objects.get(user_account=request.user)
+                if 'merchant' in form.base_fields:
+                    form.base_fields['merchant'].initial = merchant.pk
+                    form.base_fields['merchant'].disabled = True
+                if 'status' in form.base_fields:
+                    form.base_fields['status'].disabled = True
+                if 'amount' in form.base_fields:
+                    form.base_fields['amount'].initial = merchant.balance
+            except Trader.DoesNotExist:
+                pass
+        return form
+
+    def save_model(self, request, obj, form, change):
+        """
+        При сохраненнии учитываем измененные поля и применяем действия
+        """
+        if not change:
+            # При создании вывода замораживаем средства
+            try:
+                obj.freeze(obj.amount)
+            except ValidationError as e:
+                form.add_error('amount', e)
+                raise
+        else:
+            if {'status'}.intersection(form.changed_data) and obj.status == True:
+                obj.approve(obj.amount)
+
+        super().save_model(request, obj, form, change)

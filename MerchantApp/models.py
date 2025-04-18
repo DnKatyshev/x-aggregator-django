@@ -10,7 +10,8 @@ class Merchant(models.Model):
     user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="merchant",
                                      verbose_name="Пользователь")
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
-    balance = models.FloatField(default=.00, verbose_name='Баланс мерчанта в USDT')
+    balance = models.FloatField(default=.00, verbose_name='Баланс в USDT')
+    frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс в USDT')
     is_active = models.BooleanField(default=False, verbose_name='Активен?')
     callback = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback")
     callback_order = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback заявки")

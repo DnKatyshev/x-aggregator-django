@@ -249,7 +249,7 @@ async def receive_trader_details(request, trader_id):
     )
 
 @csrf_exempt
-def test_trader_details(request):
+def test_trader_details(request):   # TODO времено
     """
     Всегда возвращает один и тот же набор реквизитов
     """
@@ -260,7 +260,7 @@ def test_trader_details(request):
     })
 
 @csrf_exempt
-def test_trader_order(request):
+def test_trader_order(request):     # TODO времено
     """
     Всегда возвращает один и тот же ответ
     """
