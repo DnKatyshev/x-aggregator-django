@@ -9,6 +9,12 @@ from config import settings
 
 
 class UserGroup(Group):
+    class Groups(models.TextChoices):
+        REFERRAL = 'Агент'
+        MERCHANT = 'Мерчант'
+        PLATFORM = 'Трейдер (Платформа)'
+        SUPPORT = 'Поддержка'
+        ADMIN = 'Администратор'
     class Meta:
         proxy = True
         verbose_name = 'Группа'

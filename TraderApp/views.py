@@ -8,6 +8,8 @@ from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
+
+from FinanceApp.utils import check_order_status
 from utils.authentication import APIKeyAuthentication
 import httpx
 from asgiref.sync import sync_to_async
@@ -17,7 +19,7 @@ from FinanceApp.models import Orders
 
 from .models import TraderDetails, TraderContract, Directions, Trader
 from .serializer import TraderDetailsSerializer
-from .tasks import check_order_status 
+
 logger = logging.getLogger(__name__)
 
 
@@ -35,11 +37,7 @@ class TraderDetailsViewSet(viewsets.ViewSet):
         """
         Получение списка активных реквизитов трейдера.
         """
-        qs = await TraderDetails.objects.filter(
-    trader=request.user.trader,
-    is_details_active=True
-).aall()
-        
+        qs = await TraderDetails.objects.filter(trader=request.user.trader, is_details_active=True).aall()
         serializer = TraderDetailsSerializer(qs, many=True)
         return Response(serializer.data)
 
@@ -122,15 +120,9 @@ async def get_active_trader_details(request):
 
     trader_ids = await TraderContract.objects.filter(direction=direction).values_list("trader", flat=True).alist()
 
-    details = await TraderDetails.objects.filter(
-        is_details_active=True,
-        trader__id__in=trader_ids
-    ).aall()
+    details = await TraderDetails.objects.filter(is_details_active=True, trader__id__in=trader_ids).aall()
 
-    data = [
-        {"fio": d.fio, "card_number": d.card_number, "phone_number": d.phone_number}
-        for d in details
-    ]
+    data = [{"fio": d.fio, "card_number": d.card_number, "phone_number": d.phone_number} for d in details]
     return Response(data)
 
 @swagger_auto_schema(

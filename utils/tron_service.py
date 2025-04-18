@@ -55,14 +55,15 @@ def check_wallet_deposit(wallet_address, expected_amount, deposit_created_at, mi
             except (TypeError, ValueError):
                 print("Ошибка при преобразовании суммы транзакции.")
                 continue
-        resp = requests.get(api_url, params=params, timeout=10)
-        print("Статус ответа:", resp.status_code)
-        resp.raise_for_status()
+        with httpx.Client(timeout=10.0) as h_client:
+            response = h_client.post(api_url, params=params)
+            print("Статус ответа:", response.status_code)
+            response.raise_for_status()
     except Exception as e:
         print(f"Ошибка API TronGrid: {e}")
         return False
 
-    data = resp.json().get("data", [])
+    data = response.json().get("data", [])
     print(f"Найдено транзакций: {len(data)}")
     if not data:
         return False

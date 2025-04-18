@@ -106,6 +106,16 @@ class Deposit(models.Model):
 
     def __str__(self):
         return f"{self.id} - {self.status} - {self.trader}"
+
+    def receive(self):
+        self.status = True
+        self.save()
+        match self.deposit_type:
+            case 'working':
+                self.trader.balance += self.amount
+            case 'insurance':
+                self.trader.state_balance += self.amount
+        self.trader.save()
     
 
 class Withdraw(models.Model):

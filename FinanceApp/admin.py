@@ -12,6 +12,7 @@ from FinanceApp.models import Orders, Deposit, Withdraw
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import MerchantContracts, Merchant
 from TraderApp.models import Trader, TraderContractRange
+from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 
 
@@ -79,7 +80,7 @@ class OrdersAdmin(admin.ModelAdmin):
         """
         Возвращаем поле(я) для отображения в зависимости от принадлежности пользователя к группе Мерчант.
         """
-        if request.user.groups.filter(name='Мерчант').exists():
+        if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             return self.merchant_fieldsets
         return super().get_fieldsets(request, obj)
 
@@ -87,7 +88,7 @@ class OrdersAdmin(admin.ModelAdmin):
         """
         Если пользователь из группы Мерчант — возвращаем упрощённый набор полей для списка объектов.
         """
-        if request.user.groups.filter(name='Мерчант').exists():
+        if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             return self.merchant_list_display
         return super().get_list_display(request)
 
@@ -139,7 +140,7 @@ class DepositAdmin(admin.ModelAdmin):
         связанным с текущим пользователем.
         """
         initial = super().get_changeform_initial_data(request)
-        if request.user.groups.filter(name='Трейдер (Платформа)').exists():
+        if request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             try:
                 trader_instance = Trader.objects.get(user_account=request.user)
                 initial['trader'] = trader_instance.pk
@@ -153,7 +154,7 @@ class DepositAdmin(admin.ModelAdmin):
         и делаем его disabled, если оно присутствует в форме.
         """
         form = super().get_form(request, obj, **kwargs)
-        if not obj and request.user.groups.filter(name='Трейдер (Платформа)').exists():
+        if not obj and request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             try:
                 trader_instance = Trader.objects.get(user_account=request.user)
                 if 'trader' in form.base_fields:
@@ -199,7 +200,7 @@ class WithdrawAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.groups.filter(name='Мерчант').exists():
+        if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             return qs.filter(merchant__user_account=request.user)
         return qs
 
@@ -208,7 +209,7 @@ class WithdrawAdmin(admin.ModelAdmin):
         Для пользователя из группы мерчант заполняем поля и деактивируем те что не положено редактировать.
         """
         form = super().get_form(request, obj, **kwargs)
-        if not obj and request.user.groups.filter(name='Мерчант').exists():
+        if not obj and request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             try:
                 merchant = Merchant.objects.get(user_account=request.user)
                 if 'merchant' in form.base_fields:
@@ -227,7 +228,6 @@ class WithdrawAdmin(admin.ModelAdmin):
         При сохраненнии учитываем измененные поля и применяем действия
         """
         if not change:
-            # При создании вывода замораживаем средства
             try:
                 obj.freeze(obj.amount)
             except ValidationError as e:
@@ -236,5 +236,4 @@ class WithdrawAdmin(admin.ModelAdmin):
         else:
             if {'status'}.intersection(form.changed_data) and obj.status == True:
                 obj.approve(obj.amount)
-
         super().save_model(request, obj, form, change)

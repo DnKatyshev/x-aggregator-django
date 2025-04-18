@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils import timezone
 
 from TraderApp.models import Trader, TraderContract, TraderDetails, TraderContractRange
-from UsersApp.models import UserAccounts
+from UsersApp.models import UserAccounts, UserGroup
 
 
 @admin.register(Trader)
@@ -10,6 +10,7 @@ class TraderAdmin(admin.ModelAdmin):
     list_display = ['id', 'user_account', 'formatted_balance', 'formatted_frozen_balance', 'formatted_reward', 'is_active', 'created_at', 'updated_at']
     list_filter = ['is_active']
     search_fields = ['id', 'user_account__username', 'title']
+    readonly_fields = ("id", "created_at", "updated_at")
 
     fieldsets = (
         ('Основная информация', {'fields': ('title', 'user_account', 'is_active')}),
@@ -17,12 +18,12 @@ class TraderAdmin(admin.ModelAdmin):
                              "classes": ("collapse",)
                              }),
         ('Callbacks', {'fields': ('address_sent', 'address_received'), "classes": ("collapse",)}),
-        # ('Временные метки', {'fields': ('created_at', 'updated_at')}),
+        ('Временные метки', {'fields': ('created_at', 'updated_at')}),
     )
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.groups.filter(name="Трейдер (Платформа)").exists():
+        if request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             try:
                 ua = request.user
             except UserAccounts.DoesNotExist:

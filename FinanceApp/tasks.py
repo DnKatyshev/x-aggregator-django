@@ -3,7 +3,6 @@ import httpx
 
 from datetime import timedelta
 from celery import shared_task
-from django.db import transaction
 from django.utils import timezone
 import asyncio
 
@@ -37,7 +36,7 @@ def check_deposit_payment_for_deposit(deposit_id):
         deposit.delete()
         print(f"Депозит ID {deposit_id} удалён из-за превышения срока ожидания.")
         return
-    
+
     # Проверяем пополнение через Tron.
     funds_arrived = asyncio.run(
         check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at)
@@ -54,22 +53,11 @@ def check_deposit_payment_for_deposit(deposit_id):
 def check_deposit_task(self, deposit_id):
     try:
         deposit = Deposit.objects.select_related('trader').get(id=deposit_id)
-
-        # Если депозит уже подтверждён, задачу завершить
         if deposit.status:
             return
-
-        # Проверка поступления средств (симуляция)
-        funds_arrived = check_wallet_deposit(deposit.target_wallet, deposit.amount)
-
+        funds_arrived = check_wallet_deposit(deposit.target_wallet, deposit.amount, deposit.created_at)
         if funds_arrived:
-            with transaction.atomic():
-                deposit.status = True
-                deposit.save()
-                # Начисление средств на баланс трейдера
-                trader = deposit.trader
-                trader.balance += deposit.amount
-                trader.save()
+            deposit.receive()
         else:
             # Если средства не поступили, повторяем проверку через 3 секунды
             check_deposit_task.apply_async(args=[deposit_id], countdown=3)
@@ -88,10 +76,10 @@ def handle_merchant_timeout(order_id):
         order = Orders.objects.get(pk=order_id)
     except Orders.DoesNotExist:
         return
-    # Если заявка всё ещё ожидает выполнения и клиент не отреагировал
-    if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.merchant_deadline):
+    if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.trader_deadline):
         order.canceled()
-        logger.info(f"Order canceled: {order.id} - merchant timeout")
+        logger.info(f"Order canceled: {order.id} - trader timeout")
+
 
 @shared_task
 def handle_trader_timeout(order_id):

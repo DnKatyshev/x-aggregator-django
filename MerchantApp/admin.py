@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 
 from MerchantApp.models import Merchant, MerchantContracts
-from UsersApp.models import UserAccounts
+from UsersApp.models import UserAccounts, UserGroup
 from utils.calculate import CalcCourse
 
 
@@ -23,7 +23,7 @@ class MerchantAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.groups.filter(name="Мерчант").exists():
+        if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             try:
                 ua = request.user
             except UserAccounts.DoesNotExist:
