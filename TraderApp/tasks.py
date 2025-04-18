@@ -5,9 +5,9 @@ from django.utils import timezone
 from asgiref.sync import sync_to_async
 from FinanceApp.models import Deposit
 from utils.tron_service import check_wallet_deposit
+from FinanceApp.models import Orders
 
 logger = logging.getLogger(__name__)
-
 
 async def send_order_callback(url: str, data: dict):
     """
@@ -52,3 +52,42 @@ async def check_deposit_payment(deposit_id: int):
     else:
         await asyncio.sleep(60)
         await check_deposit_payment(deposit_id)
+
+
+async def check_order_status(order_id: int):
+    """
+    Проверяет статус заявки у трейдера в течение часа.
+    Если статус COMPLETED — сохраняет его в модель Orders.
+    """
+    try:
+        order = await Orders.objects.aget(id=order_id)
+    except Orders.DoesNotExist:
+        logger.warning(f"Order ID {order_id} не найден")
+        return
+
+    timeout_time = timezone.now() + timezone.timedelta(hours=1)
+
+    while timezone.now() < timeout_time:
+        await asyncio.sleep(15)  # Пауза между попытками
+
+        trader_url = order.trader.address_received 
+
+        if not trader_url:
+            logger.warning(f"У трейдера нет address_received для заявки {order_id}")
+            return
+
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(trader_url, params={"order_id": str(order.id)}, timeout=10)
+                resp.raise_for_status()
+                data = resp.json()
+
+                if data.get("status") == "COMPLETED":
+                    order.status = "COMPLETED"
+                    await sync_to_async(order.save)()
+                    logger.info(f"Order ID {order_id} завершён")
+                    return  # выходим из цикла, задача завершена
+        except Exception as e:
+            logger.error(f"Ошибка при получении статуса заявки {order_id}: {e}")
+
+    logger.warning(f"Order ID {order_id} не получил статус COMPLETED в течение часа")

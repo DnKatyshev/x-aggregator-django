@@ -15,7 +15,7 @@ from FinanceApp.models import Orders
 
 from .models import TraderDetails, TraderContract, Directions, Trader
 from .serializer import TraderDetailsSerializer
-from .tasks import _send_order_callback, _check_deposit_payment, _check_order_status 
+from .tasks import check_order_status 
 logger = logging.getLogger(__name__)
 
 
@@ -201,14 +201,17 @@ async def send_order_data(request):
         return Response({"error": "Trader has no callback URL"}, status=status.HTTP_400_BAD_REQUEST)
 
     async with httpx.AsyncClient() as client:
-        resp = await client.post(trader.address_sent, json=order_data, timeout=10)
+        try:
+            resp = await client.post(trader.address_sent, json=order_data, timeout=10)
+        except Exception as e:
+            logger.error(f"Ошибка при отправке заявки трейдеру: {e}")
+            return Response({"error": "Failed to send order"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     if resp.status_code == 200:
-        # запускаем асинхронную проверку статуса от трейдера
         order_id = order_data.get("id")
         try:
             order_id = int(order_id)
-            asyncio.create_task(_check_order_status(order_id))
+            asyncio.create_task(check_order_status(order_id))
         except (TypeError, ValueError):
             logger.error(f"Невалидный ID заявки для проверки статуса: {order_id}")
         return Response({"message": "Order sent successfully"})
