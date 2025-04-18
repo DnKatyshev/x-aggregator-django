@@ -10,6 +10,8 @@ from utils.authentication import APIKeyAuthentication
 import httpx
 from asgiref.sync import sync_to_async
 import asyncio
+from django.shortcuts import get_object_or_404
+from FinanceApp.models import Orders
 
 from .models import TraderDetails, TraderContract, Directions, Trader
 from .serializer import TraderDetailsSerializer
@@ -212,6 +214,23 @@ async def send_order_data(request):
         return Response({"message": "Order sent successfully"})
 
     return Response({"error": "Failed to send order"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+@api_view(['POST'])
+def receive_order_status(request):
+    """
+    Endpoint для приёма статуса заявки от трейдера
+    Ожидает JSON: {"order_id": "<UUID>", "status": "COMPLETED"}
+    """
+    order_id = request.data.get('order_id')
+    status_value = request.data.get('status')
+    if not order_id or not status_value:
+        return Response({'error': 'order_id и status обязательны'}, status=status.HTTP_400_BAD_REQUEST)
+
+    order = get_object_or_404(Orders, id=order_id)
+    # Здесь мне нужно добавить проверку, что request.user == order.trader.user_account или APIKey
+    order.status = status_value
+    order.save()  # Сигнал order_completed_handler отправит callback мерчанту
+    return Response({'message': 'Статус обновлён'}, status=status.HTTP_200_OK)
 
 @swagger_auto_schema(
     method='post',

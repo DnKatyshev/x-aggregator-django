@@ -1,6 +1,3 @@
-# При таком подходе, как только в коде будет вызван метод order.completed(),
-# после сохранения модели сработает order_completed_handler и отправит данные 
-
 import logging
 import asyncio
 
