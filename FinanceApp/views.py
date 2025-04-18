@@ -4,6 +4,7 @@ import base64
 import io
 import qrcode
 import hashlib
+from django.utils import timezone
 
 from django.forms import model_to_dict
 from django.views import View
@@ -31,7 +32,6 @@ WALLET_LIST = [
 
 
 class DepositCreateView(View):
-    # TODO Не используеться пока реализовано в админке
     """
     Вьюшка для создания депозита:
       - Принимает POST-запрос с полями: trader_id, amount, deposit_type.
@@ -46,6 +46,7 @@ class DepositCreateView(View):
             trader_id = data.get('trader_id')
             amount = data.get('amount')
             deposit_type = data.get('deposit_type')
+
             if not trader_id or amount is None or not deposit_type:
                 return JsonResponse({'status': 'error', 'message': 'Необходимые поля отсутствуют'},
                                     status=status.HTTP_400_BAD_REQUEST)
@@ -55,15 +56,26 @@ class DepositCreateView(View):
             # Выбираем случайный кошелек из списка
             wallet_address = random.choice(WALLET_LIST)
 
-            # Создаем запись депозита. Предполагается, что в модели Deposit добавлено поле target_wallet.
+            # Проверка на дубликат: есть ли уже такой депозит за последний час
+            one_hour_ago = timezone.now() - timezone.timedelta(hours=1)
+            exists = Deposit.objects.filter(
+                wallet_address=wallet_address,
+                amount=amount,
+                created_at__gte=one_hour_ago
+            ).exists()
+
+            if exists:
+                return JsonResponse({'status': 'error', 'message': 'Такой депозит уже существует. Подождите или измените сумму.'},
+                                    status=status.HTTP_400_BAD_REQUEST)
+
+            # Создаем запись депозита
             deposit = Deposit.objects.create(
                 trader=trader,
                 amount=amount,
                 deposit_type=deposit_type,
+                target_wallet=wallet_address,
                 status=False,
             )
-            deposit.target_wallet = wallet_address
-            deposit.save()
 
             # Генерируем QR код для выбранного кошелька
             qr = qrcode.QRCode(version=1, box_size=10, border=4)
@@ -81,7 +93,7 @@ class DepositCreateView(View):
                 'status': 'success',
                 'deposit_id': str(deposit.id),
                 'wallet_address': wallet_address,
-                'qr_code': qr_base64  # можно отобразить в html как data:image/png;base64,qr_code
+                'qr_code': qr_base64
             }, status=status.HTTP_201_CREATED)
 
         except Exception as e:

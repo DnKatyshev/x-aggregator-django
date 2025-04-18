@@ -29,8 +29,8 @@ def check_deposit_payment_for_deposit(deposit_id):
     if deposit.status == 'paid':
         return
 
-    # Проверяем, не истёк ли срок ожидания (например, 24 часа).
-    time_threshold = timezone.now() - timezone.timedelta(hours=24)
+    # Проверяем, не истёк ли срок ожидания
+    time_threshold = timezone.now() - timezone.timedelta(hours=1)
     if deposit.created_at < time_threshold:
         # Например, удаляем депозит или меняем статус на 'expired'
         deposit.delete()
@@ -38,7 +38,7 @@ def check_deposit_payment_for_deposit(deposit_id):
         return
 
     # Проверяем пополнение через Tron.
-    if check_wallet_deposit(deposit.wallet_address, deposit.amount):
+    if check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at):
         deposit.status = True
         deposit.save()
         print(f"Пополнение найдено и статус обновлен для депозита ID: {deposit.id}")
