@@ -54,7 +54,7 @@ class OrdersAdmin(admin.ModelAdmin):
 
     def timestamps(self, obj):
         return format_html(
-            f'{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}',
+            f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}"
         )
     timestamps.short_description = 'Создано / Обновлено'
     # если хотим, чтобы по клику на заголовок сортировалось по created_at:

@@ -63,7 +63,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
-        'NAME': os.getenv('POSTGRES_NAME', 'aggregator'),
+        'NAME': os.getenv('POSTGRES_NAME', 'xaggregator'),
         'USER': os.getenv('POSTGRES_USER', 'monikazakaryan'),
         'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'Insomnia.901'),
         'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
