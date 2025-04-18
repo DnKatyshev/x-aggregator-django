@@ -5,7 +5,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from FinanceApp.models import Orders, Deposit
-from .tasks import _send_order_callback, _check_deposit_payment
+from .tasks import send_order_callback, check_deposit_payment
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ def order_completed_handler(sender, instance, created, **kwargs):
                 'completed_at': instance.updated_at.isoformat(),
             }
             # fire-and-forget асинхронный HTTP‑callback
-            asyncio.create_task(_send_order_callback(trader.address_sent, data))
+            asyncio.create_task(send_order_callback(trader.address_sent, data))
             logger.info(f"Уведомление отправлено, Order ID: {instance.id}")
         else:
             logger.warning(
@@ -41,4 +41,4 @@ def on_deposit_created(sender, instance, created, **kwargs):
     Сигнал: при создании нового депозита запускаем асинхронную проверку поступления средств.
     """
     if created:
-        asyncio.create_task(_check_deposit_payment(instance.id))
+        asyncio.create_task(check_deposit_payment(instance.id))
