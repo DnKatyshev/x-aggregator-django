@@ -5,6 +5,7 @@ from datetime import timedelta
 from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
+import asyncio
 
 from FinanceApp.models import Orders
 from .models import Deposit
@@ -36,15 +37,18 @@ def check_deposit_payment_for_deposit(deposit_id):
         deposit.delete()
         print(f"Депозит ID {deposit_id} удалён из-за превышения срока ожидания.")
         return
-
+    
     # Проверяем пополнение через Tron.
-    if check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at):
+    funds_arrived = asyncio.run(
+        check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at)
+    )
+    if funds_arrived:
         deposit.status = True
         deposit.save()
         print(f"Пополнение найдено и статус обновлен для депозита ID: {deposit.id}")
     else:
         # Если пополнения нет, повторно вызываем задачу через 60 секунд.
-        check_deposit_payment_for_deposit.apply_async(args=[deposit_id], countdown=60)
+        check_deposit_payment_for_deposit.apply_async((deposit_id,), countdown=60)
 
 @shared_task(bind=True)
 def check_deposit_task(self, deposit_id):
