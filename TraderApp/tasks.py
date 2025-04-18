@@ -128,7 +128,7 @@ async def _check_order_status(order_id: int):
                 logger.info(f"Заявка ID {order_id} подтверждена трейдером и обновлена")
                 return
 
-        # ждём 60 секунд до следующей попытки
-        await asyncio.sleep(60)
+        # ждём 10 секунд до следующей попытки
+        await asyncio.sleep(10)
 
     logger.info(f"Таймаут ожидания подтверждения от трейдера, Order ID: {order_id}")
