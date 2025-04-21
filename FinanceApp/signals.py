@@ -4,8 +4,8 @@ import logging
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from .models import Orders, Deposit
-from .tasks import send_order_task
-from .utils import send_order_callback, check_deposit_payment
+from .tasks import send_order_task, check_deposit_payment_for_deposit
+from .utils import send_order_callback
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +46,8 @@ def order_created_handler(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=Deposit)
 def on_deposit_created(sender, instance, created, **kwargs):
-    """
-    Сигнал: при создании нового депозита запускаем асинхронную проверку поступления средств.
-    """
     if created:
-        asyncio.create_task(check_deposit_payment(instance.id))
+        """
+        Сигнал: при создании нового депозита запускаем асинхронную проверку поступления средств.
+        """
+        check_deposit_payment_for_deposit.delay(instance.id)
