@@ -56,9 +56,9 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - static:/app/static
-      - media:/app/media
-      - staticfiles:/app/staticfiles
+      - ./static:/app/static
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
       - ./var/logs:/var/logs
     environment:
       - LOG_DIR=/var/logs
@@ -98,9 +98,6 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  static:
-  staticfiles:
-  media:
   logs:
 
 networks:
