@@ -18,7 +18,7 @@ from utils.calculate import CalcCourse
 
 @admin.register(Orders)
 class OrdersAdmin(admin.ModelAdmin):
-    list_display = ("id", "direction", "merchant", "trader", "incoming_amount", "outgoing_amount", "country", "status",
+    list_display = ("id", "direction", "merchant", "trader", "incoming_sum", "country", "status",
                     'timestamps',)
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
     search_fields = ("id", "merchant__user_account__username", "trader__user_account__username")
@@ -59,6 +59,13 @@ class OrdersAdmin(admin.ModelAdmin):
     timestamps.short_description = 'Создано / Обновлено'
     # если хотим, чтобы по клику на заголовок сортировалось по created_at:
     timestamps.admin_order_field = 'created_at'
+
+    def incoming_sum(self, obj):
+        return format_html(
+            f'{obj.incoming_amount} {obj.direction.give_away.asset.readable}',
+        )
+    incoming_sum.short_description = 'Входящая сумма'
+    incoming_sum.admin_order_field = 'incoming_amount'
 
     def get_readonly_fields(self, request, obj=None):
         """
@@ -163,7 +170,7 @@ class DepositAdmin(admin.ModelAdmin):
                 if 'status' in form.base_fields:
                     form.base_fields['status'].disabled = True
                 if 'wallet_address' in form.base_fields:
-                    form.base_fields['wallet_address'].initial = 'hjfKSDF2326F7JDfl23DLSAFsfds342few'
+                    form.base_fields['wallet_address'].initial = 'Введите корректный кошелек'
                     form.base_fields['wallet_address'].disabled = True
             except Trader.DoesNotExist:
                 pass

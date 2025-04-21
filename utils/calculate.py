@@ -31,6 +31,7 @@ class SMIService:
         courses = self._connect(target='sm-rates', params=params)
         if not courses:
             logger.warning(f'Не удалось получить курс {symbol} в бирже {stock_market}')
+            raise
         return courses
 
     def get_info(self) -> list:

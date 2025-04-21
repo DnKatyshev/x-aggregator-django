@@ -4,7 +4,6 @@ import httpx
 from datetime import timedelta
 from celery import shared_task
 from django.utils import timezone
-import asyncio
 
 from FinanceApp.models import Orders
 from .models import Deposit
@@ -33,14 +32,12 @@ def check_deposit_payment_for_deposit(deposit_id):
     time_threshold = timezone.now() - timezone.timedelta(hours=1)
     if deposit.created_at < time_threshold:
         # Например, удаляем депозит или меняем статус на 'expired'
-        deposit.delete()
-        print(f"Депозит ID {deposit_id} удалён из-за превышения срока ожидания.")
+        # deposit.delete()
+        print(f"Депозит ID {deposit_id} превышен срока ожидания.")
         return
 
     # Проверяем пополнение через Tron.
-    funds_arrived = asyncio.run(
-        check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at)
-    )
+    funds_arrived = check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at)
     if funds_arrived:
         deposit.status = True
         deposit.save()

@@ -43,12 +43,11 @@ services:
     env_file:
       - important/.env
     command: >
-      bash -c "python manage.py collectstatic --noinput 
+      bash -c "chmod -R 777 /app/staticfiles \
+      && python manage.py collectstatic --noinput 
       && python manage.py migrate
-      && gunicorn --bind 0.0.0.0:8000 --workers 3  
-      --access-logfile ./var/logs/gunicorn.access.log
-      --error-logfile ./var/logs/gunicorn.error.log 
-      config.wsgi"
+      && uvicorn config.asgi:application \
+      --host 0.0.0.0 --port 8000 --workers 3"
     ports:
       - "8000:8000"
     depends_on:
@@ -57,8 +56,9 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - ./static:/app/static
-      - ./media:/app/media
+      - static:/app/static
+      - media:/app/media
+      - staticfiles:/app/staticfiles
       - ./var/logs:/var/logs
     environment:
       - LOG_DIR=/var/logs
@@ -76,7 +76,7 @@ services:
       - postgres
       - web
     volumes:
-      - ./logs:/var/logs/celery
+      - logs:/var/logs/celery
     networks:
       - app-network
 
@@ -91,7 +91,7 @@ services:
       - postgres
       - web
     volumes:
-      - ./logs:/var/logs/celery
+      - logs:/var/logs/celery
     networks:
       - app-network
 
@@ -99,6 +99,7 @@ volumes:
   postgres_data:
   redis_data:
   static:
+  staticfiles:
   media:
   logs:
 
