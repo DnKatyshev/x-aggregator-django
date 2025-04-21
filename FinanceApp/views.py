@@ -21,7 +21,11 @@ from .models import Orders
 from .serializers import OrdersSerializer, BasicOrdersSerializer
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.permissions import IsAuthenticated
 
+from .models import Orders
 
 # Список кошельков для пополнения
 WALLET_LIST = [
@@ -259,3 +263,60 @@ class OrderHistoryView(APIView):
         orders = Orders.objects.all()
         serializer = OrdersSerializer(orders, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+@swagger_auto_schema(
+    method="post",
+    operation_summary="Приём статуса заявки от трейдера",
+    operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'COMPLETED'}. "
+                          "Дополнительно допускается авторизация через заголовок X-API-KEY.",
+    request_body=openapi.Schema(
+        type=openapi.TYPE_OBJECT,
+        required=["order_id", "status"],
+        properties={
+            "order_id": openapi.Schema(type=openapi.TYPE_STRING, format="uuid"),
+            "status": openapi.Schema(type=openapi.TYPE_STRING, example="COMPLETED"),
+        },
+    ),
+    manual_parameters=[
+        openapi.Parameter(
+            name="X-API-KEY",
+            in_=openapi.IN_HEADER,
+            description="API-ключ трейдера (альтернативная авторизация)",
+            type=openapi.TYPE_STRING,
+            required=False
+        ),
+    ],
+    responses={
+        200: openapi.Response(description="Статус обновлён"),
+        400: openapi.Response(description="Неверные данные (нет order_id или status)"),
+        403: openapi.Response(description="Доступ запрещён (не владелец заявки и не верный API-ключ)"),
+        404: openapi.Response(description="Заявка не найдена"),
+    },
+    security=[{"ApiKeyAuth": []}],  
+    tags=["Orders"]
+)
+@api_view(['POST'])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
+@permission_classes([IsAuthenticated])
+def receive_order_status(request):
+    order_id = request.data.get('order_id')
+    status_value = request.data.get('status')
+    if not order_id or not status_value:
+        return Response(
+            {'error': 'order_id и status обязательны'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    order = get_object_or_404(Orders, id=order_id)
+    trader = order.trader
+    api_key = request.headers.get('X-API-KEY')
+
+    if request.user != trader.user_account and api_key != trader.api_key:
+        return Response(
+            {'error': 'Доступ запрещён'},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    order.status = status_value
+    order.save()
+    return Response({'message': 'Статус обновлён'}, status=status.HTTP_200_OK)
