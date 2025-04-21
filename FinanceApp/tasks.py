@@ -1,5 +1,6 @@
 import logging
 import httpx
+import re
 
 from datetime import timedelta
 from celery import shared_task
@@ -11,6 +12,13 @@ from utils.tron_service import check_wallet_deposit
 
 
 logger = logging.getLogger(__name__)
+
+def is_valid_tron_address(addr: str) -> bool:
+    """
+    Простая валидация Tron‑адреса через regex.
+    Tron‑адреса в Base58 начинаются с 'T' и имеют длину 34 символа.
+    """
+    return bool(re.match(r'^T[1-9A-HJ-NP-Za-km-z]{33}$', addr))
 
 @shared_task
 def check_deposit_payment_for_deposit(deposit_id):
@@ -24,6 +32,13 @@ def check_deposit_payment_for_deposit(deposit_id):
     except Deposit.DoesNotExist:
         return
 
+    # Проверяем валидность адреса — чтобы не сканить час, если он неверный
+    if not is_valid_tron_address(deposit.wallet_address):
+        deposit.status = 'invalid_address'
+        deposit.save(update_fields=['status'])
+        print(f"Депозит ID {deposit_id} помечен как неверный адрес: {deposit.wallet_address}")
+        return
+    
     # Если депозит уже оплачен, задача завершается.
     if deposit.status == 'paid':
         return
