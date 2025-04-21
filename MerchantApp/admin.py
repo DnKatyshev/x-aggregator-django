@@ -39,15 +39,15 @@ class MerchantContractsAdmin(admin.ModelAdmin):
     list_filter = ['merchant']
     search_fields = ['id', 'merchant__title', 'stock_market__name', 'direction__give_away__name',
                      'direction__receive__name', 'min_amount', 'max_amount']
-
+    readonly_fields = ('id', "created_at", 'updated_at')
     fieldsets = (
-        (None, {"fields": ("merchant", "stock_market", "direction", 'min_amount', 'max_amount')}),
+        (None, {"fields": ("merchant", "stock_market", "direction", 'min_amount', 'max_amount', 'fee')}),
         ("Время жизни заявки", {
             "fields": ("sla", 'lifetime_order'),
             "classes": ("collapse",)
         }),
         ("Технические данные", {
-            "fields": ("id", "created_at", 'updated_at'),
+            "fields": ('id', "created_at", 'updated_at'),
             "classes": ("collapse",)
         })
     )
