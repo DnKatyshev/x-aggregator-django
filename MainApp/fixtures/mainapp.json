@@ -1,0 +1,127 @@
+[
+{
+  "model": "MainApp.assets",
+  "pk": 1,
+  "fields": {
+    "name": "Рубль",
+    "code": "RUB",
+    "readable": "₽",
+    "logo": "",
+    "accuracy": 2,
+    "group": "fiat"
+  }
+},
+{
+  "model": "MainApp.assets",
+  "pk": 2,
+  "fields": {
+    "name": "Tether USD",
+    "code": "USDT",
+    "readable": null,
+    "logo": "",
+    "accuracy": 2,
+    "group": "stable"
+  }
+},
+{
+  "model": "MainApp.countries",
+  "pk": 1,
+  "fields": {
+    "name": "Россия",
+    "code": "RUS",
+    "tel_code": "+7",
+    "flag": "",
+    "default_asset": 1
+  }
+},
+{
+  "model": "MainApp.banks",
+  "pk": 1,
+  "fields": {
+    "name": "СБЕР",
+    "code": "sber",
+    "code_nspk": "1231247",
+    "logo": "banks/СБЕР.png"
+  }
+},
+{
+  "model": "MainApp.currencies",
+  "pk": 1,
+  "fields": {
+    "name": "СберРубль",
+    "code": "SBERRUB",
+    "asset": 1,
+    "bank": 1
+  }
+},
+{
+  "model": "MainApp.currencies",
+  "pk": 2,
+  "fields": {
+    "name": "Tether USD",
+    "code": "USDTTRC20",
+    "asset": 2,
+    "bank": null
+  }
+},
+{
+  "model": "MainApp.symbols",
+  "pk": 1,
+  "fields": {
+    "code": "USDTRUB",
+    "left": 2,
+    "right": 1
+  }
+},
+{
+  "model": "MainApp.symbols",
+  "pk": 2,
+  "fields": {
+    "code": "RUBUSDT",
+    "left": 1,
+    "right": 2
+  }
+},
+{
+  "model": "MainApp.directions",
+  "pk": 1,
+  "fields": {
+    "give_away": 2,
+    "receive": 1,
+    "symbol": 1
+  }
+},
+{
+  "model": "MainApp.directions",
+  "pk": 2,
+  "fields": {
+    "give_away": 1,
+    "receive": 2,
+    "symbol": 2
+  }
+},
+{
+  "model": "MainApp.stockmarkets",
+  "pk": 1,
+  "fields": {
+    "name": "Binance",
+    "logo": "stock_markets/Binance_VHkZwXO.png",
+    "symbols": [
+      1,
+      2
+    ]
+  }
+},
+{
+  "model": "MainApp.stockmarkets",
+  "pk": 2,
+  "fields": {
+    "name": "Payeer",
+    "logo": "",
+    "symbols": [
+      1,
+      2
+    ]
+  }
+}
+]

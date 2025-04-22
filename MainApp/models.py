@@ -93,20 +93,6 @@ class Currencies(models.Model):
         return f'{self.name}'
 
 
-class Directions(models.Model):
-    give_away = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name='Валюта ввода',
-                                  related_name='give_away')
-    receive = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name='Валюта вывода',
-                                related_name='receive')
-
-    class Meta:
-        verbose_name = "Направление обмена"
-        verbose_name_plural = "Направления обмена"
-
-    def __str__(self):
-        return f'{self.give_away.name} 🡆 {self.receive.name}'
-
-
 class Symbols(models.Model):
     code = models.CharField(max_length=12, unique=True, verbose_name='Код символа')
     left = models.ForeignKey(Assets, on_delete=models.CASCADE, verbose_name='Левый актив', related_name='left')
@@ -118,6 +104,21 @@ class Symbols(models.Model):
 
     def __str__(self):
         return f'{self.code}'
+
+
+class Directions(models.Model):
+    give_away = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name='Валюта ввода',
+                                  related_name='give_away')
+    receive = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name='Валюта вывода',
+                                related_name='receive')
+    symbol = models.ForeignKey(Symbols, on_delete=models.CASCADE, verbose_name='Биржевой символ')
+
+    class Meta:
+        verbose_name = "Направление обмена"
+        verbose_name_plural = "Направления обмена"
+
+    def __str__(self):
+        return f'{self.give_away.name} 🡆 {self.receive.name}'
 
 
 upload_path_stock_markets = partial(upload_path, folder='stock_markets')

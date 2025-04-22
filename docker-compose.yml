@@ -28,7 +28,7 @@ services:
     ports:
       - "${POSTGRES_PORT}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./var/postgres:/var/lib/postgresql/data
     networks:
       - app-network
     healthcheck:
@@ -39,16 +39,15 @@ services:
 
   web:
     build: .
+    user: root
     restart: unless-stopped
     env_file:
       - important/.env
     command: >
       bash -c "python manage.py collectstatic --noinput 
       && python manage.py migrate
-      && gunicorn --bind 0.0.0.0:8000 --workers 3  
-      --access-logfile ./var/logs/gunicorn.access.log
-      --error-logfile ./var/logs/gunicorn.error.log 
-      config.wsgi"
+      && uvicorn config.asgi:application \
+      --host 0.0.0.0 --port 8000 --workers 3"
     ports:
       - "8000:8000"
     depends_on:
@@ -59,6 +58,7 @@ services:
     volumes:
       - ./static:/app/static
       - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
       - ./var/logs:/var/logs
     environment:
       - LOG_DIR=/var/logs
@@ -76,7 +76,7 @@ services:
       - postgres
       - web
     volumes:
-      - ./logs:/var/logs/celery
+      - logs:/var/logs/celery
     networks:
       - app-network
 
@@ -91,15 +91,13 @@ services:
       - postgres
       - web
     volumes:
-      - ./logs:/var/logs/celery
+      - logs:/var/logs/celery
     networks:
       - app-network
 
 volumes:
   postgres_data:
   redis_data:
-  static:
-  media:
   logs:
 
 networks:

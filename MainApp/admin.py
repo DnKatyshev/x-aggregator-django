@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils.safestring import mark_safe
 
-from utils.calculate import calc_course
+from utils.calculate import CalcCourse
 from .models import *
 
 
@@ -98,7 +98,7 @@ class DirectionsAdmin(admin.ModelAdmin):
     @admin.action(description="Выполнить расчет (Тестовое)")
     def calculate_action(self, request, queryset):
         for direction in queryset:
-            course = calc_course(direction, fee=5, incoming=100)
+            course = CalcCourse().direction(direction, fee=5, incoming=100)
             break
         self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)
 

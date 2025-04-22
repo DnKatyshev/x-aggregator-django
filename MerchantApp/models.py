@@ -6,17 +6,18 @@ from UsersApp.models import UserAccounts
 
 
 class Merchant(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # Идентификатор мерчанта
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="merchant",
                                      verbose_name="Пользователь")
-    title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")  # Название мерчанта
-    balance = models.FloatField(default=.00, verbose_name='Баланс мерчанта в USDT')  # Баланс мерчанта
-    is_active = models.BooleanField(default=False, verbose_name='Активен?')  # Статус активности мерчанта (активен или нет)
-    callback = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback")  # Callback для обработанных заявок
-    callback_order = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback заявки")  # Callback для заявок
-    callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")  # Callback для споров
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")  # Дата и время создания записи
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")  # Дата и время последнего обновления записи
+    title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
+    balance = models.FloatField(default=.00, verbose_name='Баланс в USDT')
+    frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс в USDT')
+    is_active = models.BooleanField(default=False, verbose_name='Активен?')
+    callback = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback")
+    callback_order = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback заявки")
+    callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     def __str__(self):
         return f'{self.title}'
@@ -24,11 +25,6 @@ class Merchant(models.Model):
     class Meta:
         verbose_name = "Мерчант"
         verbose_name_plural = "Мерчанты"
-
-    def save(self, *args, **kwargs):
-        if self.balance is not None:
-            self.balance = round(self.balance, 6)
-        super().save(*args, **kwargs)
 
 
 class MerchantContracts(models.Model):
@@ -50,4 +46,4 @@ class MerchantContracts(models.Model):
         verbose_name_plural = "Контракты мерчантов"
 
     def __str__(self):
-        return f'{self.merchant}{self.direction}'
+        return f'{self.merchant} {self.direction}'

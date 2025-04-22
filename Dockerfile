@@ -7,9 +7,12 @@ RUN apt-get update && apt-get install -y \
 
 RUN addgroup --system app && adduser --system --ingroup app app
 
-RUN mkdir -p /app ./var ./var/logs ./var/logs/celery ./static ./media && \
-    chown -R app:app /app ./var ./var/logs ./var/logs/celery ./static ./media && \
-    chmod -R 777 /app ./var ./var/logs ./var/logs/celery ./static ./media
+COPY --chown=app:app . .
+COPY --chown=app:app ./important/.env /app/important/.env
+
+RUN mkdir -p /app ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles && \
+    chown -R app:app /app ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles && \
+    chmod -R 777 /app ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles
 
 WORKDIR /app
 

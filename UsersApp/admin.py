@@ -23,7 +23,7 @@ class UserAccountsAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {'fields': ('username', 'password', 'email')}),
         ('Персональная информация', {'fields': ('first_name', 'last_name', 'patronymic_name', 'birthday',)}),
-        ('Статусы и права', {'fields': ('is_active', 'is_confirmed', 'is_staff', 'is_superuser', 'groups',
+        ('Статусы и права', {'fields': ('api_key', 'is_active', 'is_confirmed', 'is_staff', 'is_superuser', 'groups',
                                         'user_permissions')}),
     )
 

@@ -9,7 +9,14 @@ from config import settings
 
 
 class UserGroup(Group):
+    class Groups(models.TextChoices):
+        REFERRAL = 'Агент'
+        MERCHANT = 'Мерчант'
+        PLATFORM = 'Трейдер (Платформа)'
+        SUPPORT = 'Поддержка'
+        ADMIN = 'Администратор'
     class Meta:
+        proxy = True
         verbose_name = 'Группа'
         verbose_name_plural = 'Группы'
 
@@ -31,7 +38,6 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault('is_active', True)
         return self.create_user(username, password, **extra_fields)
 
-
 class UserAccounts(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     first_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Имя')
@@ -52,7 +58,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
                                    help_text='Позволяет пользоваться Django админкой')
 
     groups = models.ManyToManyField(
-        Group,
+        UserGroup,
         verbose_name='Группы',
         blank=True,
         related_name="user_accounts_groups",
@@ -79,5 +85,5 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
     def save(self, *args, **kwargs):
         if not self.api_key:
             data = f"{self.id}:{settings.SECRET_KEY}".encode('utf-8')
-            self.hash_api_key = hashlib.sha256(data).hexdigest()
+            self.api_key = hashlib.sha256(data).hexdigest()
         super().save(*args, **kwargs)
