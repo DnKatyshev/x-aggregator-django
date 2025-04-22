@@ -62,7 +62,7 @@ class AppealSerializer(serializers.ModelSerializer):
     def get_user(self, obj):
         if obj.user:
             return obj.user.username
-        return ''
+        return ""
 
 
 class AppealStatusSerializer(serializers.ModelSerializer):
