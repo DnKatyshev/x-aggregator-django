@@ -12,6 +12,7 @@ from utils.tron_service import check_wallet_deposit
 
 logger = logging.getLogger(__name__)
 
+
 @shared_task
 def check_deposit_payment_for_deposit(deposit_id):
     """
@@ -25,7 +26,7 @@ def check_deposit_payment_for_deposit(deposit_id):
         return
 
     # Если депозит уже оплачен, задача завершается.
-    if deposit.status == 'paid':
+    if deposit.status == "paid":
         return
 
     # Проверяем, не истёк ли срок ожидания
@@ -37,7 +38,9 @@ def check_deposit_payment_for_deposit(deposit_id):
         return
 
     # Проверяем пополнение через Tron.
-    funds_arrived = check_wallet_deposit(deposit.wallet_address, deposit.amount, deposit.created_at)
+    funds_arrived = check_wallet_deposit(
+        deposit.wallet_address, deposit.amount, deposit.created_at
+    )
     if funds_arrived:
         deposit.status = True
         deposit.save()
@@ -46,13 +49,16 @@ def check_deposit_payment_for_deposit(deposit_id):
         # Если пополнения нет, повторно вызываем задачу через 60 секунд.
         check_deposit_payment_for_deposit.apply_async((deposit_id,), countdown=60)
 
+
 @shared_task(bind=True)
 def check_deposit_task(self, deposit_id):
     try:
-        deposit = Deposit.objects.select_related('trader').get(id=deposit_id)
+        deposit = Deposit.objects.select_related("trader").get(id=deposit_id)
         if deposit.status:
             return
-        funds_arrived = check_wallet_deposit(deposit.target_wallet, deposit.amount, deposit.created_at)
+        funds_arrived = check_wallet_deposit(
+            deposit.target_wallet, deposit.amount, deposit.created_at
+        )
         if funds_arrived:
             deposit.receive()
         else:
@@ -73,7 +79,11 @@ def handle_merchant_timeout(order_id):
         order = Orders.objects.get(pk=order_id)
     except Orders.DoesNotExist:
         return
-    if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.trader_deadline):
+    if (
+        order.status == Orders.Status.PENDING
+        and timezone.now()
+        >= order.created_at + timedelta(minutes=order.trader_deadline)
+    ):
         order.canceled()
         logger.info(f"Order canceled: {order.id} - trader timeout")
 
@@ -85,7 +95,11 @@ def handle_trader_timeout(order_id):
     except Orders.DoesNotExist:
         return
     # Если заявка всё ещё в ожидании и общее время истекло
-    if order.status == Orders.Status.PENDING and timezone.now() >= order.created_at + timedelta(minutes=order.trader_deadline):
+    if (
+        order.status == Orders.Status.PENDING
+        and timezone.now()
+        >= order.created_at + timedelta(minutes=order.trader_deadline)
+    ):
         order.canceled()
         logger.info(f"Order canceled: {order.id} - trader timeout")
 
@@ -99,6 +113,8 @@ def send_order_task(url, data):
     except httpx.RequestError as e:
         logger.error(f"Callback to {url} failed: {e}")
     except httpx.HTTPStatusError as e:
-        logger.error(f"Callback to {url} returned an error: {e.response.status_code} - {e.response.text}")
+        logger.error(
+            f"Callback to {url} returned an error: {e.response.status_code} - {e.response.text}"
+        )
     else:
         logger.info(f"Callback successfully sent to {url}")

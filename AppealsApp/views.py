@@ -1,59 +1,27 @@
-# views.py
-from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework import status, permissions, generics
+from rest_framework.validators import ValidationError
 from .models import Appeal
-from .serializers import AppealSerializer
+from .serializers import AppealSerializer, AppealStatusSerializer
 
-class AppealViewSet(viewsets.ModelViewSet):
+
+class AppealViewSet(generics.ListCreateAPIView):
     serializer_class = AppealSerializer
     queryset = Appeal.objects.all()
-    
-    def get_queryset(self):
-        user = self.request.user
-        # Для админа и саппорта – видны все заявки
-        if user.is_staff or user.groups.filter(name__in=['support', 'admin']).exists():
-            return Appeal.objects.all()
-        # Для трейдера и мерчанта – только свои апелляции
-        elif user.groups.filter(name__in=['trader', 'merchant']).exists():
-            return Appeal.objects.filter(user=user)
-        return Appeal.objects.none()
+    permission_classes = [permissions.IsAuthenticated]
 
     def perform_create(self, serializer):
-        # При создании апелляции пользователь привязывается автоматически
-        serializer.save(user=self.request.user)
+        request = self.request
+        if request.user.groups.filter(name="Мерчант").exists():
+            serializer.save()
+        else:
+            raise ValidationError("You must be a merchant to create appeals")
 
-    @action(detail=True, methods=['post'])
-    def confirm(self, request, pk=None):
-        """
-        Подтверждение апелляции с возможностью изменения суммы и (если нужно) срока действия.
-        Доступно только для админа и саппорта.
-        """
+    @action(detail=True, methods=["get"])
+    def check_status(self, request, pk=None):
         appeal = self.get_object()
-        if not (request.user.is_staff or request.user.groups.filter(name__in=['support', 'admin']).exists()):
-            return Response({'detail': 'Not authorized.'}, status=status.HTTP_403_FORBIDDEN)
-        new_sum = request.data.get('sum')
-        expiration_date = request.data.get('expiration_date')  # если срок действия хранится в модели
-        if new_sum is not None:
-            appeal.sum = new_sum
-        # Если требуется хранить срок действия – рекомендуется добавить поле (например, expiration_date)
-        if expiration_date and hasattr(appeal, 'expiration_date'):
-            appeal.expiration_date = expiration_date
-        appeal.status = Appeal.Status.APPROVED
-        appeal.save()
-        serializer = self.get_serializer(appeal)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'])
-    def reject(self, request, pk=None):
-        """
-        Отклонение апелляции.
-        Доступно только для админа и саппорта.
-        """
-        appeal = self.get_object()
-        if not (request.user.is_staff or request.user.groups.filter(name__in=['support', 'admin']).exists()):
-            return Response({'detail': 'Not authorized.'}, status=status.HTTP_403_FORBIDDEN)
-        appeal.status = Appeal.Status.CANCELLED
-        appeal.save()
-        serializer = self.get_serializer(appeal)
-        return Response(serializer.data)
+        if appeal is None:
+            raise ValidationError("Such appeal doesnt exist")
+        appeal_serializer = AppealStatusSerializer(appeal).data
+        return Response(appeal_serializer, status=status.HTTP_200_OK)

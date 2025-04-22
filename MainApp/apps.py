@@ -2,6 +2,6 @@ from django.apps import AppConfig
 
 
 class MainappConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'MainApp'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "MainApp"
     verbose_name = "🎯 Основные и абстрактные модели"

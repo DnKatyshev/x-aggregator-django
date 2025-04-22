@@ -9,44 +9,91 @@ from TraderApp.models import Trader, TraderDetails
 
 class Orders(models.Model):
     class Status(models.TextChoices):
-        PENDING = ('pending', '⚪ новая')
-        COMPLETED = ('confirmed', '✅ завершено')
-        DISPUTE = ('dispute', '📢 спор')
-        CANCELED = ('canceled', '🔴 отменено')
+        PENDING = ("pending", "⚪ новая")
+        COMPLETED = ("confirmed", "✅ завершено")
+        DISPUTE = ("dispute", "📢 спор")
+        CANCELED = ("canceled", "🔴 отменено")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
-    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name='Трейдер', blank=True, null=True)
-    requisite = models.ForeignKey(TraderDetails, on_delete=models.CASCADE, verbose_name='Реквизиты', blank=True, null=True)
-    incoming_amount = models.FloatField(verbose_name='Резерв входящей валюты')
-    outgoing_amount = models.FloatField(verbose_name='Резерв исходящей валюты')
-    country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name='Страна')
-    status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING, verbose_name='Статус заявки')
-    rate = models.FloatField(default=.00, verbose_name='Курс')
-    stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
-    invid = models.CharField(max_length=255, verbose_name='ИД ордера мерчанта', blank=True, null=True)
-    card = models.CharField(max_length=255, verbose_name='Номер карты', blank=True, null=True, help_text='Клиентская карта')
+    direction = models.ForeignKey(
+        Directions, on_delete=models.CASCADE, verbose_name="Направление"
+    )
+    merchant = models.ForeignKey(
+        Merchant, on_delete=models.CASCADE, verbose_name="Мерчант"
+    )
+    trader = models.ForeignKey(
+        Trader, on_delete=models.CASCADE, verbose_name="Трейдер", blank=True, null=True
+    )
+    requisite = models.ForeignKey(
+        TraderDetails,
+        on_delete=models.CASCADE,
+        verbose_name="Реквизиты",
+        blank=True,
+        null=True,
+    )
+    incoming_amount = models.FloatField(verbose_name="Резерв входящей валюты")
+    outgoing_amount = models.FloatField(verbose_name="Резерв исходящей валюты")
+    country = models.ForeignKey(
+        Countries, on_delete=models.CASCADE, blank=True, verbose_name="Страна"
+    )
+    status = models.CharField(
+        max_length=50,
+        choices=Status.choices,
+        default=Status.PENDING,
+        verbose_name="Статус заявки",
+    )
+    rate = models.FloatField(default=0.00, verbose_name="Курс")
+    stock_market = models.ForeignKey(
+        StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа"
+    )
+    invid = models.CharField(
+        max_length=255, verbose_name="ИД ордера мерчанта", blank=True, null=True
+    )
+    card = models.CharField(
+        max_length=255,
+        verbose_name="Номер карты",
+        blank=True,
+        null=True,
+        help_text="Клиентская карта",
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
-    commission = models.FloatField(default=.00, verbose_name='Общая комиссия',
-                                   help_text='Общая комиссия за заявку в USDT')
-    commission_trader = models.FloatField(default=.00, verbose_name='Комиссия трейдера',
-                                          help_text='Комиссия за заявку в USDT')
-    commission_agent = models.FloatField(default=.00, verbose_name='Комиссия агента', blank=True, null=True,
-                                         help_text='Комиссия за заявку в USDT')
-    merchant_deadline = models.PositiveSmallIntegerField(default=15, verbose_name='Время для мерчанта (в минутах)')
-    trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name='Общее время жизни заявки (в минутах)')
-    merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name='ID задачи для мерчанта')
-    trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name='ID задачи для трейдера')
-
+    commission = models.FloatField(
+        default=0.00,
+        verbose_name="Общая комиссия",
+        help_text="Общая комиссия за заявку в USDT",
+    )
+    commission_trader = models.FloatField(
+        default=0.00,
+        verbose_name="Комиссия трейдера",
+        help_text="Комиссия за заявку в USDT",
+    )
+    commission_agent = models.FloatField(
+        default=0.00,
+        verbose_name="Комиссия агента",
+        blank=True,
+        null=True,
+        help_text="Комиссия за заявку в USDT",
+    )
+    merchant_deadline = models.PositiveSmallIntegerField(
+        default=15, verbose_name="Время для мерчанта (в минутах)"
+    )
+    trader_deadline = models.PositiveSmallIntegerField(
+        default=30, verbose_name="Общее время жизни заявки (в минутах)"
+    )
+    merchant_task_id = models.CharField(
+        max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта"
+    )
+    trader_task_id = models.CharField(
+        max_length=255, blank=True, null=True, verbose_name="ID задачи для трейдера"
+    )
 
     class Meta:
         verbose_name = "Заявка на обмен"
         verbose_name_plural = "Заявки на обмен"
 
     def __str__(self):
-        return f'{self.incoming_amount} {self.direction.give_away.name} 🡆 {self.outgoing_amount} {self.direction.receive.name}'
+        return f"{self.incoming_amount} {self.direction.give_away.name} 🡆 {self.outgoing_amount} {self.direction.receive.name}"
 
     def completed(self):
         """
@@ -92,10 +139,17 @@ class Orders(models.Model):
 class Deposit(models.Model):
     dep_choices = [("insurance", "Страховой"), ("working", "Рабочий")]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, related_name="deposits", verbose_name="Трейдер")
-    amount = models.FloatField(default=.00, verbose_name="Сумма пополнения USDT")
+    trader = models.ForeignKey(
+        Trader,
+        on_delete=models.CASCADE,
+        related_name="deposits",
+        verbose_name="Трейдер",
+    )
+    amount = models.FloatField(default=0.00, verbose_name="Сумма пополнения USDT")
     wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька")
-    deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
+    deposit_type = models.CharField(
+        max_length=50, choices=dep_choices, verbose_name="Тип депозита"
+    )
     status = models.BooleanField(default=False, verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
@@ -111,18 +165,22 @@ class Deposit(models.Model):
         self.status = True
         self.save()
         match self.deposit_type:
-            case 'working':
+            case "working":
                 self.trader.balance += self.amount
-            case 'insurance':
+            case "insurance":
                 self.trader.state_balance += self.amount
         self.trader.save()
-    
+
 
 class Withdraw(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
-    wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька", help_text='Адрес куда выводить')
-    amount = models.FloatField(verbose_name='Сумма')
+    merchant = models.ForeignKey(
+        Merchant, on_delete=models.CASCADE, verbose_name="Мерчант"
+    )
+    wallet_address = models.CharField(
+        max_length=255, verbose_name="Адрес кошелька", help_text="Адрес куда выводить"
+    )
+    amount = models.FloatField(verbose_name="Сумма")
     status = models.BooleanField(default=False, verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")

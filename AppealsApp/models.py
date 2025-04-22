@@ -2,7 +2,8 @@ from django.db import models
 from FinanceApp.models import Orders
 from UsersApp.models import UserAccounts
 import uuid
-from datetime import datetime
+from datetime import timedelta
+from django.utils import timezone
 
 
 class File(models.Model):
@@ -37,13 +38,19 @@ class Appeal(models.Model):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
 
+    id = models.UUIDField(default=uuid.uuid4, primary_key=True, editable=False)
     order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="appeals")
-    invoice = models.UUIDField(default=uuid.uuid4, editable=False)
     sum = models.IntegerField(default=0)
-    user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="appeals")
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    user = models.ForeignKey(
+        UserAccounts, on_delete=models.CASCADE, related_name="appeals"
+    )
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING
+    )
     files = models.ManyToManyField("File", related_name="appeals", blank=True)
     created_datetime = models.DateTimeField(auto_now_add=True, null=True)
+    modified_datetime = models.DateTimeField(auto_now=True, db_index=True)
+    expiration_datetime = models.DateTimeField(db_index=True, blank=True, null=True)
 
     class Meta:
         verbose_name = "Аппеляция"
@@ -51,3 +58,9 @@ class Appeal(models.Model):
 
     def __str__(self):
         return f"Аппеляция #{self.id} - Заявка {self.order.id} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        if not self.expiration_datetime:
+            base_time = self.created_datetime or timezone.now()
+            self.expiration_datetime = base_time + timedelta(minutes=30)
+        super().save(*args, **kwargs)
