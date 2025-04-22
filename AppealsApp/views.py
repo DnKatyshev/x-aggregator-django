@@ -23,5 +23,9 @@ class AppealViewSet(generics.ListCreateAPIView):
         appeal = self.get_object()
         if appeal is None:
             raise ValidationError("Such appeal doesnt exist")
+
+        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер").exists()):
+            raise ValidationError("Only merchants and traders can check appeal status")
+
         appeal_serializer = AppealStatusSerializer(appeal).data
         return Response(appeal_serializer, status=status.HTTP_200_OK)

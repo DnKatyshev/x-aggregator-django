@@ -29,10 +29,7 @@ class AppealsAdmin(admin.ModelAdmin):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
             return qs
-        elif (
-            request.user.groups.filter(name="Трейдер (Платформа)").exists()
-            or request.user.groups.filter(name="Мерчант").exists()
-        ):
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(user=request.user)
         return qs
 
