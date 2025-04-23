@@ -135,6 +135,18 @@ class Orders(models.Model):
         self.trader.save()
         return
 
+    def dispute(self):
+        """
+        Заморозка средств трейдера при споре
+        :return:
+        """
+        self.status = self.Status.DISPUTE
+        self.save()
+        self.trader.balance -= self.outgoing_amount + self.commission
+        self.trader.frozen_balance += self.outgoing_amount + self.commission
+        self.trader.save()
+        return
+
 
 class Deposit(models.Model):
     dep_choices = [("insurance", "Страховой"), ("working", "Рабочий")]

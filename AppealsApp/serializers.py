@@ -49,6 +49,8 @@ class AppealSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id",
+            "status",
+            "user",
             "created_datetime",
             "modified_datetime",
             "expiration_datetime",

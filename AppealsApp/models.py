@@ -22,11 +22,17 @@ class File(models.Model):
         MERCHANT = "merchant", "Merchant"
         TRADER = "trader", "Trader"
 
-    file = models.FileField(upload_to="appeal_files/")
-    type = models.CharField(max_length=10, choices=Type.choices)
-    category = models.CharField(max_length=15, choices=Category.choices)
-    side = models.CharField(max_length=10, choices=Side.choices)
-    created_datetime = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    file = models.FileField(upload_to="appeal_files/", verbose_name="файл")
+    type = models.CharField(
+        max_length=10, choices=Type.choices, verbose_name="тип файла"
+    )
+    category = models.CharField(
+        max_length=15, choices=Category.choices, verbose_name="категория"
+    )
+    side = models.CharField(max_length=10, choices=Side.choices, verbose_name="сторона")
+    created_datetime = models.DateTimeField(
+        auto_now_add=True, null=True, blank=True, verbose_name="время создания"
+    )
 
     def __str__(self):
         return f"{self.get_type_display()} - {self.get_category_display()} ({self.get_side_display()})"
@@ -39,18 +45,34 @@ class Appeal(models.Model):
         APPROVED = "approved", "Approved"
 
     id = models.UUIDField(default=uuid.uuid4, primary_key=True, editable=False)
-    order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="appeals")
-    sum = models.IntegerField(default=0)
+    order = models.ForeignKey(
+        Orders, on_delete=models.CASCADE, related_name="appeals", verbose_name="Заказ"
+    )
+    sum = models.IntegerField(default=0, verbose_name="сумма")
     user = models.ForeignKey(
-        UserAccounts, on_delete=models.CASCADE, related_name="appeals"
+        UserAccounts,
+        on_delete=models.CASCADE,
+        related_name="appeals",
+        verbose_name="пользователь",
     )
     status = models.CharField(
-        max_length=10, choices=Status.choices, default=Status.PENDING
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+        verbose_name="статус",
     )
-    files = models.ManyToManyField("File", related_name="appeals", blank=True)
-    created_datetime = models.DateTimeField(auto_now_add=True, null=True)
-    modified_datetime = models.DateTimeField(auto_now=True, db_index=True)
-    expiration_datetime = models.DateTimeField(db_index=True, blank=True, null=True)
+    files = models.ManyToManyField(
+        "File", related_name="appeals", blank=True, verbose_name="файлы"
+    )
+    created_datetime = models.DateTimeField(
+        auto_now_add=True, null=True, verbose_name="время создания"
+    )
+    modified_datetime = models.DateTimeField(
+        auto_now=True, db_index=True, verbose_name="время обновления"
+    )
+    expiration_datetime = models.DateTimeField(
+        db_index=True, blank=True, null=True, verbose_name="время истечения заявки"
+    )
 
     class Meta:
         verbose_name = "Аппеляция"
@@ -61,6 +83,11 @@ class Appeal(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.expiration_datetime:
-            base_time = self.created_datetime or timezone.now()
-            self.expiration_datetime = base_time + timedelta(minutes=30)
+            order = self.order
+            expire_time = (
+                order.merchant.contracts.filter(direction=order.direction)
+                .first()
+                .lifetime_order
+            )
+            self.expiration_datetime = timezone.now() + timedelta(minutes=expire_time)
         super().save(*args, **kwargs)

@@ -1,10 +1,15 @@
+from collections import OrderedDict
 from django.contrib import admin
+from django.http import HttpRequest
 from AppealsApp.models import Appeal, File
 from django.contrib import messages
-from django.utils.html import format_html
-from django.urls import path
 from django.shortcuts import redirect, render
 from django import forms
+from django.contrib.admin import helpers
+from django.utils import timezone
+from MerchantApp.models import MerchantContracts
+from TraderApp.models import TraderContractRange
+from utils.calculate import CalcCourse
 
 
 @admin.register(File)
@@ -12,6 +17,16 @@ class FileAdmin(admin.ModelAdmin):
     list_display = ["file", "type", "category", "side"]
     list_filter = ["type", "category", "side"]
     search_fields = ["file", "type", "category", "side"]
+
+
+class UpdateSumForm(forms.Form):
+    _selected_action = forms.CharField(widget=forms.MultipleHiddenInput)
+    new_sum = forms.IntegerField(label="Новая сумма")
+
+
+class ExtendExpirationForm(forms.Form):
+    _selected_action = forms.CharField(widget=forms.MultipleHiddenInput)
+    extra_minutes = forms.IntegerField(label="Дополнительные минуты", initial=30)
 
 
 @admin.register(Appeal)
@@ -24,9 +39,18 @@ class AppealsAdmin(admin.ModelAdmin):
         "status",
         "files_list",
         "created_datetime",
+        "expiration_datetime",
     ]
     list_filter = ["status", "order", "sum", "user"]
-    search_fields = ["id", "order__id", "invoice", "sum", "user__login", "status"]
+    search_fields = [
+        "id",
+        "order__id",
+        "invoice",
+        "sum",
+        "user__login",
+        "status",
+        "expiration_datetime",
+    ]
     filter_horizontal = ("files",)  # Add this line for M2M UI
 
     def get_queryset(self, request):
@@ -46,7 +70,35 @@ class AppealsAdmin(admin.ModelAdmin):
     files_list.short_description = "Files"
 
     def has_action_permission(self, request):
-        return request.user.groups.filter(name__in=["Администратор", "Support"]).exists()
+        return request.user.groups.filter(
+            name__in=["Администратор", "Support"]
+        ).exists()
+
+    def get_readonly_fields(self, request, obj=None):
+        return list(super().get_readonly_fields(request, obj)) + ["expiration_datetime"]
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
+            if "approve_with_sum" not in actions:
+                actions["approve_with_sum"] = (
+                    self.approve_with_sum,
+                    "approve_with_sum",
+                    self.approve_with_sum.short_description,
+                )
+            if "extend_expiration" not in actions:
+                actions["extend_expiration"] = (
+                    self.extend_expiration,
+                    "extend_expiration",
+                    self.extend_expiration.short_description,
+                )
+            if "reject_appeal" not in actions:
+                actions["reject_appeal"] = (
+                    self.reject_appeal,
+                    "reject_appeal",
+                    self.reject_appeal.short_description,
+                )
+        return actions
 
     def approve_with_sum(self, request, queryset):
         if not self.has_action_permission(request):
@@ -56,23 +108,59 @@ class AppealsAdmin(admin.ModelAdmin):
         if "apply" in request.POST:
             form = UpdateSumForm(request.POST)
             if form.is_valid():
-                new_sum = form.cleaned_data["new_sum"]
+                incoming_amount = form.cleaned_data["new_sum"]
                 count = 0
                 for appeal in queryset:
-                    appeal.sum = new_sum
                     appeal.status = Appeal.Status.APPROVED
                     appeal.save()
                     count += 1
+                    order = appeal.order
+                    order.incoming_amount = incoming_amount
+                    order.save()
+                    merchant_contract = MerchantContracts.objects.filter(
+                        merchant=order.merchant, direction=order.direction
+                    ).first()
+                    selected_range = (
+                        TraderContractRange.objects.filter(
+                            contract__trader=order.trader,
+                            contract__direction=order.direction,
+                            min_limit__lte=order.incoming_amount,
+                            max_limit__gte=order.incoming_amount,
+                        )
+                        .order_by("fee")
+                        .first()
+                    )
+                    outgoing, abs_fee = CalcCourse._basic_calc(
+                        order.rate,
+                        order.incoming_amount,
+                        merchant_contract.fee,
+                        order.rate > 1,
+                    )
+                    order.outgoing_amount = outgoing
+                    order.commission = abs_fee
+                    order.commission_trader = abs_fee * selected_range.fee * 0.1
+                    order.save()
                 self.message_user(request, f"Подтверждено {count} аппеляций.")
                 return redirect(request.get_full_path())
         else:
-            form = UpdateSumForm(initial={"_selected_action": request.POST.getlist(admin.ACTION_CHECKBOX_NAME)})
+            form = UpdateSumForm(
+                initial={
+                    "_selected_action": request.POST.getlist(
+                        helpers.ACTION_CHECKBOX_NAME
+                    )
+                }
+            )
 
-        return render(request, "admin/approve_with_sum.html", {
-            "appeals": queryset,
-            "form": form,
-            "title": "Подтвердить с иной суммой"
-        })
+        return render(
+            request,
+            "admin/approve_with_sum.html",
+            {
+                "appeals": queryset,
+                "form": form,
+                "title": "Подтвердить с иной суммой",
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            },
+        )
 
     approve_with_sum.short_description = "✅ Подтвердить с новой суммой"
 
@@ -88,19 +176,32 @@ class AppealsAdmin(admin.ModelAdmin):
                 count = 0
                 for appeal in queryset:
                     if appeal.expiration_datetime:
-                        appeal.expiration_datetime += timezone.timedelta(minutes=minutes)
+                        appeal.expiration_datetime += timezone.timedelta(
+                            minutes=minutes
+                        )
                         appeal.save()
                         count += 1
                 self.message_user(request, f"Продлено {count} аппеляций.")
                 return redirect(request.get_full_path())
         else:
-            form = ExtendExpirationForm(initial={"_selected_action": request.POST.getlist(admin.ACTION_CHECKBOX_NAME)})
+            form = ExtendExpirationForm(
+                initial={
+                    "_selected_action": request.POST.getlist(
+                        helpers.ACTION_CHECKBOX_NAME
+                    )
+                }
+            )
 
-        return render(request, "admin/extend_expiration.html", {
-            "appeals": queryset,
-            "form": form,
-            "title": "Продлить срок действия"
-        })
+        return render(
+            request,
+            "admin/extend_expiration.html",
+            {
+                "appeals": queryset,
+                "form": form,
+                "title": "Продлить срок действия",
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            },
+        )
 
     extend_expiration.short_description = "⏳ Продлить срок действия"
 
@@ -112,12 +213,3 @@ class AppealsAdmin(admin.ModelAdmin):
         self.message_user(request, f"Отклонено {count} аппеляций.")
 
     reject_appeal.short_description = "❌ Отклонить аппеляции"
-
-    # Подключаем шаблоны
-    def get_urls(self):
-        urls = super().get_urls()
-        custom_urls = [
-            path("approve_with_sum/", self.admin_site.admin_view(self.approve_with_sum)),
-            path("extend_expiration/", self.admin_site.admin_view(self.extend_expiration)),
-        ]
-        return custom_urls + urls 

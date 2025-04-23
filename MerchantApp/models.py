@@ -44,7 +44,10 @@ class Merchant(models.Model):
 class MerchantContracts(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     merchant = models.ForeignKey(
-        Merchant, on_delete=models.CASCADE, verbose_name="Мерчант"
+        Merchant,
+        on_delete=models.CASCADE,
+        verbose_name="Мерчант",
+        related_name="contracts",
     )
     stock_market = models.ForeignKey(
         StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа"
