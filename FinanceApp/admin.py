@@ -20,8 +20,7 @@ from AppealsApp.models import Appeal
 class AppealInline(admin.TabularInline):
     model = Appeal
     extra = 1
-    fields = ["invoice", "sum", "user", "status"]
-    readonly_fields = ["invoice"]
+    fields = ["sum", "user", "status"]
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
