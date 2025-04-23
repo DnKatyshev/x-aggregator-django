@@ -9,7 +9,6 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 
-from FinanceApp.utils import check_order_status
 from utils.authentication import APIKeyAuthentication
 import httpx
 from asgiref.sync import sync_to_async

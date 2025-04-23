@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+
+{# Блок для заголовка страницы #}
+{% block title %}Главная | X-aggregator{% endblock %}
+
+{# Подключаем стили Vite-билда #}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'myapp/dist/assets/index-D8b4DHJx.css' %}">
+{% endblock %}
+
+{# Основной контент страницы #}
+{% block content %}
+  <div id="root"></div>
+{% endblock %}
+
+{# Подключаем скрипт Vite-билда перед закрывающимся </body> #}
+{% block extra_scripts %}
+  {{ block.super }}
+  <script type="module" src="{% static 'myapp/dist/assets/index-DK-xQhXp.js' %}"></script>
+{% endblock %}

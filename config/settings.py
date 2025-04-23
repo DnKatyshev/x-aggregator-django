@@ -27,8 +27,8 @@ INSTALLED_APPS = [
     'FinanceApp',
     'TraderApp',
     'utils',
-    'drf_yasg',
-]
+    'drf_yasg'
+    ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
