@@ -24,13 +24,13 @@ class AppealApiView(viewsets.ModelViewSet):
         request = self.request
         if not (request.user.groups.filter(name="Мерчант").exists() or request.user.is_staff):
             raise ValidationError("You must be a merchant to create appeals")
-        
+
         order_id = request.data.get("order")
         try:
             order = Orders.objects.get(id=order_id)
         except Orders.DoesNotExist:
             raise ValidationError("Order not found")
-        
+
         serializer.save(user=request.user, order=order)
 
     @action(detail=True, methods=["get"])

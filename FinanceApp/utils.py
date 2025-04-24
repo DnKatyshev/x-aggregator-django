@@ -24,9 +24,7 @@ def order_deadlines(order: Orders):
     new_merchant_eta = order.created_at + timedelta(minutes=order.merchant_deadline)
     if order.merchant_task_id:
         revoke(order.merchant_task_id, terminate=False)
-    merchant_result = handle_merchant_timeout.apply_async(
-        (order.id,), eta=new_merchant_eta
-    )
+    merchant_result = handle_merchant_timeout.apply_async((order.id,), eta=new_merchant_eta)
     order.merchant_task_id = merchant_result.id
     new_trader_eta = order.created_at + timedelta(minutes=order.trader_deadline)
     if order.trader_task_id:
@@ -67,9 +65,7 @@ async def check_deposit_payment(deposit_id: int):
         logger.info(f"Депозит ID {deposit_id} удалён — истёк таймаут")
         return
 
-    paid = await sync_to_async(check_wallet_deposit)(
-        deposit.wallet_address, deposit.amount, deposit.created_at
-    )
+    paid = await sync_to_async(check_wallet_deposit)(deposit.wallet_address, deposit.amount, deposit.created_at)
     if paid:
         deposit.status = "paid"
         await sync_to_async(deposit.save)()
@@ -103,9 +99,7 @@ async def check_order_status(order_id: int):
 
         try:
             async with httpx.AsyncClient() as client:
-                resp = await client.get(
-                    trader_url, params={"order_id": str(order.id)}, timeout=10
-                )
+                resp = await client.get(trader_url, params={"order_id": str(order.id)}, timeout=10)
                 resp.raise_for_status()
                 data = resp.json()
 

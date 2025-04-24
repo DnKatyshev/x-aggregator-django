@@ -57,10 +57,7 @@ class AppealsAdmin(admin.ModelAdmin):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
             return qs
-        elif (
-            request.user.groups.filter(name="Трейдер (Платформа)").exists()
-            or request.user.groups.filter(name="Мерчант").exists()
-        ):
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(user=request.user)
         return qs
 
@@ -70,9 +67,7 @@ class AppealsAdmin(admin.ModelAdmin):
     files_list.short_description = "Files"
 
     def has_action_permission(self, request):
-        return request.user.groups.filter(
-            name__in=["Администратор", "Support"]
-        ).exists()
+        return request.user.groups.filter(name__in=["Администратор", "Support"]).exists()
 
     def get_readonly_fields(self, request, obj=None):
         return list(super().get_readonly_fields(request, obj)) + ["expiration_datetime"]
@@ -117,9 +112,7 @@ class AppealsAdmin(admin.ModelAdmin):
                     order = appeal.order
                     order.incoming_amount = incoming_amount
                     order.save()
-                    merchant_contract = MerchantContracts.objects.filter(
-                        merchant=order.merchant, direction=order.direction
-                    ).first()
+                    merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()
                     selected_range = (
                         TraderContractRange.objects.filter(
                             contract__trader=order.trader,
@@ -143,13 +136,7 @@ class AppealsAdmin(admin.ModelAdmin):
                 self.message_user(request, f"Подтверждено {count} аппеляций.")
                 return redirect(request.get_full_path())
         else:
-            form = UpdateSumForm(
-                initial={
-                    "_selected_action": request.POST.getlist(
-                        helpers.ACTION_CHECKBOX_NAME
-                    )
-                }
-            )
+            form = UpdateSumForm(initial={"_selected_action": request.POST.getlist(helpers.ACTION_CHECKBOX_NAME)})
 
         return render(
             request,
@@ -176,21 +163,13 @@ class AppealsAdmin(admin.ModelAdmin):
                 count = 0
                 for appeal in queryset:
                     if appeal.expiration_datetime:
-                        appeal.expiration_datetime += timezone.timedelta(
-                            minutes=minutes
-                        )
+                        appeal.expiration_datetime += timezone.timedelta(minutes=minutes)
                         appeal.save()
                         count += 1
                 self.message_user(request, f"Продлено {count} аппеляций.")
                 return redirect(request.get_full_path())
         else:
-            form = ExtendExpirationForm(
-                initial={
-                    "_selected_action": request.POST.getlist(
-                        helpers.ACTION_CHECKBOX_NAME
-                    )
-                }
-            )
+            form = ExtendExpirationForm(initial={"_selected_action": request.POST.getlist(helpers.ACTION_CHECKBOX_NAME)})
 
         return render(
             request,

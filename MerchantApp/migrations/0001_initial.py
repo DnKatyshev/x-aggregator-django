@@ -24,9 +24,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "title",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Название"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Название"),
                 ),
                 (
                     "balance",
@@ -34,9 +32,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "frozen_balance",
-                    models.FloatField(
-                        default=0.0, verbose_name="Замороженный баланс в USDT"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Замороженный баланс в USDT"),
                 ),
                 (
                     "is_active",
@@ -44,9 +40,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "callback",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Callback"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Callback"),
                 ),
                 (
                     "callback_order",
@@ -68,9 +62,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания"),
                 ),
                 (
                     "updated_at",
@@ -117,9 +109,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания"),
                 ),
                 (
                     "updated_at",

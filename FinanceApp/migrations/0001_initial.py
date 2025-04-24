@@ -24,9 +24,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "amount",
-                    models.FloatField(
-                        default=0.0, verbose_name="Сумма пополнения USDT"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Сумма пополнения USDT"),
                 ),
                 (
                     "wallet_address",
@@ -43,15 +41,11 @@ class Migration(migrations.Migration):
                 ("status", models.BooleanField(default=False, verbose_name="Статус")),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата пополнения"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения"),
                 ),
                 (
                     "updated_at",
-                    models.DateTimeField(
-                        auto_now=True, verbose_name="Дата обобновления"
-                    ),
+                    models.DateTimeField(auto_now=True, verbose_name="Дата обобновления"),
                 ),
             ],
             options={
@@ -115,9 +109,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания"),
                 ),
                 (
                     "updated_at",
@@ -151,15 +143,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "merchant_deadline",
-                    models.PositiveSmallIntegerField(
-                        default=15, verbose_name="Время для мерчанта (в минутах)"
-                    ),
+                    models.PositiveSmallIntegerField(default=15, verbose_name="Время для мерчанта (в минутах)"),
                 ),
                 (
                     "trader_deadline",
-                    models.PositiveSmallIntegerField(
-                        default=30, verbose_name="Общее время жизни заявки (в минутах)"
-                    ),
+                    models.PositiveSmallIntegerField(default=30, verbose_name="Общее время жизни заявки (в минутах)"),
                 ),
                 (
                     "merchant_task_id",
@@ -209,15 +197,11 @@ class Migration(migrations.Migration):
                 ("status", models.BooleanField(default=False, verbose_name="Статус")),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания"),
                 ),
                 (
                     "updated_at",
-                    models.DateTimeField(
-                        auto_now=True, verbose_name="Дата обобновления"
-                    ),
+                    models.DateTimeField(auto_now=True, verbose_name="Дата обобновления"),
                 ),
             ],
             options={

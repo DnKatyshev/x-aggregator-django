@@ -34,9 +34,7 @@ class Migration(migrations.Migration):
                 ("password", models.CharField(max_length=128, verbose_name="password")),
                 (
                     "last_login",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="last login"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="last login"),
                 ),
                 (
                     "is_superuser",
@@ -57,33 +55,23 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "first_name",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Имя"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Имя"),
                 ),
                 (
                     "last_name",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Фамилия"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Фамилия"),
                 ),
                 (
                     "patronymic_name",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Отчество"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Отчество"),
                 ),
                 (
                     "api_key",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="API ключ"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="API ключ"),
                 ),
                 (
                     "username",
-                    models.CharField(
-                        max_length=30, unique=True, verbose_name="Псевдоним"
-                    ),
+                    models.CharField(max_length=30, unique=True, verbose_name="Псевдоним"),
                 ),
                 (
                     "email",
@@ -97,15 +85,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "birthday",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="День рождения"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="День рождения"),
                 ),
                 (
                     "is_active",
-                    models.BooleanField(
-                        default=False, verbose_name="Пользователь активирован?"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Пользователь активирован?"),
                 ),
                 (
                     "is_confirmed",

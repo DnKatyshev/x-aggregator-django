@@ -13,23 +13,13 @@ class Merchant(models.Model):
         related_name="merchant",
         verbose_name="Пользователь",
     )
-    title = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Название"
-    )
+    title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     balance = models.FloatField(default=0.00, verbose_name="Баланс в USDT")
-    frozen_balance = models.FloatField(
-        default=0.00, verbose_name="Замороженный баланс в USDT"
-    )
+    frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс в USDT")
     is_active = models.BooleanField(default=False, verbose_name="Активен?")
-    callback = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Callback"
-    )
-    callback_order = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Callback заявки"
-    )
-    callback_appeal = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Callback спора"
-    )
+    callback = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback")
+    callback_order = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback заявки")
+    callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
@@ -49,12 +39,8 @@ class MerchantContracts(models.Model):
         verbose_name="Мерчант",
         related_name="contracts",
     )
-    stock_market = models.ForeignKey(
-        StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа"
-    )
-    direction = models.ForeignKey(
-        Directions, on_delete=models.CASCADE, verbose_name="Направление"
-    )
+    stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа")
+    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     fee = models.FloatField(default=0.00, verbose_name="Комиссия")
     min_amount = models.FloatField(default=0.00, verbose_name="Минимальная сумма")
     max_amount = models.FloatField(default=0.00, verbose_name="Максимальная сумма")

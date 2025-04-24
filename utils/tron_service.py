@@ -4,9 +4,7 @@ from tronpy.providers import HTTPProvider
 from datetime import datetime, timezone
 
 
-def check_wallet_deposit(
-    wallet_address, expected_amount, deposit_created_at, min_confirmations=3
-):
+def check_wallet_deposit(wallet_address, expected_amount, deposit_created_at, min_confirmations=3):
     """
     Функция для проверки пополнения кошелька в сети Tron (для USDT) через TronGrid API с логированием.
     Добавлена фильтрация транзакций по таймштампу — учитываем только те, что после создания депозита.
@@ -44,9 +42,7 @@ def check_wallet_deposit(
             latest_block = client.get_latest_block_number()
             print(f"Последний номер блока: {latest_block}")
         except Exception as e:
-            print(
-                f"Ошибка при получении последнего номера блока. Проверьте API ключ. Детали ошибки: {e}"
-            )
+            print(f"Ошибка при получении последнего номера блока. Проверьте API ключ. Детали ошибки: {e}")
             return False
 
         for tx in transactions:
@@ -114,10 +110,7 @@ def check_wallet_deposit(
 
         print(f"Сумма: {amount}, подтверждений: {confirmations}")
         # 4) Проверка всех условий
-        if (
-            abs(round(amount, 4) - round(expected_amount, 4)) < 0.0001
-            and confirmations >= min_confirmations
-        ):
+        if abs(round(amount, 4) - round(expected_amount, 4)) < 0.0001 and confirmations >= min_confirmations:
             print("— найдена нужная транзакция")
             return True
 

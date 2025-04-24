@@ -26,8 +26,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="appeal",
             name="files",
-            field=models.ManyToManyField(
-                blank=True, related_name="appeals", to="AppealsApp.file"
-            ),
+            field=models.ManyToManyField(blank=True, related_name="appeals", to="AppealsApp.file"),
         ),
     ]

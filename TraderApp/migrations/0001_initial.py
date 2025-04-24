@@ -24,9 +24,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "title",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Название"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Название"),
                 ),
                 (
                     "is_active",
@@ -34,33 +32,23 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "balance",
-                    models.FloatField(
-                        default=0.0, verbose_name="Баланс трейдера в USDT"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Баланс трейдера в USDT"),
                 ),
                 (
                     "frozen_balance",
-                    models.FloatField(
-                        default=0.0, verbose_name="Замороженный баланс трейдера"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Замороженный баланс трейдера"),
                 ),
                 (
                     "state_balance",
-                    models.FloatField(
-                        default=0.0, verbose_name="Страховой баланс трейдера"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Страховой баланс трейдера"),
                 ),
                 (
                     "reward",
-                    models.FloatField(
-                        default=0.0, verbose_name="Вознаграждение трейдера"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Вознаграждение трейдера"),
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания"),
                 ),
                 (
                     "updated_at",
@@ -102,9 +90,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания контракта"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта"),
                 ),
                 (
                     "updated_at",
@@ -147,9 +133,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "fee",
-                    models.FloatField(
-                        default=0.0, verbose_name="Комиссия трейдера (%)"
-                    ),
+                    models.FloatField(default=0.0, verbose_name="Комиссия трейдера (%)"),
                 ),
             ],
             options={
@@ -198,15 +182,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "blocked_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Дата блокировки"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Дата блокировки"),
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        auto_now_add=True, verbose_name="Дата создания"
-                    ),
+                    models.DateTimeField(auto_now_add=True, verbose_name="Дата создания"),
                 ),
                 (
                     "updated_at",

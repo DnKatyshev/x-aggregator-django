@@ -133,16 +133,12 @@ class CreateOrderView(APIView):
                     type=openapi.TYPE_STRING,
                     description="Валюта платежа, например, RUB",
                 ),
-                "merchant": openapi.Schema(
-                    type=openapi.TYPE_STRING, description="ID мерчанта"
-                ),
+                "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="ID мерчанта"),
                 "invid": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description="Уникальный идентификатор заказа",
                 ),
-                "sum": openapi.Schema(
-                    type=openapi.TYPE_STRING, description="Сумма платежа"
-                ),
+                "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
                 "bank": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description="Банк или выбранный платежный метод",
@@ -165,9 +161,7 @@ class CreateOrderView(APIView):
         ),
         responses={
             201: openapi.Response(description="Заявка успешно создана"),
-            400: openapi.Response(
-                description="Ошибка валидации или неверная сигнатура"
-            ),
+            400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
             404: openapi.Response(description="Мерчант не найден"),
         },
         tags=["Orders"],
@@ -188,22 +182,16 @@ class CreateOrderView(APIView):
         try:
             merchant = Merchant.objects.get(id=data["merchant"])
         except Merchant.DoesNotExist:
-            return Response(
-                {"merchant": "Мерчант не найден"}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"merchant": "Мерчант не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         # Получаем api_key и login
         api_key = merchant.user_account.api_key
         login = merchant.user_account.username
 
         # Проверяем подпись
-        signature_calculated = hashlib.sha256(
-            f"{login}:{data['sum']}:{data['invid']}:{api_key}".encode()
-        ).hexdigest()
+        signature_calculated = hashlib.sha256(f"{login}:{data['sum']}:{data['invid']}:{api_key}".encode()).hexdigest()
         if signature_calculated != data["signature"]:
-            return Response(
-                {"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = OrdersSerializer(data=data)
         if serializer.is_valid():
@@ -212,16 +200,10 @@ class CreateOrderView(APIView):
             data_ser["id"] = x.invid
             data_ser["exist"] = "new"  # if x.created_at == x.updated_at else 'already'
             data_ser["time"] = x.created_at
-            data_ser["operation"] = (
-                "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
-            )
+            data_ser["operation"] = "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
             data_ser["card"] = {}
-            data_ser["card"]["number"] = (
-                x.requisite.card_number if x.requisite.card_number else None
-            )
-            data_ser["card"]["telefon"] = (
-                x.requisite.phone_number if x.requisite.phone_number else None
-            )
+            data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
+            data_ser["card"]["telefon"] = x.requisite.phone_number if x.requisite.phone_number else None
             # data_ser['card']['account_number'] = x.requisite.account_number
             data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk
             data_ser["sum"] = x.incoming_amount
@@ -229,12 +211,8 @@ class CreateOrderView(APIView):
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
             data_ser["account_transfer"] = x.direction.give_away.code == "ACCOUNTRUB"
             data_ser["trans_gov"] = x.country.code != "RUS"
-            data_ser["trans_gov_country"] = (
-                None if x.country.code == "RUS" else x.country.code
-            )
-            data_ser["appeal_insured"] = (
-                "false"  # Был ли ордер подтвержден чеком трейдера
-            )
+            data_ser["trans_gov_country"] = None if x.country.code == "RUS" else x.country.code
+            data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -253,16 +231,12 @@ class BasicCreateOrderView(APIView):
             type=openapi.TYPE_OBJECT,
             required=["contract", "invid", "sum", "signature"],
             properties={
-                "contract": openapi.Schema(
-                    type=openapi.TYPE_STRING, description="ID контракта"
-                ),
+                "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
                 "invid": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description="Уникальный идентификатор заказа",
                 ),
-                "sum": openapi.Schema(
-                    type=openapi.TYPE_STRING, description="Сумма платежа"
-                ),
+                "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
                 "signature": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description="SHA256 подпись для проверки подлинности",
@@ -276,9 +250,7 @@ class BasicCreateOrderView(APIView):
         ),
         responses={
             201: openapi.Response(description="Заявка успешно создана"),
-            400: openapi.Response(
-                description="Ошибка валидации или неверная сигнатура"
-            ),
+            400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
             404: openapi.Response(description="Контракт не найден"),
         },
         tags=["Orders"],
@@ -299,18 +271,14 @@ class BasicCreateOrderView(APIView):
         try:
             contract = MerchantContracts.objects.get(id=data["contract"])
         except MerchantContracts.DoesNotExist:
-            return Response(
-                {"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         # Проверяем подпись
         signature_calculated = hashlib.sha256(
             f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
         if signature_calculated != data["signature"]:
-            return Response(
-                {"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
@@ -328,9 +296,7 @@ class BasicCreateOrderView(APIView):
                 ],
             )
             data_ser["currency"] = x.direction.give_away.code
-            data_ser["requisite"] = model_to_dict(
-                x.requisite, fields=["card_number", "phone_number", "fio"]
-            )
+            data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
 

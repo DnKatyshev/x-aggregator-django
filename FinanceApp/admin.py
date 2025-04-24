@@ -26,10 +26,7 @@ class AppealInline(admin.TabularInline):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
             return qs
-        elif (
-            request.user.groups.filter(name="Трейдер (Платформа)").exists()
-            or request.user.groups.filter(name="Мерчант").exists()
-        ):
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(user=request.user)
         return qs
 
@@ -125,9 +122,7 @@ class OrdersAdmin(admin.ModelAdmin):
     )
 
     def timestamps(self, obj):
-        return format_html(
-            f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}"
-        )
+        return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
 
     timestamps.short_description = "Создано / Обновлено"
     # если хотим, чтобы по клику на заголовок сортировалось по created_at:
@@ -181,9 +176,7 @@ class OrdersAdmin(admin.ModelAdmin):
         if {"merchant_deadline", "trader_deadline"}.intersection(form.changed_data):
             order_deadlines(obj)
         if {"incoming_amount"}.intersection(form.changed_data):
-            merchant_contract = MerchantContracts.objects.filter(
-                merchant=obj.merchant, direction=obj.direction
-            ).first()
+            merchant_contract = MerchantContracts.objects.filter(merchant=obj.merchant, direction=obj.direction).first()
             selected_range = (
                 TraderContractRange.objects.filter(
                     contract__trader=obj.trader,
@@ -194,20 +187,14 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            outgoing, abs_fee = CalcCourse._basic_calc(
-                obj.rate, obj.incoming_amount, merchant_contract.fee, obj.rate > 1
-            )
+            outgoing, abs_fee = CalcCourse._basic_calc(obj.rate, obj.incoming_amount, merchant_contract.fee, obj.rate > 1)
             obj.outgoing_amount = outgoing
             obj.commission = abs_fee
             obj.commission_trader = abs_fee * selected_range.fee * 0.1
             obj.save()
-        if {"status"}.intersection(
-            form.changed_data
-        ) and obj.status == Orders.Status.COMPLETED:
+        if {"status"}.intersection(form.changed_data) and obj.status == Orders.Status.COMPLETED:
             obj.completed()
-        if {"status"}.intersection(
-            form.changed_data
-        ) and obj.status == Orders.Status.CANCELED:
+        if {"status"}.intersection(form.changed_data) and obj.status == Orders.Status.CANCELED:
             obj.canceled()
 
     inlines = [AppealInline]
@@ -270,10 +257,7 @@ class DepositAdmin(admin.ModelAdmin):
         и делаем его disabled, если оно присутствует в форме.
         """
         form = super().get_form(request, obj, **kwargs)
-        if (
-            not obj
-            and request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists()
-        ):
+        if not obj and request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             try:
                 trader_instance = Trader.objects.get(user_account=request.user)
                 if "trader" in form.base_fields:
@@ -282,9 +266,7 @@ class DepositAdmin(admin.ModelAdmin):
                 if "status" in form.base_fields:
                     form.base_fields["status"].disabled = True
                 if "wallet_address" in form.base_fields:
-                    form.base_fields[
-                        "wallet_address"
-                    ].initial = "Введите корректный кошелек"
+                    form.base_fields["wallet_address"].initial = "Введите корректный кошелек"
                     form.base_fields["wallet_address"].disabled = True
             except Trader.DoesNotExist:
                 pass
@@ -305,9 +287,7 @@ class DepositAdmin(admin.ModelAdmin):
         buffer = io.BytesIO()
         img.save(buffer, format="PNG")
         img_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
-        html = (
-            f'<img src="data:image/png;base64,{img_base64}" width="200" height="200" />'
-        )
+        html = f'<img src="data:image/png;base64,{img_base64}" width="200" height="200" />'
         return mark_safe(html)
 
     qr_code_display.short_description = "QR код кошелька"
@@ -339,10 +319,7 @@ class WithdrawAdmin(admin.ModelAdmin):
         Для пользователя из группы мерчант заполняем поля и деактивируем те что не положено редактировать.
         """
         form = super().get_form(request, obj, **kwargs)
-        if (
-            not obj
-            and request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists()
-        ):
+        if not obj and request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             try:
                 merchant = Merchant.objects.get(user_account=request.user)
                 if "merchant" in form.base_fields:

@@ -16,9 +16,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="appeal",
             name="created_datetime",
-            field=models.DateTimeField(
-                auto_now_add=True, null=True, verbose_name="время создания"
-            ),
+            field=models.DateTimeField(auto_now_add=True, null=True, verbose_name="время создания"),
         ),
         migrations.AlterField(
             model_name="appeal",
@@ -43,9 +41,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="appeal",
             name="modified_datetime",
-            field=models.DateTimeField(
-                auto_now=True, db_index=True, verbose_name="время обновления"
-            ),
+            field=models.DateTimeField(auto_now=True, db_index=True, verbose_name="время обновления"),
         ),
         migrations.AlterField(
             model_name="appeal",
@@ -103,9 +99,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="file",
             name="created_datetime",
-            field=models.DateTimeField(
-                auto_now_add=True, null=True, verbose_name="время создания"
-            ),
+            field=models.DateTimeField(auto_now_add=True, null=True, verbose_name="время создания"),
         ),
         migrations.AlterField(
             model_name="file",

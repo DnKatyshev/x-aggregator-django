@@ -9,9 +9,7 @@ class APIKeyAuthentication(BaseAuthentication):
     """
 
     def authenticate(self, request):
-        header = request.headers.get("X-API-KEY") or request.headers.get(
-            "Authorization"
-        )
+        header = request.headers.get("X-API-KEY") or request.headers.get("Authorization")
         if not header:
             raise exceptions.AuthenticationFailed("API-ключ не передан")
         # если передано в формате "Bearer <ключ>"

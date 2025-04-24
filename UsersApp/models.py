@@ -41,30 +41,18 @@ class UserManager(BaseUserManager):
 
 class UserAccounts(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    first_name = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Имя"
-    )
-    last_name = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Фамилия"
-    )
-    patronymic_name = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Отчество"
-    )
+    first_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Имя")
+    last_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Фамилия")
+    patronymic_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Отчество")
 
-    api_key = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="API ключ"
-    )
+    api_key = models.CharField(max_length=255, blank=True, null=True, verbose_name="API ключ")
     username = models.CharField(max_length=30, unique=True, verbose_name="Псевдоним")
-    email = models.CharField(
-        max_length=64, blank=True, null=True, unique=True, verbose_name="Эл.почта"
-    )
+    email = models.CharField(max_length=64, blank=True, null=True, unique=True, verbose_name="Эл.почта")
     birthday = models.DateField(blank=True, null=True, verbose_name="День рождения")
 
     objects = UserManager()
 
-    is_active = models.BooleanField(
-        default=False, verbose_name="Пользователь активирован?"
-    )
+    is_active = models.BooleanField(default=False, verbose_name="Пользователь активирован?")
     is_confirmed = models.BooleanField(
         default=False,
         verbose_name="Подтверждено?",

@@ -41,17 +41,13 @@ class TraderDetailsViewSet(viewsets.ViewSet):
         """
         Получение списка активных реквизитов трейдера.
         """
-        qs = await TraderDetails.objects.filter(
-            trader=request.user.trader, is_details_active=True
-        ).aall()
+        qs = await TraderDetails.objects.filter(trader=request.user.trader, is_details_active=True).aall()
         serializer = TraderDetailsSerializer(qs, many=True)
         return Response(serializer.data)
 
     @swagger_auto_schema(
         request_body=TraderDetailsSerializer(many=True),
-        responses={
-            200: "Ответ содержит списки добавленных и не сохранённых реквизитов"
-        },
+        responses={200: "Ответ содержит списки добавленных и не сохранённых реквизитов"},
     )
     async def update(self, request):
         """
@@ -74,9 +70,7 @@ class TraderDetailsViewSet(viewsets.ViewSet):
 
         with transaction.atomic():
             for item in payload:
-                serializer = TraderDetailsSerializer(
-                    data=item, context={"trader": trader}
-                )
+                serializer = TraderDetailsSerializer(data=item, context={"trader": trader})
                 if serializer.is_valid():
                     inst = serializer.save()
                     added.append(serializer.data)
@@ -85,9 +79,9 @@ class TraderDetailsViewSet(viewsets.ViewSet):
                     failed.append({"item": item, "error": serializer.errors})
 
             # Деактивируем старые, не вошедшие в новый список
-            TraderDetails.objects.filter(trader=trader, is_details_active=True).exclude(
-                id__in=new_ids
-            ).update(is_details_active=False, blocked_at=timezone.now())
+            TraderDetails.objects.filter(trader=trader, is_details_active=True).exclude(id__in=new_ids).update(
+                is_details_active=False, blocked_at=timezone.now()
+            )
 
         return {"added": added, "failed": failed}
 
@@ -125,31 +119,18 @@ class TraderDetailsViewSet(viewsets.ViewSet):
 async def get_active_trader_details(request):
     direction_id = request.GET.get("direction_id")
     if not direction_id:
-        return Response(
-            {"error": "direction_id is required"}, status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"error": "direction_id is required"}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
         direction = await Directions.objects.aget(id=direction_id)
     except Directions.DoesNotExist:
-        return Response(
-            {"error": "Invalid direction_id"}, status=status.HTTP_404_NOT_FOUND
-        )
+        return Response({"error": "Invalid direction_id"}, status=status.HTTP_404_NOT_FOUND)
 
-    trader_ids = (
-        await TraderContract.objects.filter(direction=direction)
-        .values_list("trader", flat=True)
-        .alist()
-    )
+    trader_ids = await TraderContract.objects.filter(direction=direction).values_list("trader", flat=True).alist()
 
-    details = await TraderDetails.objects.filter(
-        is_details_active=True, trader__id__in=trader_ids
-    ).aall()
+    details = await TraderDetails.objects.filter(is_details_active=True, trader__id__in=trader_ids).aall()
 
-    data = [
-        {"fio": d.fio, "card_number": d.card_number, "phone_number": d.phone_number}
-        for d in details
-    ]
+    data = [{"fio": d.fio, "card_number": d.card_number, "phone_number": d.phone_number} for d in details]
     return Response(data)
 
 
@@ -160,12 +141,8 @@ async def get_active_trader_details(request):
         type=openapi.TYPE_OBJECT,
         required=["trader_id", "order_data"],
         properties={
-            "trader_id": openapi.Schema(
-                type=openapi.TYPE_STRING, description="ID трейдера"
-            ),
-            "order_data": openapi.Schema(
-                type=openapi.TYPE_OBJECT, description="Данные заявки"
-            ),
+            "trader_id": openapi.Schema(type=openapi.TYPE_STRING, description="ID трейдера"),
+            "order_data": openapi.Schema(type=openapi.TYPE_OBJECT, description="Данные заявки"),
         },
     ),
     responses={
@@ -173,44 +150,28 @@ async def get_active_trader_details(request):
             description="Заявка успешно отправлена",
             schema=openapi.Schema(
                 type=openapi.TYPE_OBJECT,
-                properties={
-                    "message": openapi.Schema(
-                        type=openapi.TYPE_STRING, description="Успех"
-                    )
-                },
+                properties={"message": openapi.Schema(type=openapi.TYPE_STRING, description="Успех")},
             ),
         ),
         400: openapi.Response(
             description="Ошибка: нет trader_id/order_data или нет callback URL",
             schema=openapi.Schema(
                 type=openapi.TYPE_OBJECT,
-                properties={
-                    "error": openapi.Schema(
-                        type=openapi.TYPE_STRING, description="Описание ошибки"
-                    )
-                },
+                properties={"error": openapi.Schema(type=openapi.TYPE_STRING, description="Описание ошибки")},
             ),
         ),
         404: openapi.Response(
             description="Трейдер не найден",
             schema=openapi.Schema(
                 type=openapi.TYPE_OBJECT,
-                properties={
-                    "error": openapi.Schema(
-                        type=openapi.TYPE_STRING, description="Описание ошибки"
-                    )
-                },
+                properties={"error": openapi.Schema(type=openapi.TYPE_STRING, description="Описание ошибки")},
             ),
         ),
         500: openapi.Response(
             description="Ошибка при отправке заявки",
             schema=openapi.Schema(
                 type=openapi.TYPE_OBJECT,
-                properties={
-                    "error": openapi.Schema(
-                        type=openapi.TYPE_STRING, description="Описание ошибки"
-                    )
-                },
+                properties={"error": openapi.Schema(type=openapi.TYPE_STRING, description="Описание ошибки")},
             ),
         ),
     },
@@ -235,9 +196,7 @@ async def send_order_data(request):
         return Response({"error": "Trader not found"}, status=status.HTTP_404_NOT_FOUND)
 
     if not trader.address_sent:
-        return Response(
-            {"error": "Trader has no callback URL"}, status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"error": "Trader has no callback URL"}, status=status.HTTP_400_BAD_REQUEST)
 
     async with httpx.AsyncClient() as client:
         try:
@@ -258,9 +217,7 @@ async def send_order_data(request):
             logger.error(f"Невалидный ID заявки для проверки статуса: {order_id}")
         return Response({"message": "Order sent successfully"})
 
-    return Response(
-        {"error": "Failed to send order"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-    )
+    return Response({"error": "Failed to send order"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(["POST"])
@@ -288,8 +245,7 @@ def receive_order_status(request):
     method="post",
     operation_summary="Приём реквизитов трейдера",
     operation_description=(
-        "Принимает список реквизитов для трейдера и сохраняет их. "
-        "Если какой‑то объект некорректен — вернёт 400 с деталями ошибок."
+        "Принимает список реквизитов для трейдера и сохраняет их. Если какой‑то объект некорректен — вернёт 400 с деталями ошибок."
     ),
     manual_parameters=[
         openapi.Parameter(
@@ -315,9 +271,7 @@ def receive_order_status(request):
                 },
             ),
         ),
-        400: openapi.Response(
-            description="Ошибка: неверный формат данных или валидация не пройдена"
-        ),
+        400: openapi.Response(description="Ошибка: неверный формат данных или валидация не пройдена"),
         404: openapi.Response(description="Ошибка: трейдер не найден"),
     },
     tags=["Trader"],
@@ -333,9 +287,7 @@ async def receive_trader_details(request, trader_id):
     try:
         trader = await Trader.objects.aget(id=trader_id)
     except Trader.DoesNotExist:
-        return Response(
-            {"error": "Трейдер не найден"}, status=status.HTTP_404_NOT_FOUND
-        )
+        return Response({"error": "Трейдер не найден"}, status=status.HTTP_404_NOT_FOUND)
 
     # 2) Проверяем, что пришёл список
     data = request.data

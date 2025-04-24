@@ -56,9 +56,7 @@ class Migration(migrations.Migration):
                     models.ImageField(
                         blank=True,
                         null=True,
-                        upload_to=functools.partial(
-                            MainApp.models.upload_path, *(), **{"folder": "assets"}
-                        ),
+                        upload_to=functools.partial(MainApp.models.upload_path, *(), **{"folder": "assets"}),
                         verbose_name="Логотип актива",
                     ),
                 ),
@@ -106,24 +104,18 @@ class Migration(migrations.Migration):
                 ("name", models.CharField(max_length=32, verbose_name="Название")),
                 (
                     "code",
-                    models.CharField(
-                        max_length=16, unique=True, verbose_name="Код банка"
-                    ),
+                    models.CharField(max_length=16, unique=True, verbose_name="Код банка"),
                 ),
                 (
                     "code_nspk",
-                    models.CharField(
-                        blank=True, max_length=12, null=True, verbose_name="Код НСПК"
-                    ),
+                    models.CharField(blank=True, max_length=12, null=True, verbose_name="Код НСПК"),
                 ),
                 (
                     "logo",
                     models.ImageField(
                         blank=True,
                         null=True,
-                        upload_to=functools.partial(
-                            MainApp.models.upload_path, *(), **{"folder": "banks"}
-                        ),
+                        upload_to=functools.partial(MainApp.models.upload_path, *(), **{"folder": "banks"}),
                         verbose_name="Логотип",
                     ),
                 ),
@@ -148,9 +140,7 @@ class Migration(migrations.Migration):
                 ("name", models.CharField(max_length=32, verbose_name="Название")),
                 (
                     "code",
-                    models.CharField(
-                        max_length=3, unique=True, verbose_name="Код (3-буквенный)"
-                    ),
+                    models.CharField(max_length=3, unique=True, verbose_name="Код (3-буквенный)"),
                 ),
                 (
                     "tel_code",
@@ -166,9 +156,7 @@ class Migration(migrations.Migration):
                     models.ImageField(
                         blank=True,
                         null=True,
-                        upload_to=functools.partial(
-                            MainApp.models.upload_path, *(), **{"folder": "countries"}
-                        ),
+                        upload_to=functools.partial(MainApp.models.upload_path, *(), **{"folder": "countries"}),
                         verbose_name="Флаг страны",
                     ),
                 ),
@@ -243,9 +231,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "code",
-                    models.CharField(
-                        max_length=12, unique=True, verbose_name="Код символа"
-                    ),
+                    models.CharField(max_length=12, unique=True, verbose_name="Код символа"),
                 ),
                 (
                     "left",

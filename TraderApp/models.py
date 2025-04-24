@@ -15,27 +15,17 @@ class Trader(models.Model):
         related_name="trader",
         verbose_name="Пользователь",
     )
-    title = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Название"
-    )
+    title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     is_active = models.BooleanField(default=True, verbose_name="Активен?")
     balance = models.FloatField(default=0.00, verbose_name="Баланс трейдера в USDT")
-    frozen_balance = models.FloatField(
-        default=0.00, verbose_name="Замороженный баланс трейдера"
-    )
-    state_balance = models.FloatField(
-        default=0.00, verbose_name="Страховой баланс трейдера"
-    )
+    frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс трейдера")
+    state_balance = models.FloatField(default=0.00, verbose_name="Страховой баланс трейдера")
     reward = models.FloatField(default=0.00, verbose_name="Вознаграждение трейдера")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
-    address_sent = models.URLField(
-        null=True, blank=True, verbose_name="Callback для отправки заявки"
-    )
-    address_received = models.URLField(
-        null=True, blank=True, verbose_name="Callback для получения карт"
-    )
+    address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
+    address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
 
     class Meta:
         verbose_name = "Трейдер"
@@ -53,9 +43,7 @@ class TraderDetails(models.Model):
         verbose_name="Уникальный идентификатор",
     )
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-    currency = models.ForeignKey(
-        Currencies, on_delete=models.CASCADE, verbose_name="Валюта"
-    )
+    currency = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name="Валюта")
     card_number = models.CharField(
         max_length=255,
         null=True,
@@ -72,9 +60,7 @@ class TraderDetails(models.Model):
         help_text="Формат: +7XXXXXXXXXX",
     )
     is_details_active = models.BooleanField(default=True, verbose_name="Активный")
-    blocked_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="Дата блокировки"
-    )
+    blocked_at = models.DateTimeField(null=True, blank=True, verbose_name="Дата блокировки")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
@@ -89,15 +75,9 @@ class TraderDetails(models.Model):
 class TraderContract(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
-    direction = models.ForeignKey(
-        Directions, on_delete=models.CASCADE, verbose_name="Направление"
-    )
-    created_at = models.DateTimeField(
-        auto_now_add=True, verbose_name="Дата создания контракта"
-    )
-    updated_at = models.DateTimeField(
-        auto_now=True, verbose_name="Дата последнего обновления контракта"
-    )
+    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")
 
     class Meta:
         verbose_name = "Контракт трейдера"
@@ -180,9 +160,7 @@ class TraderContractRange(models.Model):
             elif self.min_limit <= rng.min_limit and self.max_limit >= rng.max_limit:
                 rng.delete()
         if updated_instances:
-            TraderContractRange.objects.bulk_update(
-                updated_instances, ["min_limit", "max_limit"]
-            )
+            TraderContractRange.objects.bulk_update(updated_instances, ["min_limit", "max_limit"])
         if new_ranges:
             TraderContractRange.objects.bulk_create(new_ranges)
         super().save(*args, **kwargs)
@@ -196,11 +174,7 @@ class TraderContractRange(models.Model):
          – Если ни один диапазон не является авторитетным, корректировка производится по критерию комиссии.
         """
         delta = 1 / (10**accuracy)
-        ranges = list(
-            TraderContractRange.objects.filter(contract=self.contract).order_by(
-                "min_limit"
-            )
-        )
+        ranges = list(TraderContractRange.objects.filter(contract=self.contract).order_by("min_limit"))
         if not ranges or len(ranges) == 1:
             return
         updates = []

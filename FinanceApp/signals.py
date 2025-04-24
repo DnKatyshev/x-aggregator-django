@@ -25,9 +25,7 @@ def order_created_handler(sender, instance, created, **kwargs):
             }
             send_order_task.delay(trader.address_sent, data)
         else:
-            logger.warning(
-                f"Не возможно отправить заявку трейдеру {trader.title}, нет URL"
-            )
+            logger.warning(f"Не возможно отправить заявку трейдеру {trader.title}, нет URL")
     # Проверяем, что заявка завершенная, статус "confirmed"
     if not created and instance.status == Orders.Status.COMPLETED:
         merchant = instance.merchant
@@ -41,13 +39,9 @@ def order_created_handler(sender, instance, created, **kwargs):
                 "completed_at": instance.updated_at.isoformat(),
             }
             asyncio.create_task(send_order_callback(merchant.callback_order, data))
-            logger.info(
-                f"Уведомление отправлено {merchant.title}, Order ID: {instance.id}"
-            )
+            logger.info(f"Уведомление отправлено {merchant.title}, Order ID: {instance.id}")
         else:
-            logger.warning(
-                f"Не удалось отправить уведомление, у {merchant.title} нет URL, Order ID: {instance.id}"
-            )
+            logger.warning(f"Не удалось отправить уведомление, у {merchant.title} нет URL, Order ID: {instance.id}")
 
 
 @receiver(post_save, sender=Deposit)
