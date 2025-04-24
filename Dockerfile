@@ -10,9 +10,9 @@ RUN addgroup --system app && adduser --system --ingroup app app
 COPY --chown=app:app . .
 COPY --chown=app:app ./important/.env /app/important/.env
 
-RUN mkdir -p /app ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles && \
-    chown -R app:app /app ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles && \
-    chmod -R 777 /app ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles
+RUN mkdir -p /app /app/var /app/var/logs ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles && \
+    chown -R app:app /app /app/var /app/var/logs ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles && \
+    chmod -R 777 /app /app/var /app/var/logs ./var ./var/logs ./var/postgres ./var/logs/celery ./static ./media ./staticfiles
 
 WORKDIR /app
 
