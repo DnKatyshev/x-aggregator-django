@@ -3,18 +3,19 @@ from rest_framework.viewsets import GenericViewSet
 from rest_framework.response import Response
 from rest_framework.filters import BaseFilterBackend
 
+
 class GenericFilterBackend(BaseFilterBackend):
     def filter_queryset(self, request, queryset, view):
-        search_fields = getattr(view, 'search_fields', [])
-        filter_fields = getattr(view, 'filter_fields', [])
-        search_param = request.query_params.get('search')
+        search_fields = getattr(view, "search_fields", [])
+        filter_fields = getattr(view, "filter_fields", [])
+        search_param = request.query_params.get("search")
         filter_params = request.query_params.copy()
-        filter_params.pop('search', None)
+        filter_params.pop("search", None)
 
         if search_param:
             q = Q()
             for field in search_fields:
-                q |= Q(**{f'{field}__icontains': search_param})
+                q |= Q(**{f"{field}__icontains": search_param})
             queryset = queryset.filter(q)
 
         for field, value in filter_params.items():
@@ -37,7 +38,7 @@ class BaseCRUD(GenericViewSet):
         try:
             obj = self._model.objects.get(id=id)
         except:
-            return Response({'response': 404, 'error': f'Not found this {id} obj'}, 404)
+            return Response({"response": 404, "error": f"Not found this {id} obj"}, 404)
 
         serializer = self._serializer(obj)
         return Response(serializer.data, 200)
@@ -55,7 +56,7 @@ class BaseCRUD(GenericViewSet):
         try:
             obj = self._model.objects.get(id=id)
         except:
-            return Response({'response': 404, 'error': f'Not found this {id} obj'}, 404)
+            return Response({"response": 404, "error": f"Not found this {id} obj"}, 404)
 
         serializer = self._serializer_update(data=request.data)
         if serializer.is_valid():
@@ -69,7 +70,7 @@ class BaseCRUD(GenericViewSet):
         try:
             obj = self._model.objects.get(id=id)
         except:
-            return Response({'response': 404, 'error': f'Not found this {id} obj'}, 404)
+            return Response({"response": 404, "error": f"Not found this {id} obj"}, 404)
 
         obj.delete()
         return Response({"response": 200}, 200)

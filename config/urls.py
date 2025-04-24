@@ -12,7 +12,7 @@ from rest_framework import permissions
 schema_view = get_schema_view(
     openapi.Info(
         title="API Документация",
-        default_version='v1',
+        default_version="v1",
         description="Документация API проекта",
     ),
     public=True,
@@ -20,11 +20,16 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('api/', include('FinanceApp.urls')),
-    path('trader/', include('TraderApp.urls')),
-    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
+    path("admin/", admin.site.urls),
+    path("api/", include("FinanceApp.urls")),
+    path("trader/", include("TraderApp.urls")),
+    path(
+        "swagger/",
+        schema_view.with_ui("swagger", cache_timeout=0),
+        name="schema-swagger-ui",
+    ),
     path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
+    path("appeals/", include("AppealsApp.urls")),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

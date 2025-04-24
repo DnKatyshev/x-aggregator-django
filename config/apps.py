@@ -2,7 +2,7 @@ from django.apps import AppConfig
 
 
 class ConfigConfig(AppConfig):
-    name = 'config'
+    name = "config"
 
     def ready(self):
         import config.admin_global
