@@ -12,6 +12,7 @@ from utils.tron_service import check_wallet_deposit
 
 logger = logging.getLogger(__name__)
 
+
 @shared_task
 def check_deposit_payment_for_deposit(deposit_id):
     """
@@ -25,7 +26,7 @@ def check_deposit_payment_for_deposit(deposit_id):
         return
 
     # Если депозит уже оплачен, задача завершается.
-    if deposit.status == 'paid':
+    if deposit.status == "paid":
         return
 
     # Проверяем, не истёк ли срок ожидания
@@ -46,10 +47,11 @@ def check_deposit_payment_for_deposit(deposit_id):
         # Если пополнения нет, повторно вызываем задачу через 60 секунд.
         check_deposit_payment_for_deposit.apply_async((deposit_id,), countdown=60)
 
+
 @shared_task(bind=True)
 def check_deposit_task(self, deposit_id):
     try:
-        deposit = Deposit.objects.select_related('trader').get(id=deposit_id)
+        deposit = Deposit.objects.select_related("trader").get(id=deposit_id)
         if deposit.status:
             return
         funds_arrived = check_wallet_deposit(deposit.target_wallet, deposit.amount, deposit.created_at)

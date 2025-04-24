@@ -26,22 +26,21 @@ class OrdersSerializer(serializers.Serializer):
     operation = serializers.CharField(required=False, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
 
-
     def create(self, validated_data):
-        currency = validated_data.get('currency', 'RUB')
-        bank = validated_data.get('bank')
-        operation = validated_data.get('operation', 'Пополнение')
-        sum_value = validated_data.get('sum')
-        merchant = validated_data.get('merchant')
+        currency = validated_data.get("currency", "RUB")
+        bank = validated_data.get("bank")
+        operation = validated_data.get("operation", "Пополнение")
+        sum_value = validated_data.get("sum")
+        merchant = validated_data.get("merchant")
 
         merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
         contracts_count = merchant_contracts.count()
         if contracts_count == 0:
-            raise serializers.ValidationError('Контракт мерчанта не найден')
+            raise serializers.ValidationError("Контракт мерчанта не найден")
         elif contracts_count == 1:
             merchant_contract = merchant_contracts.first()
             if not self._is_valid_contract(merchant_contract, currency, bank, operation):
-                raise serializers.ValidationError('Валюта или банк не соответствует контракту')
+                raise serializers.ValidationError("Валюта или банк не соответствует контракту")
         else:
             merchant_contract = None
             for con in merchant_contracts:
@@ -49,43 +48,47 @@ class OrdersSerializer(serializers.Serializer):
                     merchant_contract = con
                     break
             if not merchant_contract:
-                raise serializers.ValidationError('Контракт мерчанта не найден')
+                raise serializers.ValidationError("Контракт мерчанта не найден")
         incoming_amount = float(sum_value)
         if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
-            raise serializers.ValidationError('Заявка не подзодит под условия контракта')
+            raise serializers.ValidationError("Заявка не подзодит под условия контракта")
         calc_data = CalcCourse().get(merchant_contract, incoming_amount)
-        outgoing_amount = calc_data['outgoing']
+        outgoing_amount = calc_data["outgoing"]
         ranges = TraderContractRange.objects.filter(
             contract__direction=merchant_contract.direction,
             min_limit__lte=incoming_amount,
-            max_limit__gte=incoming_amount
-        ).order_by('fee')
+            max_limit__gte=incoming_amount,
+        ).order_by("fee")
         if not ranges:
-            raise serializers.ValidationError('Нет доступных трейдеров по лимитам')
-        tasks = [{'range_id': str(r.id),
-                  'endpoint': r.contract.trader.address_received,
-                  'payload': {'currency': r.contract.direction.give_away.code},
-                  'title': r.contract.trader.title,
-                  } for r in ranges]
+            raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
+        tasks = [
+            {
+                "range_id": str(r.id),
+                "endpoint": r.contract.trader.address_received,
+                "payload": {"currency": r.contract.direction.give_away.code},
+                "title": r.contract.trader.title,
+            }
+            for r in ranges
+        ]
         responses = async_to_sync(query_trader_requisites)(tasks)
         requisite, fee = get_best_requisite(responses, ranges)
         order_data = {
-            'direction': merchant_contract.direction,
-            'merchant': merchant_contract.merchant,
-            'trader': requisite.trader,
-            'requisite': requisite,
-            'incoming_amount': incoming_amount,
-            'outgoing_amount': outgoing_amount,
-            'country': Countries.objects.get(code='RUS'),  # TODO: определить страну по контракту или активу
-            'rate': calc_data['sm_course'],
-            'stock_market': merchant_contract.stock_market,
-            'invid': validated_data.get('invid'),
-            'card': validated_data.get('card', ''),
-            'commission': calc_data['abs_fee'],
-            'commission_trader': calc_data['abs_fee'] * (fee * 0.1),
-            'commission_agent': 0,  # TODO: добавить расчет комиссии агента
-            'merchant_deadline': merchant_contract.sla,
-            'trader_deadline': merchant_contract.lifetime_order,
+            "direction": merchant_contract.direction,
+            "merchant": merchant_contract.merchant,
+            "trader": requisite.trader,
+            "requisite": requisite,
+            "incoming_amount": incoming_amount,
+            "outgoing_amount": outgoing_amount,
+            "country": Countries.objects.get(code="RUS"),  # TODO: определить страну по контракту или активу
+            "rate": calc_data["sm_course"],
+            "stock_market": merchant_contract.stock_market,
+            "invid": validated_data.get("invid"),
+            "card": validated_data.get("card", ""),
+            "commission": calc_data["abs_fee"],
+            "commission_trader": calc_data["abs_fee"] * (fee * 0.1),
+            "commission_agent": 0,  # TODO: добавить расчет комиссии агента
+            "merchant_deadline": merchant_contract.sla,
+            "trader_deadline": merchant_contract.lifetime_order,
         }
         order = Orders.objects.create(**order_data)
         order.pending()
@@ -97,20 +100,14 @@ class OrdersSerializer(serializers.Serializer):
         """
         Проверяет, соответствует ли контракт заданной валюте и банку в зависимости от операции.
         """
-        if operation == 'Пополнение':
-            valid_currency = (
-                    contract.direction.give_away.asset.code == currency or
-                    contract.direction.receive.asset.code == 'USDT'
-            )
+        if operation == "Пополнение":
+            valid_currency = contract.direction.give_away.asset.code == currency or contract.direction.receive.asset.code == "USDT"
             valid_bank = contract.direction.give_away.bank.code == bank
-        elif operation == 'Вывод':
-            valid_currency = (
-                    contract.direction.receive.asset.code == currency or
-                    contract.direction.give_away.asset.code == 'USDT'
-            )
+        elif operation == "Вывод":
+            valid_currency = contract.direction.receive.asset.code == currency or contract.direction.give_away.asset.code == "USDT"
             valid_bank = contract.direction.receive.bank.code == bank
         else:
-            raise serializers.ValidationError('Неподдерживаемая операция')
+            raise serializers.ValidationError("Неподдерживаемая операция")
         return valid_currency and valid_bank
 
 
@@ -130,6 +127,7 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
         logger.info(f"Запрос трейдеру {trader_title} отправлен успешно, статус: {response.status_code}")
         return response.json()
 
+
 async def query_trader_requisites(tasks):
     """
     Асинхронно шлёт HTTP-запросы к трейдерам.
@@ -139,13 +137,18 @@ async def query_trader_requisites(tasks):
     async with httpx.AsyncClient() as client:
         coros = []
         for t in tasks:
-            coros.append(asyncio.wait_for(fetch(client, t['endpoint'], t['payload'], t.get('title', '')), timeout=0.5))
+            coros.append(
+                asyncio.wait_for(
+                    fetch(client, t["endpoint"], t["payload"], t.get("title", "")),
+                    timeout=0.5,
+                )
+            )
         responses = await asyncio.gather(*coros, return_exceptions=True)
         for t, resp in zip(tasks, responses):
             if isinstance(resp, Exception) or resp is None:
-                results.append((t['range_id'], None))
+                results.append((t["range_id"], None))
             else:
-                results.append((t['range_id'], resp))
+                results.append((t["range_id"], resp))
     return results
 
 
@@ -156,10 +159,13 @@ def get_best_requisite(responses, ranges):
             continue
         range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = range.contract
-        card = data.get('card_number') or None
-        phone = data.get('phone_number') or None
-        existing = TraderDetails.objects.filter(trader=tc.trader,currency=tc.direction.give_away
-                                                ).filter(Q(card_number=card) | Q(phone_number=phone)).first()
+        card = data.get("card_number") or None
+        phone = data.get("phone_number") or None
+        existing = (
+            TraderDetails.objects.filter(trader=tc.trader, currency=tc.direction.give_away)
+            .filter(Q(card_number=card) | Q(phone_number=phone))
+            .first()
+        )
         if existing:
             if not existing.is_details_active:
                 continue
@@ -169,13 +175,13 @@ def get_best_requisite(responses, ranges):
                 trader=tc.trader,
                 currency=tc.direction.give_away,
                 card_number=card,
-                fio=data.get('fio'),
+                fio=data.get("fio"),
                 phone_number=phone,
-                is_details_active=True
+                is_details_active=True,
             )
         results.append((range, td))
     if not results:
-        raise serializers.ValidationError('Не удалось получить реквизиты от трейдеров')
+        raise serializers.ValidationError("Не удалось получить реквизиты от трейдеров")
 
     # Выбор наименьшей комиссии
     best_range, best_td = min(results, key=lambda x: x[0].fee)
@@ -190,51 +196,55 @@ class BasicOrdersSerializer(serializers.Serializer):
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
 
     def create(self, validated_data) -> Orders:
-        contract_id = validated_data.get('contract')
-        incoming_amount = float(validated_data.get('sum'))
+        contract_id = validated_data.get("contract")
+        incoming_amount = float(validated_data.get("sum"))
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
         match merchant_contracts.count():
             case 0:
-                raise serializers.ValidationError('Контракт мерчанта не найден')
+                raise serializers.ValidationError("Контракт мерчанта не найден")
             case 1:
                 merchant_contract = merchant_contracts.first()
             case _:
-                raise serializers.ValidationError('Контракт мерчанта не найден')
+                raise serializers.ValidationError("Контракт мерчанта не найден")
         if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
-            raise serializers.ValidationError('Заявка не подходит под условия контракта')
+            raise serializers.ValidationError("Заявка не подходит под условия контракта")
         calc_data = CalcCourse().get(merchant_contract, incoming_amount)
-        outgoing_amount = calc_data['outgoing']
+        outgoing_amount = calc_data["outgoing"]
         ranges = TraderContractRange.objects.filter(
             contract__direction=merchant_contract.direction,
             min_limit__lte=incoming_amount,
-            max_limit__gte=incoming_amount
-        ).order_by('fee')
+            max_limit__gte=incoming_amount,
+        ).order_by("fee")
         if not ranges:
-            raise serializers.ValidationError('Нет доступных трейдеров по лимитам')
-        tasks = [{'range_id': str(r.id),
-                  'endpoint': r.contract.trader.address_received,
-                  'payload': {'currency': r.contract.direction.give_away.code},
-                  'title': r.contract.trader.title,
-                  } for r in ranges]
+            raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
+        tasks = [
+            {
+                "range_id": str(r.id),
+                "endpoint": r.contract.trader.address_received,
+                "payload": {"currency": r.contract.direction.give_away.code},
+                "title": r.contract.trader.title,
+            }
+            for r in ranges
+        ]
         responses = async_to_sync(query_trader_requisites)(tasks)
         requisite, fee = get_best_requisite(responses, ranges)
         order_data = {
-            'direction': merchant_contract.direction,
-            'merchant': merchant_contract.merchant,
-            'trader': requisite.trader,
-            'requisite': requisite,
-            'incoming_amount': incoming_amount,
-            'outgoing_amount': outgoing_amount,
-            'country': Countries.objects.get(code='RUS'),  # TODO: определить страну по контракту или активу
-            'rate': calc_data['sm_course'],
-            'stock_market': merchant_contract.stock_market,
-            'invid': validated_data.get('invid'),
-            'card': validated_data.get('card', ''),
-            'commission': calc_data['abs_fee'],
-            'commission_trader': calc_data['abs_fee'] * (fee * 0.1),
-            'commission_agent': 0,  # TODO: добавить расчет комиссии агента
-            'merchant_deadline': merchant_contract.sla,
-            'trader_deadline': merchant_contract.lifetime_order,
+            "direction": merchant_contract.direction,
+            "merchant": merchant_contract.merchant,
+            "trader": requisite.trader,
+            "requisite": requisite,
+            "incoming_amount": incoming_amount,
+            "outgoing_amount": outgoing_amount,
+            "country": Countries.objects.get(code="RUS"),  # TODO: определить страну по контракту или активу
+            "rate": calc_data["sm_course"],
+            "stock_market": merchant_contract.stock_market,
+            "invid": validated_data.get("invid"),
+            "card": validated_data.get("card", ""),
+            "commission": calc_data["abs_fee"],
+            "commission_trader": calc_data["abs_fee"] * (fee * 0.1),
+            "commission_agent": 0,  # TODO: добавить расчет комиссии агента
+            "merchant_deadline": merchant_contract.sla,
+            "trader_deadline": merchant_contract.lifetime_order,
         }
         order = Orders.objects.create(**order_data)
         order.pending()
