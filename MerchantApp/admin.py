@@ -1,3 +1,62 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
-# Register your models here.
+from MerchantApp.models import Merchant, MerchantContracts
+from UsersApp.models import UserAccounts, UserGroup
+from utils.calculate import CalcCourse
+
+
+@admin.register(Merchant)
+class MerchantAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user_account', 'title', 'balance', 'is_active', 'created_at', 'updated_at']
+    list_filter = ['is_active']
+    search_fields = ['id', 'user_account__username', 'title']
+    readonly_fields = ('created_at', 'updated_at')
+
+    fieldsets = (
+        ('Основная информация', {'fields': ('title', 'user_account', 'is_active')}),
+        ('Баланс мерчанта', {'fields': (('balance', 'frozen_balance'),),
+                             "classes": ("collapse",)
+                             }),
+        ('Callbacks', {'fields': ('callback', 'callback_order', 'callback_appeal'), "classes": ("collapse",)}),
+        ('Временные метки', {'fields': ('created_at', 'updated_at')}),
+    )
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
+            try:
+                ua = request.user
+            except UserAccounts.DoesNotExist:
+                return qs.none()
+            return qs.filter(user_account=ua)
+        return qs
+
+
+@admin.register(MerchantContracts)
+class MerchantContractsAdmin(admin.ModelAdmin):
+    list_display = ['id', 'merchant', 'stock_market', 'direction', 'min_amount', 'max_amount', 'sla', 'lifetime_order',
+                    'created_at', 'updated_at']
+    list_filter = ['merchant']
+    search_fields = ['id', 'merchant__title', 'stock_market__name', 'direction__give_away__name',
+                     'direction__receive__name', 'min_amount', 'max_amount']
+    readonly_fields = ('id', "created_at", 'updated_at')
+    fieldsets = (
+        (None, {"fields": ("merchant", "stock_market", "direction", 'min_amount', 'max_amount', 'fee')}),
+        ("Время жизни заявки", {
+            "fields": ("sla", 'lifetime_order'),
+            "classes": ("collapse",)
+        }),
+        ("Технические данные", {
+            "fields": ('id', "created_at", 'updated_at'),
+            "classes": ("collapse",)
+        })
+    )
+
+    actions = ['calculate_action']
+
+    @admin.action(description="Выполнить расчет (тестовая)")
+    def calculate_action(self, request, queryset):
+        for сontract in queryset:
+            course = CalcCourse().get(contract_merchant=сontract, incoming=100.0)
+            break
+        self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)

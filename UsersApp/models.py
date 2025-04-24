@@ -1,33 +1,42 @@
+import hashlib
 import uuid
 
 from django.contrib.auth.base_user import BaseUserManager, AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin, Group, Permission
 from django.db import models
 
-class UserGroup(Group):
+from config import settings
 
+
+class UserGroup(Group):
+    class Groups(models.TextChoices):
+        REFERRAL = 'Агент'
+        MERCHANT = 'Мерчант'
+        PLATFORM = 'Трейдер (Платформа)'
+        SUPPORT = 'Поддержка'
+        ADMIN = 'Администратор'
     class Meta:
+        proxy = True
         verbose_name = 'Группа'
         verbose_name_plural = 'Группы'
 
 
 class UserManager(BaseUserManager):
 
-    def create_user(self, login, password=None, **extra_fields):
-        if not login:
+    def create_user(self, username, password=None, **extra_fields):
+        if not username:
             raise ValueError('User must have a login')
 
-        user = self.model(login=login, **extra_fields)
+        user = self.model(username=username, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, login, password=None, **extra_fields):
+    def create_superuser(self, username, password=None, **extra_fields):
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_active', True)
-        return self.create_user(login, password, **extra_fields)
-
+        return self.create_user(username, password, **extra_fields)
 
 class UserAccounts(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -35,7 +44,8 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Фамилия')
     patronymic_name = models.CharField(max_length=255, blank=True, null=True, verbose_name='Отчество')
 
-    login = models.CharField(max_length=30, unique=True, verbose_name='Псевдоним')
+    api_key = models.CharField(max_length=255, blank=True, null=True, verbose_name='API ключ')
+    username = models.CharField(max_length=30, unique=True, verbose_name='Псевдоним')
     email = models.CharField(max_length=64, blank=True, null=True, unique=True, verbose_name='Эл.почта')
     birthday = models.DateField(blank=True, null=True, verbose_name='День рождения')
 
@@ -48,7 +58,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
                                    help_text='Позволяет пользоваться Django админкой')
 
     groups = models.ManyToManyField(
-        Group,
+        UserGroup,
         verbose_name='Группы',
         blank=True,
         related_name="user_accounts_groups",
@@ -62,12 +72,18 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
         related_query_name="user_accounts",
     )
 
-    USERNAME_FIELD = 'login' 
+    USERNAME_FIELD = 'username'
     REQUIRED_FIELDS = []
 
     def __str__(self):
-        return f'{self.login} - {self.email}'
+        return f'{self.username} - {self.email}'
 
     class Meta:
         verbose_name = 'Пользователь'
         verbose_name_plural = 'Пользователи'
+
+    def save(self, *args, **kwargs):
+        if not self.api_key:
+            data = f"{self.id}:{settings.SECRET_KEY}".encode('utf-8')
+            self.api_key = hashlib.sha256(data).hexdigest()
+        super().save(*args, **kwargs)

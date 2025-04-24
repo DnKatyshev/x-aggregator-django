@@ -1,0 +1,15 @@
+.git
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.local
+.env.development
+.env.test
+.vscode
+.idea
+media
+Dockerfile
+docker-compose.yml
+README.md

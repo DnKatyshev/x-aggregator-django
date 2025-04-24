@@ -1,10 +1,9 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from django.contrib.auth.models import Group, User
+from django.contrib.auth.models import Group
 
 from UsersApp.models import UserAccounts, UserGroup
 
-admin.site.unregister(User)
 admin.site.unregister(Group)
 
 
@@ -16,15 +15,15 @@ class GroupAdmin(admin.ModelAdmin):
 @admin.register(UserAccounts)
 class UserAccountsAdmin(BaseUserAdmin):
     model = UserAccounts
-    list_display = ['login', 'first_name', 'last_name', 'patronymic_name', 'email', 'is_active', 'is_confirmed', 'is_staff']
+    list_display = ['username', 'first_name', 'last_name', 'patronymic_name', 'email', 'is_active', 'is_confirmed', 'is_staff']
     list_filter = ['is_active', 'is_confirmed', 'is_staff']
-    search_fields = ['id', 'first_name', 'last_name', 'patronymic_name', 'login', 'email']
+    search_fields = ['id', 'first_name', 'last_name', 'patronymic_name', 'username', 'email']
 
     # Поля для редактирования пользователя
     fieldsets = (
-        (None, {'fields': ('login', 'password')}),
+        (None, {'fields': ('username', 'password', 'email')}),
         ('Персональная информация', {'fields': ('first_name', 'last_name', 'patronymic_name', 'birthday',)}),
-        ('Статусы и права', {'fields': ('is_active', 'is_confirmed', 'is_staff', 'is_superuser', 'groups',
+        ('Статусы и права', {'fields': ('api_key', 'is_active', 'is_confirmed', 'is_staff', 'is_superuser', 'groups',
                                         'user_permissions')}),
     )
 
@@ -32,7 +31,7 @@ class UserAccountsAdmin(BaseUserAdmin):
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('login', 'password1', 'password2',),
+            'fields': ('username', 'password1', 'password2',),
         }),
         ('Дополнительная информация', {
             'fields': ('first_name', 'last_name', 'patronymic_name', 'birthday', 'email'),
@@ -42,5 +41,4 @@ class UserAccountsAdmin(BaseUserAdmin):
         }),
     )
 
-    ordering = ('login',)
-
+    ordering = ('username',)

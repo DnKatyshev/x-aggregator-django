@@ -136,6 +136,8 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+important/.env*
+!important/.env.example
 
 # Spyder project settings
 .spyderproject
@@ -248,3 +250,9 @@ fabric.properties
 .idea/caches/build_file_checksums.ser
 
 /.idea/.gitignore
+media/
+media/*
+logs/
+/celerybeat-schedule-shm
+/celerybeat-schedule-wal
+/staticfiles/
