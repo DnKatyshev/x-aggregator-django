@@ -6,18 +6,9 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-
-from FinanceApp.utils import check_order_status
-from utils.authentication import APIKeyAuthentication
-import httpx
 from asgiref.sync import sync_to_async
-import asyncio
-from django.shortcuts import get_object_or_404
-from FinanceApp.models import Orders
 
-from .models import TraderDetails, TraderContract, Directions, Trader
+from .models import TraderDetails
 from .serializer import TraderDetailsSerializer
 
 logger = logging.getLogger(__name__)
