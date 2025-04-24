@@ -110,6 +110,7 @@ class AppealsAdmin(admin.ModelAdmin):
                     appeal.save()
                     count += 1
                     order = appeal.order
+                    order.og_amount = order.incoming_amount 
                     order.incoming_amount = incoming_amount
                     order.save()
                     merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()

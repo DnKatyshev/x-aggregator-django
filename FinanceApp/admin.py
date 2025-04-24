@@ -77,6 +77,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "commission",
                     "commission_trader",
                     "commission_agent",
+                    "og_amount",
                 ),
                 "classes": ("collapse",),
             },

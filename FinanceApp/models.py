@@ -26,6 +26,7 @@ class Orders(models.Model):
         null=True,
     )
     incoming_amount = models.FloatField(verbose_name="Резерв входящей валюты")
+    og_amount = models.FloatField(verbose_name="Изначальный резерв входящей валюты", default=0)
     outgoing_amount = models.FloatField(verbose_name="Резерв исходящей валюты")
     country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name="Страна")
     status = models.CharField(
@@ -126,6 +127,11 @@ class Orders(models.Model):
         self.trader.frozen_balance += self.outgoing_amount + self.commission
         self.trader.save()
         return
+
+    def save(self, *args, **kwargs):
+        if not self.og_amount:
+            self.og_amount = self.incoming_amount
+        super().save(*args, **kwargs)
 
 
 class Deposit(models.Model):
