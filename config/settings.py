@@ -95,10 +95,10 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 
-# CSRF_TRUSTED_ORIGINS = [
-#     "https://goatx.me",
-# ]
-#
+CSRF_TRUSTED_ORIGINS = [
+    "https://goatx.me",
+]
+
 # SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # USE_X_FORWARDED_HOST = True
 # USE_X_FORWARDED_PORT = True
