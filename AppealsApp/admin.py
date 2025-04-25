@@ -14,9 +14,32 @@ from utils.calculate import CalcCourse
 
 @admin.register(File)
 class FileAdmin(admin.ModelAdmin):
-    list_display = ["file", "type", "category", "side"]
-    list_filter = ["type", "category", "side"]
-    search_fields = ["file", "type", "category", "side"]
+    list_display = ["file", "type", "category", "side", "user"]
+    list_filter = ["type", "category", "side", "user"]
+    search_fields = ["file", "type", "category", "side", "user__login"]
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = list(super().get_readonly_fields(request, obj))
+        if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+            readonly_fields.extend(["user", "side"])
+        return readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+            obj.user = request.user
+            if request.user.groups.filter(name="Трейдер (Платформа)"):
+                obj.side = "trader"
+            elif request.user.groups.filter(name="Мерчант"):
+                obj.side = "merchant"
+        super().save_model(request, obj, form, change)
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
+            return qs
+        elif request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+            return qs.filter(user=request.user)
+        return qs
 
 
 class UpdateSumForm(forms.Form):
@@ -70,7 +93,10 @@ class AppealsAdmin(admin.ModelAdmin):
         return request.user.groups.filter(name__in=["Администратор", "Support"]).exists()
 
     def get_readonly_fields(self, request, obj=None):
-        return list(super().get_readonly_fields(request, obj)) + ["expiration_datetime"]
+        readonly_fields = list(super().get_readonly_fields(request, obj)) + ["expiration_datetime"]
+        if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+            readonly_fields.append("user")
+        return readonly_fields
 
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -110,7 +136,7 @@ class AppealsAdmin(admin.ModelAdmin):
                     appeal.save()
                     count += 1
                     order = appeal.order
-                    order.og_amount = order.incoming_amount 
+                    order.og_amount = order.incoming_amount
                     order.incoming_amount = incoming_amount
                     order.save()
                     merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()
@@ -193,3 +219,17 @@ class AppealsAdmin(admin.ModelAdmin):
         self.message_user(request, f"Отклонено {count} аппеляций.")
 
     reject_appeal.short_description = "❌ Отклонить аппеляции"
+
+    def save_model(self, request, obj, form, change):
+        if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+            obj.user = request.user
+        super().save_model(request, obj, form, change)
+
+    def formfield_for_manytomany(self, db_field, request, obj=None, **kwargs):
+        if db_field.name == "files":
+            if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+                if obj:
+                    kwargs["queryset"] = obj.files.filter(user=request.user)
+                else:
+                    kwargs["queryset"] = File.objects.filter(user=request.user)
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
