@@ -8,13 +8,13 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
 
+from AppealsApp.models import Appeal
 from FinanceApp.models import Orders, Deposit, Withdraw
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import MerchantContracts, Merchant
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
-from AppealsApp.models import Appeal
 
 
 class AppealInline(admin.TabularInline):
