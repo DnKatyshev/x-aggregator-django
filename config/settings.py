@@ -96,8 +96,9 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    # "https://goatx.me",
-    "*",
+    "http://goatx.me",
+    "https://goatx.me",
+    "https://goatx.me/admin/",
 ]
 
 # SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
