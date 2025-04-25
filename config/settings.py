@@ -96,9 +96,7 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    "http://goatx.me",
-    "https://goatx.me",
-    "https://goatx.me/admin/",
+    "https://*.goatx.me",
 ]
 
 SECURE_SSL_REDIRECT = True
