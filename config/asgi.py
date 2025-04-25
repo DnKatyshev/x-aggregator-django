@@ -13,13 +13,4 @@ from django.core.asgi import get_asgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 
-# application = get_asgi_application()
-
-django_app = get_asgi_application()
-
-
-def https_app(environ, start_response):
-    environ["asgi.url_scheme"] = "https"
-    return django_app(environ, start_response)
-
-application = https_app
+application = get_asgi_application()
