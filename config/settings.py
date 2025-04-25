@@ -10,7 +10,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-default-key')
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 ENV_TYPE = os.getenv('ENV_TYPE', 'Production')
 
-ALLOWED_HOSTS = ["goatx.me", '*']
+ALLOWED_HOSTS = ['*']
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -95,20 +95,17 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 
-CSRF_TRUSTED_ORIGINS = [
-    "https://goatx.me",
-    "https://www.goatx.me",
-    "http://127.0.0.1",
-    "http://38.244.138.210"
-]
-
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-USE_X_FORWARDED_HOST = True
-USE_X_FORWARDED_PORT = True
-CSRF_COOKIE_DOMAIN = None
-SESSION_COOKIE_DOMAIN = None
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+# CSRF_TRUSTED_ORIGINS = [
+#     "https://goatx.me",
+# ]
+#
+# SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# USE_X_FORWARDED_HOST = True
+# USE_X_FORWARDED_PORT = True
+# CSRF_COOKIE_DOMAIN = None
+# SESSION_COOKIE_DOMAIN = None
+# SESSION_COOKIE_SECURE = True
+# CSRF_COOKIE_SECURE = True
 
 AUTH_USER_MODEL = "UsersApp.UserAccounts"
 
