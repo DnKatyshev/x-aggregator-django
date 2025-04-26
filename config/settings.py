@@ -102,14 +102,14 @@ CSRF_TRUSTED_ORIGINS = [
     "http://goatx.me",
 ]
 
-SECURE_SSL_REDIRECT = True
+SECURE_SSL_REDIRECT = False
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_COOKIE_SAMESITE = 'Lax'
-# USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_HOST = True
 # USE_X_FORWARDED_PORT = True
-CSRF_COOKIE_DOMAIN = '.goatx.me'
-# SESSION_COOKIE_DOMAIN = None
-# SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_DOMAIN = 'goatx.me'
+SESSION_COOKIE_DOMAIN = 'goatx.me'
+SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
 # CORS_ALLOWED_ORIGINS = [
@@ -189,6 +189,10 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
         },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'DEBUG',
     },
     'loggers': {
         'django': {
