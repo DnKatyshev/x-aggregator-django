@@ -8,6 +8,8 @@ services:
     volumes:
       - ./nginx/conf.d:/etc/nginx/conf.d
       - ./ssl:/etc/ssl
+      - /etc/letsencrypt/live/goatx.me:/etc/letsencrypt/live/goatx.me:ro
+      - /etc/letsencrypt/archive/goatx.me:/etc/letsencrypt/archive/goatx.me:ro
     networks:
       - app-network
     depends_on:
