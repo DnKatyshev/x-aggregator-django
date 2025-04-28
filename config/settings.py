@@ -103,7 +103,7 @@ if ENV_TYPE == "development":
     SECURE_PROXY_SSL_HEADER = None
 else:
     CSRF_TRUSTED_ORIGINS = ["https://goatx.me",]
-    SECURE_SSL_REDIRECT = True
+    SECURE_SSL_REDIRECT = False
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     CSRF_COOKIE_SAMESITE = 'Lax'
     USE_X_FORWARDED_HOST = True
