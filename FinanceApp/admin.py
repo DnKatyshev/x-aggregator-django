@@ -8,6 +8,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
 
+from AppealsApp.models import Appeal
 from FinanceApp.models import Orders, Deposit, Withdraw
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import MerchantContracts, Merchant
@@ -16,56 +17,151 @@ from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 
 
+class AppealInline(admin.TabularInline):
+    model = Appeal
+    extra = 1
+    fields = ["sum", "user", "status"]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
+            return qs
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
+            return qs.filter(user=request.user)
+        return qs
+
+
 @admin.register(Orders)
 class OrdersAdmin(admin.ModelAdmin):
-    list_display = ("id", "direction", "merchant", "trader", "incoming_sum", "country", "status",
-                    'timestamps',)
+    list_display = (
+        "id",
+        "direction",
+        "merchant",
+        "trader",
+        "incoming_sum",
+        "country",
+        "status",
+        "timestamps",
+    )
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
-    search_fields = ("id", "merchant__user_account__username", "trader__user_account__username")
-    date_hierarchy = 'created_at'
+    search_fields = (
+        "id",
+        "merchant__user_account__username",
+        "trader__user_account__username",
+    )
+    date_hierarchy = "created_at"
     ordering = ("-created_at",)
     readonly_fields = ("id", "created_at", "updated_at")
     fieldsets = (
-        ("Основная информация", {
-            "fields": ("direction", "merchant", "trader", "country", "status", "stock_market", "rate", "requisite")
-        }),
-        ("Финансовая информация", {
-            "fields": (
-                "incoming_amount", "outgoing_amount", "commission", "commission_trader", "commission_agent"
-            ),
-            "classes": ("collapse",)
-        }),
-        ("Системные данные", {
-            "fields": ("id", "created_at", "updated_at", 'merchant_deadline', 'trader_deadline'),
-            "classes": ("collapse",)
-        })
+        (
+            "Основная информация",
+            {
+                "fields": (
+                    "direction",
+                    "merchant",
+                    "trader",
+                    "country",
+                    "status",
+                    "stock_market",
+                    "rate",
+                    "requisite",
+                )
+            },
+        ),
+        (
+            "Финансовая информация",
+            {
+                "fields": (
+                    "incoming_amount",
+                    "outgoing_amount",
+                    "commission",
+                    "commission_trader",
+                    "commission_agent",
+                    "og_amount",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
+        (
+            "Системные данные",
+            {
+                "fields": (
+                    "id",
+                    "created_at",
+                    "updated_at",
+                    "merchant_deadline",
+                    "trader_deadline",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     )
     merchant_fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    "created_at",
+                    "updated_at",
+                    "status",
+                    "requisite",
+                    "incoming_amount",
+                    "outgoing_amount",
+                    "stock_market",
+                    "rate",
+                )
+            },
+        ),
+    )
+    merchant_list_display = (
+        "id", 'timestamps', "status", "requisite_str", "incoming_sum", "outgoing_merch"
+    )
+
+    trader_fieldsets = (
         (None, {
             "fields": (
-                "created_at", "updated_at",
-                "status", "requisite", "incoming_amount", "outgoing_amount", "stock_market", "rate"
+                "created_at", "updated_at", "status", "requisite", "incoming_amount", "outgoing_amount",
+                'commission_trader', "stock_market__name", "rate"
             )
         }),
     )
-    merchant_list_display = (
-        "created_at", "updated_at", "status", "requisite", "incoming_amount", "outgoing_amount"
+    trader_list_display = (
+        "id", 'timestamps', "status", "requisite_str", "incoming_sum", 'comm_trader'
     )
 
     def timestamps(self, obj):
-        return format_html(
-            f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}"
-        )
-    timestamps.short_description = 'Создано / Обновлено'
+        return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
+
+    timestamps.short_description = "Создано / Обновлено"
     # если хотим, чтобы по клику на заголовок сортировалось по created_at:
-    timestamps.admin_order_field = 'created_at'
+    timestamps.admin_order_field = "created_at"
 
     def incoming_sum(self, obj):
-        return format_html(
-            f'{obj.incoming_amount} {obj.direction.give_away.asset.readable}',
-        )
+        incoming = round(obj.incoming_amount, obj.direction.give_away.asset.accuracy)
+        return format_html(f'{incoming} {obj.direction.give_away.asset.readable}',)
     incoming_sum.short_description = 'Входящая сумма'
     incoming_sum.admin_order_field = 'incoming_amount'
+
+    def comm_trader(self, obj):
+        commision = round(obj.commission_trader, obj.direction.receive.asset.accuracy)
+        return format_html(f'{commision} {obj.direction.receive.asset.readable}',)
+    comm_trader.short_description = 'Комиссия трейдера'
+    comm_trader.admin_order_field = 'commission_trader'
+
+    def outgoing_merch(self, obj):
+        outgoing = round(obj.outgoing_amount, obj.direction.receive.asset.accuracy)
+        return format_html(f'{outgoing} {obj.direction.receive.asset.readable}',)
+    outgoing_merch.short_description = 'Начисление мерчанту'
+    outgoing_merch.admin_order_field = 'outgoing_amount'
+
+    def requisite_str(self, obj):
+        req = getattr(obj, 'requisite', None)
+        if not req:
+            return None
+        values = [getattr(req, attr) for attr in ('fio', 'card_number', 'phone_number') if getattr(req, attr) is not None]
+        return format_html('<br>'.join(values)) if values else None
+    requisite_str.short_description = 'Реквизиты'
+    requisite_str.admin_order_field = 'requisite'
 
     def get_readonly_fields(self, request, obj=None):
         """
@@ -85,18 +181,22 @@ class OrdersAdmin(admin.ModelAdmin):
 
     def get_fieldsets(self, request, obj=None):
         """
-        Возвращаем поле(я) для отображения в зависимости от принадлежности пользователя к группе Мерчант.
+        Возвращаем поле(я) для отображения в зависимости от принадлежности пользователя к группе.
         """
         if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             return self.merchant_fieldsets
+        elif request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
+            return self.trader_fieldsets
         return super().get_fieldsets(request, obj)
 
     def get_list_display(self, request):
         """
-        Если пользователь из группы Мерчант — возвращаем упрощённый набор полей для списка объектов.
+        Если пользователь из группы — возвращаем упрощённый набор полей для списка объектов.
         """
         if request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             return self.merchant_list_display
+        elif request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
+            return self.trader_list_display
         return super().get_list_display(request)
 
     def save_model(self, request, obj, form, change):
@@ -104,25 +204,42 @@ class OrdersAdmin(admin.ModelAdmin):
         При сохраненнии учитываем измененные поля и применяем действия
         """
         super().save_model(request, obj, form, change)
-        if {'merchant_deadline', 'trader_deadline'}.intersection(form.changed_data):
+        if {"merchant_deadline", "trader_deadline"}.intersection(form.changed_data):
             order_deadlines(obj)
-        if {'incoming_amount'}.intersection(form.changed_data):
+        if {"incoming_amount"}.intersection(form.changed_data):
             merchant_contract = MerchantContracts.objects.filter(merchant=obj.merchant, direction=obj.direction).first()
-            selected_range = TraderContractRange.objects.filter(
-                contract__trader=obj.trader,
-                contract__direction=obj.direction,
-                min_limit__lte=obj.incoming_amount,
-                max_limit__gte=obj.incoming_amount
-            ).order_by('fee').first()
+            selected_range = (
+                TraderContractRange.objects.filter(
+                    contract__trader=obj.trader,
+                    contract__direction=obj.direction,
+                    min_limit__lte=obj.incoming_amount,
+                    max_limit__gte=obj.incoming_amount,
+                )
+                .order_by("fee")
+                .first()
+            )
             outgoing, abs_fee = CalcCourse._basic_calc(obj.rate, obj.incoming_amount, merchant_contract.fee, obj.rate > 1)
             obj.outgoing_amount = outgoing
             obj.commission = abs_fee
             obj.commission_trader = abs_fee * selected_range.fee * 0.1
             obj.save()
-        if {'status'}.intersection(form.changed_data) and obj.status == Orders.Status.COMPLETED:
+        if {"status"}.intersection(form.changed_data) and obj.status == Orders.Status.COMPLETED:
             obj.completed()
-        if {'status'}.intersection(form.changed_data) and obj.status == Orders.Status.CANCELED:
+        if {"status"}.intersection(form.changed_data) and obj.status == Orders.Status.CANCELED:
             obj.canceled()
+
+    inlines = [AppealInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
+            return qs
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
+            return qs.filter(trader__user_account=request.user)
+        elif request.user.groups.filter(name="Мерчант").exists():
+            return qs.filter(merchant__user_account=request.user)
+        return qs
+
 
 @admin.register(Deposit)
 class DepositAdmin(admin.ModelAdmin):
@@ -130,15 +247,25 @@ class DepositAdmin(admin.ModelAdmin):
     list_filter = ("deposit_type", "status", "created_at")
     search_fields = ("trader__user_account__username", "id")
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "qr_code_display")   # "wallet_address"
+    readonly_fields = ("id", "created_at", "qr_code_display")  # "wallet_address"
     fieldsets = (
-        (None, {
-            "fields": ("trader", "amount", "deposit_type", "status", "wallet_address", "qr_code_display")
-        }),
-        ("Технические данные", {
-            "fields": ("id", "created_at"),
-            "classes": ("collapse",)
-        })
+        (
+            None,
+            {
+                "fields": (
+                    "trader",
+                    "amount",
+                    "deposit_type",
+                    "status",
+                    "wallet_address",
+                    "qr_code_display",
+                )
+            },
+        ),
+        (
+            "Технические данные",
+            {"fields": ("id", "created_at"), "classes": ("collapse",)},
+        ),
     )
 
     def get_changeform_initial_data(self, request):
@@ -150,7 +277,7 @@ class DepositAdmin(admin.ModelAdmin):
         if request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             try:
                 trader_instance = Trader.objects.get(user_account=request.user)
-                initial['trader'] = trader_instance.pk
+                initial["trader"] = trader_instance.pk
             except Trader.DoesNotExist:
                 pass
         return initial
@@ -164,18 +291,17 @@ class DepositAdmin(admin.ModelAdmin):
         if not obj and request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             try:
                 trader_instance = Trader.objects.get(user_account=request.user)
-                if 'trader' in form.base_fields:
-                    form.base_fields['trader'].initial = trader_instance.pk
-                    form.base_fields['trader'].disabled = True
-                if 'status' in form.base_fields:
-                    form.base_fields['status'].disabled = True
-                if 'wallet_address' in form.base_fields:
-                    form.base_fields['wallet_address'].initial = 'Введите корректный кошелек'
-                    form.base_fields['wallet_address'].disabled = True
+                if "trader" in form.base_fields:
+                    form.base_fields["trader"].initial = trader_instance.pk
+                    form.base_fields["trader"].disabled = True
+                if "status" in form.base_fields:
+                    form.base_fields["status"].disabled = True
+                if "wallet_address" in form.base_fields:
+                    form.base_fields["wallet_address"].initial = "Введите корректный кошелек"
+                    form.base_fields["wallet_address"].disabled = True
             except Trader.DoesNotExist:
                 pass
         return form
-
 
     def qr_code_display(self, obj):
         """
@@ -188,7 +314,7 @@ class DepositAdmin(admin.ModelAdmin):
         qr = qrcode.QRCode(version=1, box_size=10, border=4)
         qr.add_data(obj.wallet_address)
         qr.make(fit=True)
-        img = qr.make_image(fill_color='black', back_color='white')
+        img = qr.make_image(fill_color="black", back_color="white")
         buffer = io.BytesIO()
         img.save(buffer, format="PNG")
         img_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
@@ -200,10 +326,18 @@ class DepositAdmin(admin.ModelAdmin):
 
 @admin.register(Withdraw)
 class WithdrawAdmin(admin.ModelAdmin):
-    list_display = ("id", "merchant", "amount", 'wallet_address', 'status', "created_at", "updated_at")
-    list_filter = ("created_at", 'status')
-    search_fields = ("merchant__user_account__username", "id", 'wallet_address')
-    readonly_fields = ('created_at', 'updated_at')
+    list_display = (
+        "id",
+        "merchant",
+        "amount",
+        "wallet_address",
+        "status",
+        "created_at",
+        "updated_at",
+    )
+    list_filter = ("created_at", "status")
+    search_fields = ("merchant__user_account__username", "id", "wallet_address")
+    readonly_fields = ("created_at", "updated_at")
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -219,13 +353,13 @@ class WithdrawAdmin(admin.ModelAdmin):
         if not obj and request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             try:
                 merchant = Merchant.objects.get(user_account=request.user)
-                if 'merchant' in form.base_fields:
-                    form.base_fields['merchant'].initial = merchant.pk
-                    form.base_fields['merchant'].disabled = True
-                if 'status' in form.base_fields:
-                    form.base_fields['status'].disabled = True
-                if 'amount' in form.base_fields:
-                    form.base_fields['amount'].initial = merchant.balance
+                if "merchant" in form.base_fields:
+                    form.base_fields["merchant"].initial = merchant.pk
+                    form.base_fields["merchant"].disabled = True
+                if "status" in form.base_fields:
+                    form.base_fields["status"].disabled = True
+                if "amount" in form.base_fields:
+                    form.base_fields["amount"].initial = merchant.balance
             except Trader.DoesNotExist:
                 pass
         return form
@@ -238,9 +372,9 @@ class WithdrawAdmin(admin.ModelAdmin):
             try:
                 obj.freeze(obj.amount)
             except ValidationError as e:
-                form.add_error('amount', e)
+                form.add_error("amount", e)
                 raise
         else:
-            if {'status'}.intersection(form.changed_data) and obj.status == True:
+            if {"status"}.intersection(form.changed_data) and obj.status == True:
                 obj.approve(obj.amount)
         super().save_model(request, obj, form, change)

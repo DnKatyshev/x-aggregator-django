@@ -7,18 +7,34 @@ from UsersApp.models import UserAccounts, UserGroup
 
 @admin.register(Trader)
 class TraderAdmin(admin.ModelAdmin):
-    list_display = ['id', 'user_account', 'formatted_balance', 'formatted_frozen_balance', 'formatted_reward', 'is_active', 'created_at', 'updated_at']
-    list_filter = ['is_active']
-    search_fields = ['id', 'user_account__username', 'title']
+    list_display = [
+        "id",
+        "user_account",
+        "formatted_balance",
+        "formatted_frozen_balance",
+        "formatted_reward",
+        "is_active",
+        "created_at",
+        "updated_at",
+    ]
+    list_filter = ["is_active"]
+    search_fields = ["id", "user_account__username", "title"]
     readonly_fields = ("id", "created_at", "updated_at")
 
     fieldsets = (
-        ('Основная информация', {'fields': ('title', 'user_account', 'is_active')}),
-        ('Баланс трейдера', {'fields': (('balance', 'frozen_balance', 'state_balance', 'reward'),),
-                             "classes": ("collapse",)
-                             }),
-        ('Callbacks', {'fields': ('address_sent', 'address_received'), "classes": ("collapse",)}),
-        ('Временные метки', {'fields': ('created_at', 'updated_at')}),
+        ("Основная информация", {"fields": ("title", "user_account", "is_active")}),
+        (
+            "Баланс трейдера",
+            {
+                "fields": (("balance", "frozen_balance", "state_balance", "reward"),),
+                "classes": ("collapse",),
+            },
+        ),
+        (
+            "Callbacks",
+            {"fields": ("address_sent", "address_received"), "classes": ("collapse",)},
+        ),
+        ("Временные метки", {"fields": ("created_at", "updated_at")}),
     )
 
     def get_queryset(self, request):
@@ -33,18 +49,21 @@ class TraderAdmin(admin.ModelAdmin):
 
     def formatted_balance(self, obj):
         return f"{obj.balance:,.2f} USDT"
-    formatted_balance.short_description = 'Баланс'
-    formatted_balance.admin_order_field = 'balance'
+
+    formatted_balance.short_description = "Баланс"
+    formatted_balance.admin_order_field = "balance"
 
     def formatted_frozen_balance(self, obj):
         return f"{obj.frozen_balance:,.2f} USDT"
-    formatted_frozen_balance.short_description = 'Замороженный баланс'
-    formatted_frozen_balance.admin_order_field = 'frozen_balance'
+
+    formatted_frozen_balance.short_description = "Замороженный баланс"
+    formatted_frozen_balance.admin_order_field = "frozen_balance"
 
     def formatted_reward(self, obj):
         return f"{obj.reward:,.2f} USDT"
-    formatted_reward.short_description = 'Вознаграждение'
-    formatted_reward.admin_order_field = 'reward'
+
+    formatted_reward.short_description = "Вознаграждение"
+    formatted_reward.admin_order_field = "reward"
 
 
 class TraderContractRangeInline(admin.TabularInline):
@@ -54,17 +73,41 @@ class TraderContractRangeInline(admin.TabularInline):
 
 @admin.register(TraderContract)
 class TraderContractAdmin(admin.ModelAdmin):
-    list_display = ['id', 'trader', 'direction', 'created_at', 'updated_at']
-    list_filter = ['trader']
-    search_fields = ['id', 'trader__user_account__username', 'trader__title', 'direction__give_away__name', 'direction__receive__name']
+    list_display = ["id", "trader", "direction", "created_at", "updated_at"]
+    list_filter = ["trader"]
+    search_fields = [
+        "id",
+        "trader__user_account__username",
+        "trader__title",
+        "direction__give_away__name",
+        "direction__receive__name",
+    ]
     inlines = [TraderContractRangeInline]
 
 
 @admin.register(TraderDetails)
 class TraderDetailsAdmin(admin.ModelAdmin):
-    list_display = ['id', 'trader', 'currency', 'card_number', 'fio', 'phone_number', 'is_details_active', 'created_at', 'updated_at']
-    list_filter = ['is_details_active']
-    search_fields = ['id', 'trader__user_account__username', 'trader__title', 'currency__name', 'card_number', 'fio', 'phone_number']
+    list_display = [
+        "id",
+        "trader",
+        "currency",
+        "card_number",
+        "fio",
+        "phone_number",
+        "is_details_active",
+        "created_at",
+        "updated_at",
+    ]
+    list_filter = ["is_details_active"]
+    search_fields = [
+        "id",
+        "trader__user_account__username",
+        "trader__title",
+        "currency__name",
+        "card_number",
+        "fio",
+        "phone_number",
+    ]
 
     def get_form(self, request, obj=None, **kwargs):
         """
@@ -74,8 +117,8 @@ class TraderDetailsAdmin(admin.ModelAdmin):
         """
         form = super().get_form(request, obj, **kwargs)
         if obj is None or obj.is_details_active:
-            if 'blocked_at' in form.base_fields:
-                del form.base_fields['blocked_at']
+            if "blocked_at" in form.base_fields:
+                del form.base_fields["blocked_at"]
         return form
 
     def get_readonly_fields(self, request, obj=None):
@@ -84,7 +127,7 @@ class TraderDetailsAdmin(admin.ModelAdmin):
         Таким образом, администратор сможет его увидеть, но не изменить вручную.
         """
         if obj and not obj.is_details_active:
-            return self.readonly_fields + ('blocked_at',)
+            return self.readonly_fields + ("blocked_at",)
         return self.readonly_fields
 
     def save_model(self, request, obj, form, change):

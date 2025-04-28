@@ -25,22 +25,22 @@ class SMIService:
     def get_course(self, symbol: Symbols = None, stock_market: StockMarkets = None) -> list:
         params = {}
         if symbol:
-            params['symbol'] = symbol.code
+            params["symbol"] = symbol.code
         if stock_market:
-            params['stock_market'] = stock_market.name
-        courses = self._connect(target='sm-rates', params=params)
+            params["stock_market"] = stock_market.name
+        courses = self._connect(target="sm-rates", params=params)
         if not courses:
-            logger.warning(f'Не удалось получить курс {symbol} в бирже {stock_market}')
+            logger.warning(f"Не удалось получить курс {symbol} в бирже {stock_market}")
             raise
         return courses
 
     def get_info(self) -> list:
-        return self._connect(target='sm-info')
+        return self._connect(target="sm-info")
 
 
 class CalcCourse:
     @staticmethod
-    def _basic_calc(course, incoming: float = .0, fee: float =.0, trigger=False) -> tuple[float, float]:
+    def _basic_calc(course, incoming: float = 0.0, fee: float = 0.0, trigger=False) -> tuple[float, float]:
         """
         Функция калькуляции возвращает результат отношение курса к текущей валюте, если требуется с вычетом комиссии
         :param course: Биржевой курс
@@ -65,12 +65,22 @@ class CalcCourse:
         symbol = contract_merchant.direction.symbol
         course_dict = SMIService().get_course(symbol=symbol, stock_market=contract_merchant.stock_market)[0]
         if not course_dict:
-            logger.warning(f'Не удалось получить курс {contract_merchant.direction.symbol} в бирже {contract_merchant.stock_market}')
+            logger.warning(f"Не удалось получить курс {contract_merchant.direction.symbol} в бирже {contract_merchant.stock_market}")
             raise
-        outgoing, abs_fee = self._basic_calc(course_dict.get('course'), incoming, contract_merchant.fee, course_dict.get('calculated'))
-        return {'outgoing': outgoing, 'abs_fee': abs_fee, 'sm_course': course_dict.get('course'), 'sm': course_dict.get('stock_market')}
+        outgoing, abs_fee = self._basic_calc(
+            course_dict.get("course"),
+            incoming,
+            contract_merchant.fee,
+            course_dict.get("calculated"),
+        )
+        return {
+            "outgoing": outgoing,
+            "abs_fee": abs_fee,
+            "sm_course": course_dict.get("course"),
+            "sm": course_dict.get("stock_market"),
+        }
 
-    def direction(self, direction: Directions, incoming=.0, fee=.0, stock_market=None) -> dict:
+    def direction(self, direction: Directions, incoming=0.0, fee=0.0, stock_market=None) -> dict:
         """
         Калькуляция курса по направлению обмена.
         :param direction: Считаем по направлению обмена
@@ -81,8 +91,13 @@ class CalcCourse:
         """
         course_dict = SMIService().get_course(direction.symbol, stock_market)[0]
         if not course_dict:
-            logger.warning(f'Не удалось получить курс для направления {direction}')
+            logger.warning(f"Не удалось получить курс для направления {direction}")
             raise
-        course = course_dict.get('course')
-        outgoing, abs_fee = self._basic_calc(course, incoming, fee, course_dict.get('calculated'))
-        return {'sm_course': course, 'sm': course_dict.get('stock_market'), 'outgoing': outgoing, 'abs_fee': abs_fee}
+        course = course_dict.get("course")
+        outgoing, abs_fee = self._basic_calc(course, incoming, fee, course_dict.get("calculated"))
+        return {
+            "sm_course": course,
+            "sm": course_dict.get("stock_market"),
+            "outgoing": outgoing,
+            "abs_fee": abs_fee,
+        }

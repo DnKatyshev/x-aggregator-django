@@ -7,12 +7,16 @@ from UsersApp.models import UserAccounts
 
 class Merchant(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user_account = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="merchant",
-                                     verbose_name="Пользователь")
+    user_account = models.ForeignKey(
+        UserAccounts,
+        on_delete=models.CASCADE,
+        related_name="merchant",
+        verbose_name="Пользователь",
+    )
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
-    balance = models.FloatField(default=.00, verbose_name='Баланс в USDT')
-    frozen_balance = models.FloatField(default=.00, verbose_name='Замороженный баланс в USDT')
-    is_active = models.BooleanField(default=False, verbose_name='Активен?')
+    balance = models.FloatField(default=0.00, verbose_name="Баланс в USDT")
+    frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс в USDT")
+    is_active = models.BooleanField(default=False, verbose_name="Активен?")
     callback = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback")
     callback_order = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback заявки")
     callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
@@ -20,7 +24,7 @@ class Merchant(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     def __str__(self):
-        return f'{self.title}'
+        return f"{self.title}"
 
     class Meta:
         verbose_name = "Мерчант"
@@ -29,15 +33,23 @@ class Merchant(models.Model):
 
 class MerchantContracts(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
-    stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
-    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
-    fee = models.FloatField(default=.00, verbose_name='Комиссия')
-    min_amount = models.FloatField(default=.00, verbose_name='Минимальная сумма')
-    max_amount = models.FloatField(default=.00, verbose_name='Максимальная сумма')
-    sla = models.IntegerField(default=15, verbose_name='Время на пополнение',
-                              help_text='Время за которое клиент должен пополнить')
-    lifetime_order = models.IntegerField(default=30, verbose_name='Время жизни заявки')
+    merchant = models.ForeignKey(
+        Merchant,
+        on_delete=models.CASCADE,
+        verbose_name="Мерчант",
+        related_name="contracts",
+    )
+    stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа")
+    direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
+    fee = models.FloatField(default=0.00, verbose_name="Комиссия")
+    min_amount = models.FloatField(default=0.00, verbose_name="Минимальная сумма")
+    max_amount = models.FloatField(default=0.00, verbose_name="Максимальная сумма")
+    sla = models.IntegerField(
+        default=15,
+        verbose_name="Время на пополнение",
+        help_text="Время за которое клиент должен пополнить",
+    )
+    lifetime_order = models.IntegerField(default=30, verbose_name="Время жизни заявки")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
@@ -46,4 +58,4 @@ class MerchantContracts(models.Model):
         verbose_name_plural = "Контракты мерчантов"
 
     def __str__(self):
-        return f'{self.merchant} {self.direction}'
+        return f"{self.merchant} {self.direction}"
