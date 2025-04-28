@@ -10,6 +10,9 @@ services:
       - ./ssl:/etc/ssl
       - /etc/letsencrypt/live/goatx.me:/etc/letsencrypt/live/goatx.me:ro
       - /etc/letsencrypt/archive/goatx.me:/etc/letsencrypt/archive/goatx.me:ro
+      - ./staticfiles:/app/staticfiles
+      - ./media:/app/media
+      - ./var/logs:/var/logs
     networks:
       - app-network
     depends_on:
