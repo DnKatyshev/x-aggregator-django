@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0002_initial'),
+        ("FinanceApp", "0002_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='orders',
-            name='og_amount',
-            field=models.FloatField(default=0, verbose_name='Изначальный резерв входящей валюты'),
+            model_name="orders",
+            name="og_amount",
+            field=models.FloatField(default=0, verbose_name="Изначальный резерв входящей валюты"),
         ),
     ]

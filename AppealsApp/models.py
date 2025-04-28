@@ -27,6 +27,7 @@ class File(models.Model):
     category = models.CharField(max_length=15, choices=Category.choices, verbose_name="категория")
     side = models.CharField(max_length=10, choices=Side.choices, verbose_name="сторона")
     created_datetime = models.DateTimeField(auto_now_add=True, null=True, blank=True, verbose_name="время создания")
+    user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="files", verbose_name="пользователь", null=True)
 
     def __str__(self):
         return f"{self.get_type_display()} - {self.get_category_display()} ({self.get_side_display()})"

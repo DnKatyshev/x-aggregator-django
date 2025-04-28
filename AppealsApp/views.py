@@ -6,23 +6,27 @@ from .models import Appeal, File
 from .serializers import AppealSerializer, AppealStatusSerializer, FileSerializer
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from FinanceApp.models import Orders
+from .signatures import get_create_appeal_signature, get_checkstatus_signature, get_add_file_signature
 
 
-class AppealApiView(viewsets.ModelViewSet):
-    serializer_class = AppealSerializer
-    queryset = Appeal.objects.all()
+class AppealApiView(viewsets.ViewSet):
+    """
+    signature formula
+    """
+
     permission_classes = [permissions.IsAuthenticated]
     lookup_field = "id"
 
-    def get_queryset(self):
-        queryset = Appeal.objects.all()
-        if not self.request.user.is_staff:
-            queryset = queryset.filter(user=self.request.user)
-        return queryset
-
-    def perform_create(self, serializer):
-        request = self.request
-        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.is_staff):
+    def create(self, request):
+        """
+        signature formula:
+        apikey:order_id:sum
+        """
+        if not (
+            request.user.groups.filter(name="Мерчант").exists()
+            or request.user.groups.filter(name="Трейдер (Платформа)").exists()
+            or request.user.is_staff
+        ):
             raise ValidationError("You must be a merchant to create appeals")
 
         order_id = request.data.get("order")
@@ -30,23 +34,38 @@ class AppealApiView(viewsets.ModelViewSet):
             order = Orders.objects.get(id=order_id)
         except Orders.DoesNotExist:
             raise ValidationError("Order not found")
-
+        if get_create_appeal_signature(request.user.api_key, order_id, request.data.get("sum")) != request.data.get("signature"):
+            raise ValidationError("wrong signature")
+        serializer = AppealSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         serializer.save(user=request.user, order=order)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get"])
     def check_status(self, request, id=None):
+        """
+        signature formula:
+        apikey:order_id:appeal_id
+        """
         appeal = self.get_object()
         if appeal is None:
             raise ValidationError("Such appeal doesnt exist")
 
-        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер").exists()):
+        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер (Платформа)").exists()):
             raise ValidationError("Only merchants and traders can check appeal status")
+
+        if get_checkstatus_signature(request.user.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
+            raise ValidationError("wrong signature")
 
         appeal_serializer = AppealStatusSerializer(appeal).data
         return Response(appeal_serializer, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"])
     def add_file(self, request, id=None):
+        """
+        signature formula:
+        apikey:order_id:appeal_id
+        """
         """
         прикрепить файл к существующей аппеляции
         ожидаемый POST запрос:
@@ -60,12 +79,15 @@ class AppealApiView(viewsets.ModelViewSet):
         appeal = self.get_object()
 
         # проверка прав пользователя
-        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер").exists()):
+        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер (Платформа)").exists()):
             raise ValidationError("Only merchants and traders can add files to appeals")
 
         # проверяем статус апилки
         if appeal.status != Appeal.Status.PENDING:
             raise ValidationError("Files can only be added to pending appeals")
+
+        if get_checkstatus_signature(request.user.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
+            raise ValidationError("wrong signature")
 
         if "file" not in request.FILES:
             raise ValidationError("No file was provided")
