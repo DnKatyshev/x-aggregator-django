@@ -96,48 +96,19 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
-CSRF_TRUSTED_ORIGINS = [
-    "https://goatx.me",
-]
-
-SECURE_SSL_REDIRECT = True
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-CSRF_COOKIE_SAMESITE = 'Lax'
-USE_X_FORWARDED_HOST = True
-# CSRF_COOKIE_DOMAIN = 'goatx.me'
-# SESSION_COOKIE_DOMAIN = 'goatx.me'
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-
-# CORS_ALLOWED_ORIGINS = [
-#     "https://goatx.me",
-#     "http://goatx.me",
-#     "http://localhost:8000",
-#     "http://127.0.0.1:8000",
-# ]
-
-# CORS_ALLOW_CREDENTIALS = True
-#
-# CORS_ALLOW_METHODS = [
-#     "DELETE",
-#     "GET",
-#     "OPTIONS",
-#     "PATCH",
-#     "POST",
-#     "PUT",
-# ]
-#
-# CORS_ALLOW_HEADERS = [
-#     "accept",
-#     "accept-encoding",
-#     "authorization",
-#     "content-type",
-#     "dnt",
-#     "origin",
-#     "user-agent",
-#     "x-csrftoken",
-#     "x-requested-with",
-# ]
+if ENV_TYPE == "development":
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SECURE_PROXY_SSL_HEADER = None
+else:
+    CSRF_TRUSTED_ORIGINS = ["https://goatx.me",]
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    CSRF_COOKIE_SAMESITE = 'Lax'
+    USE_X_FORWARDED_HOST = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 AUTH_USER_MODEL = "UsersApp.UserAccounts"
 

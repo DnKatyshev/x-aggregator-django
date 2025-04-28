@@ -52,4 +52,3 @@ urllib3==2.3.0
 uvicorn==0.34.1
 vine==5.1.0
 wcwidth==0.2.13
-django-cors-headers==4.7.0
