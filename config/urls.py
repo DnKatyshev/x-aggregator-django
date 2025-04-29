@@ -41,6 +41,9 @@ urlpatterns = [
     path('trader/', include('TraderApp.urls')),
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
     path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
+    
+    # Корень «/» отдаёт React из MerchantApp
+    path('', include('MerchantApp.urls')),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

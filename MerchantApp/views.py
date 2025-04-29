@@ -7,6 +7,7 @@ def main_view(request):
     и возвращает его в ответ на GET-запрос.
     """
     context = {
-        'title': 'Главная',  # если вы используете {{ title }} в шаблоне
+        'title': 'Главная',  
     }
+    # Отдаём шаблон, внутри которого будет жить React
     return render(request, 'main/main_site.html', context)

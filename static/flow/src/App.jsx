@@ -1,0 +1,14 @@
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import PaymentFlowPage from './pages/PaymentFlowPage'; // путь к твоему файлу
+
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={<PaymentFlowPage />} />
+      </Routes>
+    </Router>
+  );
+}
+
+export default App;
