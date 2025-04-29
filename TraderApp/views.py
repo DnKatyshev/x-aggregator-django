@@ -72,6 +72,7 @@ class TraderDetailsViewSet(viewsets.ViewSet):
 
         return {"added": added, "failed": failed}
 
+
 @csrf_exempt
 def test_trader_details(request):  # TODO времено
     """
@@ -91,7 +92,8 @@ def test_trader_order(request):  # TODO времено
     """
     Всегда возвращает один и тот же ответ
     """
-    return JsonResponse({'message': 'Ok'})
+    return JsonResponse({"message": "Ok"})
+
 
 # @swagger_auto_schema(
 #     method='post',

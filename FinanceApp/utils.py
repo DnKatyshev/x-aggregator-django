@@ -73,4 +73,3 @@ async def check_deposit_payment(deposit_id: int):
     else:
         await asyncio.sleep(10)
         await check_deposit_payment(deposit_id)
-

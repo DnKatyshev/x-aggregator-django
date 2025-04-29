@@ -6,28 +6,31 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('AppealsApp', '0002_initial'),
+        ("AppealsApp", "0002_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='appeal',
-            name='user',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='appeals', to=settings.AUTH_USER_MODEL, verbose_name='пользователь'),
+            model_name="appeal",
+            name="user",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE, related_name="appeals", to=settings.AUTH_USER_MODEL, verbose_name="пользователь"
+            ),
         ),
         migrations.AddField(
-            model_name='file',
-            name='user',
-            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.CASCADE, related_name='files', to=settings.AUTH_USER_MODEL, verbose_name='пользователь'),
+            model_name="file",
+            name="user",
+            field=models.ForeignKey(
+                null=True, on_delete=django.db.models.deletion.CASCADE, related_name="files", to=settings.AUTH_USER_MODEL, verbose_name="пользователь"
+            ),
         ),
         migrations.AddField(
-            model_name='appeal',
-            name='files',
-            field=models.ManyToManyField(blank=True, related_name='appeals', to='AppealsApp.file', verbose_name='файлы'),
+            model_name="appeal",
+            name="files",
+            field=models.ManyToManyField(blank=True, related_name="appeals", to="AppealsApp.file", verbose_name="файлы"),
         ),
     ]
