@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
 import { Menu, Bell, Sun, User } from 'lucide-react';
-import { Card, CardContent, CardHeader, Button } from '@/components/ui';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+  Button,
+} from '@/components/ui';
 
 export default function PaymentFlowPage() {
   const [step, setStep] = useState(1);
+
   const steps = [
     { title: 'Выберите метод оплаты', content: <PaymentMethods /> },
     { title: 'Введите данные карты', content: <CardForm /> },
@@ -48,7 +56,7 @@ export default function PaymentFlowPage() {
       <div className="flex-1 flex items-center justify-center p-4">
         <Card className="w-full max-w-xl">
           <CardHeader>
-            <h2 className="text-2xl font-bold">{steps[step - 1].title}</h2>
+            <CardTitle className="text-2xl">{steps[step - 1].title}</CardTitle>
             <div className="mt-2 h-1 bg-gray-800 rounded">
               <div
                 className="h-1 bg-blue-500 rounded"
@@ -56,28 +64,29 @@ export default function PaymentFlowPage() {
               />
             </div>
           </CardHeader>
+
           <CardContent className="mt-4">
             {steps[step - 1].content}
           </CardContent>
-          <div className="flex justify-between mt-4">
+
+          <CardFooter className="flex justify-between pt-4">
             <Button variant="outline" onClick={prev} disabled={step === 1}>
               Назад
             </Button>
             <Button onClick={next} disabled={step === steps.length}>
               Далее
             </Button>
-          </div>
+          </CardFooter>
         </Card>
       </div>
     </div>
   );
 }
 
-
 function PaymentMethods() {
   const methods = ['OTP', 'VTB', 'Сбербанк', 'Альфа-банк', 'МТС', 'СБП', 'Любой банк'];
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
       {methods.map((m) => (
         <Button key={m} className="w-full py-4" variant="secondary">
           {m}
@@ -86,6 +95,7 @@ function PaymentMethods() {
     </div>
   );
 }
+
 
 function CardForm() {
   return (

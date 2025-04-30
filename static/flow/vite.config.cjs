@@ -1,4 +1,5 @@
 import path from 'path';
+import react from '@vitejs/plugin-react';
 
 export default {
   resolve: {
@@ -6,4 +7,8 @@ export default {
       '@': path.resolve(__dirname, './src'),
     },
   },
+  plugins: [react()],
 };
+
+
+
