@@ -5,18 +5,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('AppealsApp', '0001_initial'),
-        ('FinanceApp', '0001_initial'),
+        ("AppealsApp", "0001_initial"),
+        ("FinanceApp", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='appeal',
-            name='order',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='appeals', to='FinanceApp.orders', verbose_name='Заказ'),
+            model_name="appeal",
+            name="order",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE, related_name="appeals", to="FinanceApp.orders", verbose_name="Заказ"
+            ),
         ),
     ]

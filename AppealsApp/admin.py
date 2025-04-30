@@ -10,6 +10,7 @@ from django.utils import timezone
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
+from django.core.exceptions import ValidationError
 
 
 @admin.register(File)
@@ -156,6 +157,9 @@ class AppealsAdmin(admin.ModelAdmin):
                         merchant_contract.fee,
                         order.rate > 1,
                     )
+                    if order.trader.frozen_balance - (outgoing + abs_fee) < 0:
+                        self.message_user(request, "недостаточно замороженного баланса", level=messages.ERROR)
+                        return
                     order.outgoing_amount = outgoing
                     order.commission = abs_fee
                     order.commission_trader = abs_fee * selected_range.fee * 0.1
@@ -223,7 +227,10 @@ class AppealsAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
             obj.user = request.user
-        super().save_model(request, obj, form, change)
+        try:
+            super().save_model(request, obj, form, change)
+        except ValidationError as e:
+            self.message_user(request, str(e), level=messages.ERROR)
 
     def formfield_for_manytomany(self, db_field, request, obj=None, **kwargs):
         if db_field.name == "files":

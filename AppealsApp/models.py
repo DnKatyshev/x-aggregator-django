@@ -4,6 +4,7 @@ from UsersApp.models import UserAccounts
 import uuid
 from datetime import timedelta
 from django.utils import timezone
+from django.core.exceptions import ValidationError
 
 
 class File(models.Model):
@@ -67,6 +68,10 @@ class Appeal(models.Model):
         return f"Аппеляция #{self.id} - Заявка {self.order.id} ({self.status})"
 
     def save(self, *args, **kwargs):
+        if not self.pk:
+            if self.status == Appeal.Status.PENDING:
+                if Appeal.objects.filter(order=self.order, status=Appeal.Status.PENDING).exists():
+                    raise ValidationError("There is already a pending appeal for this order.")
         if not self.expiration_datetime:
             order = self.order
             expire_time = order.merchant.contracts.filter(direction=order.direction).first().lifetime_order

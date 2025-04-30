@@ -5,37 +5,55 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
-            name='Appeal',
+            name="Appeal",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('sum', models.IntegerField(default=0, verbose_name='сумма')),
-                ('status', models.CharField(choices=[('cancelled', 'Cancelled'), ('pending', 'Pending'), ('approved', 'Approved')], default='pending', max_length=10, verbose_name='статус')),
-                ('created_datetime', models.DateTimeField(auto_now_add=True, null=True, verbose_name='время создания')),
-                ('modified_datetime', models.DateTimeField(auto_now=True, db_index=True, verbose_name='время обновления')),
-                ('expiration_datetime', models.DateTimeField(blank=True, db_index=True, null=True, verbose_name='время истечения заявки')),
+                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ("sum", models.IntegerField(default=0, verbose_name="сумма")),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[("cancelled", "Cancelled"), ("pending", "Pending"), ("approved", "Approved")],
+                        default="pending",
+                        max_length=10,
+                        verbose_name="статус",
+                    ),
+                ),
+                ("created_datetime", models.DateTimeField(auto_now_add=True, null=True, verbose_name="время создания")),
+                ("modified_datetime", models.DateTimeField(auto_now=True, db_index=True, verbose_name="время обновления")),
+                ("expiration_datetime", models.DateTimeField(blank=True, db_index=True, null=True, verbose_name="время истечения заявки")),
             ],
             options={
-                'verbose_name': 'Аппеляция',
-                'verbose_name_plural': 'Аппеляции',
+                "verbose_name": "Аппеляция",
+                "verbose_name_plural": "Аппеляции",
             },
         ),
         migrations.CreateModel(
-            name='File',
+            name="File",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('file', models.FileField(upload_to='appeal_files/', verbose_name='файл')),
-                ('type', models.CharField(choices=[('check', 'Check'), ('extract', 'Extract'), ('video', 'Video')], max_length=10, verbose_name='тип файла')),
-                ('category', models.CharField(choices=[('photo', 'Photo'), ('screenshot', 'Screenshot'), ('file', 'File'), ('video', 'Video')], max_length=15, verbose_name='категория')),
-                ('side', models.CharField(choices=[('merchant', 'Merchant'), ('trader', 'Trader')], max_length=10, verbose_name='сторона')),
-                ('created_datetime', models.DateTimeField(auto_now_add=True, null=True, verbose_name='время создания')),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("file", models.FileField(upload_to="appeal_files/", verbose_name="файл")),
+                (
+                    "type",
+                    models.CharField(
+                        choices=[("check", "Check"), ("extract", "Extract"), ("video", "Video")], max_length=10, verbose_name="тип файла"
+                    ),
+                ),
+                (
+                    "category",
+                    models.CharField(
+                        choices=[("photo", "Photo"), ("screenshot", "Screenshot"), ("file", "File"), ("video", "Video")],
+                        max_length=15,
+                        verbose_name="категория",
+                    ),
+                ),
+                ("side", models.CharField(choices=[("merchant", "Merchant"), ("trader", "Trader")], max_length=10, verbose_name="сторона")),
+                ("created_datetime", models.DateTimeField(auto_now_add=True, null=True, verbose_name="время создания")),
             ],
         ),
     ]

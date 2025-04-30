@@ -61,21 +61,25 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql_psycopg2",
-        "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
-        "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
-        "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
+DATABASES = (
+    {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql_psycopg2",
+            "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
+            "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
+            "HOST": os.getenv("POSTGRES_HOST", "localhost"),
+            "PORT": os.getenv("POSTGRES_PORT", "5432"),
+        }
     }
-} if ENV_TYPE != "development" else {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+    if ENV_TYPE != "development"
+    else {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+)
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -102,10 +106,12 @@ if ENV_TYPE == "development":
     CSRF_COOKIE_SECURE = False
     SECURE_PROXY_SSL_HEADER = None
 else:
-    CSRF_TRUSTED_ORIGINS = ["https://goatx.me",]
+    CSRF_TRUSTED_ORIGINS = [
+        "https://goatx.me",
+    ]
     SECURE_SSL_REDIRECT = False
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    CSRF_COOKIE_SAMESITE = 'Lax'
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_COOKIE_SAMESITE = "Lax"
     USE_X_FORWARDED_HOST = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

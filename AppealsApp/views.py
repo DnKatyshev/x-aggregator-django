@@ -14,7 +14,7 @@ class AppealApiView(viewsets.ViewSet):
     signature formula
     """
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = []
     lookup_field = "id"
 
     def create(self, request):
@@ -30,12 +30,17 @@ class AppealApiView(viewsets.ViewSet):
             raise ValidationError("You must be a merchant to create appeals")
 
         order_id = request.data.get("order")
-        try:
-            order = Orders.objects.get(id=order_id)
-        except Orders.DoesNotExist:
-            raise ValidationError("Order not found")
+
+        order = Orders.objects.filter(id=order_id).first()
+        if order is None:
+            return Response({"error": "There is no such order."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if Appeal.objects.filter(order_id=order_id, status=Appeal.Status.PENDING).exists():
+            return Response({"error": "There is already a pending appeal for this order."}, status=status.HTTP_400_BAD_REQUEST)
+
         if get_create_appeal_signature(request.user.api_key, order_id, request.data.get("sum")) != request.data.get("signature"):
             raise ValidationError("wrong signature")
+
         serializer = AppealSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save(user=request.user, order=order)
