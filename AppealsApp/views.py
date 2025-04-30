@@ -39,7 +39,7 @@ class AppealApiView(viewsets.ViewSet):
             return Response({"error": "There is already a pending appeal for this order."}, status=status.HTTP_400_BAD_REQUEST)
 
         if get_create_appeal_signature(request.user.api_key, order_id, request.data.get("sum")) != request.data.get("signature"):
-            raise ValidationError("wrong signature")
+            return Response({"error": "wrong signature"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = AppealSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
