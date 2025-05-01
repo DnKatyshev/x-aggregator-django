@@ -10,7 +10,6 @@ from .signatures import get_create_appeal_signature, get_checkstatus_signature, 
 
 
 class AppealApiView(viewsets.ViewSet):
-    permission_classes = []
     lookup_field = "id"
 
     def create(self, request):
