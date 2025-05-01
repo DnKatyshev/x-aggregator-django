@@ -59,7 +59,7 @@ class Appeal(models.Model):
     created_datetime = models.DateTimeField(auto_now_add=True, null=True, verbose_name="время создания")
     modified_datetime = models.DateTimeField(auto_now=True, db_index=True, verbose_name="время обновления")
     expiration_datetime = models.DateTimeField(db_index=True, blank=True, null=True, verbose_name="время истечения заявки")
-    is_repeat_payment = models.BooleanField(default=False)
+    is_repeat_payment = models.BooleanField(default=False, verbose_name="аппеляцию на второй платеж по старым реквизитам", help_text="аппеляцию на второй платеж по старым реквизитам.")
 
     class Meta:
         verbose_name = "Аппеляция"
