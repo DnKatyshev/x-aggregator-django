@@ -10,7 +10,8 @@ from django.utils import timezone
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
-from django.core.exceptions import ValidationError
+import uuid
+from FinanceApp.models import Orders
 
 
 @admin.register(File)
@@ -64,6 +65,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "files_list",
         "created_datetime",
         "expiration_datetime",
+        "is_repeat_payment",
     ]
     list_filter = ["status", "order", "sum", "user"]
     search_fields = [
@@ -122,67 +124,89 @@ class AppealsAdmin(admin.ModelAdmin):
                 )
         return actions
 
-    def approve_with_sum(self, request, queryset):
+    def approve_with_sum(self, obj, request, queryset):
         if not self.has_action_permission(request):
             self.message_user(request, "Недостаточно прав.", level=messages.ERROR)
             return
 
-        if "apply" in request.POST:
-            form = UpdateSumForm(request.POST)
-            if form.is_valid():
-                incoming_amount = form.cleaned_data["new_sum"]
-                count = 0
-                for appeal in queryset:
-                    appeal.status = Appeal.Status.APPROVED
-                    appeal.save()
-                    count += 1
-                    order = appeal.order
-                    order.og_amount = order.incoming_amount
-                    order.incoming_amount = incoming_amount
-                    order.save()
-                    merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()
-                    selected_range = (
-                        TraderContractRange.objects.filter(
-                            contract__trader=order.trader,
-                            contract__direction=order.direction,
-                            min_limit__lte=order.incoming_amount,
-                            max_limit__gte=order.incoming_amount,
-                        )
-                        .order_by("fee")
-                        .first()
+        count = 0
+        for appeal in queryset:
+            appeal.status = Appeal.Status.APPROVED
+            appeal.save()
+            count += 1
+            incoming_amount = appeal.sum
+            if appeal.is_repeat_payment:
+                og_order = appeal.order
+                merchant_contract = MerchantContracts.objects.filter(merchant=og_order.merchant, direction=og_order.direction).first()
+                selected_range = (
+                    TraderContractRange.objects.filter(
+                        contract__trader=og_order.trader,
+                        contract__direction=og_order.direction,
+                        min_limit__lte=incoming_amount,
+                        max_limit__gte=incoming_amount,
                     )
-                    outgoing, abs_fee = CalcCourse._basic_calc(
-                        order.rate,
-                        order.incoming_amount,
-                        merchant_contract.fee,
-                        order.rate > 1,
+                    .order_by("fee")
+                    .first()
+                )
+                outgoing, abs_fee = CalcCourse._basic_calc(
+                    og_order.rate,
+                    incoming_amount,
+                    merchant_contract.fee,
+                    og_order.rate > 1,
+                )
+                calc_data = CalcCourse().get(merchant_contract, incoming_amount)
+                order_data = {
+                    "direction": og_order.direction,
+                    "merchant": og_order.merchant,
+                    "trader": og_order.trader,
+                    "requisite": og_order.requisite,
+                    "incoming_amount": incoming_amount,
+                    "outgoing_amount": outgoing,
+                    "country": og_order.country,
+                    "rate": calc_data["sm_course"],
+                    "stock_market": merchant_contract.stock_market,
+                    "invid": uuid.uuid4(),
+                    "card": og_order.card,
+                    "commission": abs_fee,
+                    "commission_trader": abs_fee * selected_range.fee * 0.1,
+                    "commission_agent": og_order.commission_agent,
+                    "merchant_deadline": merchant_contract.sla,
+                    "trader_deadline": merchant_contract.lifetime_order,
+                }
+                new_order = Orders.objects.create(**order_data)
+                new_order.completed()
+            else:
+                order = appeal.order
+                order.og_amount = order.incoming_amount
+                order.incoming_amount = incoming_amount
+                order.save()
+                merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()
+                selected_range = (
+                    TraderContractRange.objects.filter(
+                        contract__trader=order.trader,
+                        contract__direction=order.direction,
+                        min_limit__lte=order.incoming_amount,
+                        max_limit__gte=order.incoming_amount,
                     )
-                    if order.trader.frozen_balance - (outgoing + abs_fee) < 0:
-                        self.message_user(request, "недостаточно замороженного баланса", level=messages.ERROR)
-                        return
-                    order.outgoing_amount = outgoing
-                    order.commission = abs_fee
-                    order.commission_trader = abs_fee * selected_range.fee * 0.1
-                    order.save()
-                self.message_user(request, f"Подтверждено {count} аппеляций.")
-                return redirect(request.get_full_path())
-        else:
-            form = UpdateSumForm(initial={"_selected_action": request.POST.getlist(helpers.ACTION_CHECKBOX_NAME)})
-
-        return render(
-            request,
-            "admin/approve_with_sum.html",
-            {
-                "appeals": queryset,
-                "form": form,
-                "title": "Подтвердить с иной суммой",
-                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
-            },
-        )
+                    .order_by("fee")
+                    .first()
+                )
+                outgoing, abs_fee = CalcCourse._basic_calc(
+                    order.rate,
+                    order.incoming_amount,
+                    merchant_contract.fee,
+                    order.rate > 1,
+                )
+                order.outgoing_amount = outgoing
+                order.commission = abs_fee
+                order.commission_trader = abs_fee * selected_range.fee * 0.1
+                order.save()
+        self.message_user(request, f"Подтверждено {count} аппеляций.")
+        return redirect(request.get_full_path())
 
     approve_with_sum.short_description = "✅ Подтвердить с новой суммой"
 
-    def extend_expiration(self, request, queryset):
+    def extend_expiration(self, obj, request, queryset):
         if not self.has_action_permission(request):
             self.message_user(request, "Недостаточно прав.", level=messages.ERROR)
             return
@@ -215,7 +239,7 @@ class AppealsAdmin(admin.ModelAdmin):
 
     extend_expiration.short_description = "⏳ Продлить срок действия"
 
-    def reject_appeal(self, request, queryset):
+    def reject_appeal(self, obj, request, queryset):
         if not self.has_action_permission(request):
             self.message_user(request, "Недостаточно прав.", level=messages.ERROR)
             return
@@ -227,10 +251,7 @@ class AppealsAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
             obj.user = request.user
-        try:
-            super().save_model(request, obj, form, change)
-        except ValidationError as e:
-            self.message_user(request, str(e), level=messages.ERROR)
+        super().save_model(request, obj, form, change)
 
     def formfield_for_manytomany(self, db_field, request, obj=None, **kwargs):
         if db_field.name == "files":

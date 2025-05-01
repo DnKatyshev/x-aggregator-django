@@ -46,6 +46,7 @@ class AppealSerializer(serializers.ModelSerializer):
             "created_datetime",
             "modified_datetime",
             "expiration_datetime",
+            "is_repeat_payment",
         ]
         read_only_fields = [
             "id",

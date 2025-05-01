@@ -10,10 +10,6 @@ from .signatures import get_create_appeal_signature, get_checkstatus_signature, 
 
 
 class AppealApiView(viewsets.ViewSet):
-    """
-    signature formula
-    """
-
     permission_classes = []
     lookup_field = "id"
 
@@ -70,8 +66,7 @@ class AppealApiView(viewsets.ViewSet):
         """
         signature formula:
         apikey:order_id:appeal_id
-        """
-        """
+
         прикрепить файл к существующей аппеляции
         ожидаемый POST запрос:
         {
