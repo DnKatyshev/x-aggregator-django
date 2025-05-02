@@ -7,11 +7,30 @@ from .serializers import AppealSerializer, AppealStatusSerializer, FileSerialize
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from FinanceApp.models import Orders
 from .signatures import get_create_appeal_signature, get_checkstatus_signature, get_add_file_signature
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
 
 
-class AppealApiView(viewsets.ViewSet):
+class AppealsViewset(viewsets.ViewSet):
     lookup_field = "id"
 
+    @swagger_auto_schema(
+        operation_description="""
+        Create new Appeal
+        signature formula:
+        apikey:order_id:sum
+        """,
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "order": openapi.Schema(type=openapi.TYPE_STRING, description="Order ID"),
+                "sum": openapi.Schema(type=openapi.TYPE_INTEGER, description="sum of appeal"),
+                "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature for validation"),
+                "is_repeat_payment": openapi.Schema(type=openapi.TYPE_STRING, description="appeal for second payment to old requisites"),
+            },
+        ),
+        responses={201: AppealSerializer, 400: "Bad Request"},
+    )
     def create(self, request):
         """
         signature formula:
@@ -41,6 +60,14 @@ class AppealApiView(viewsets.ViewSet):
         serializer.save(user=request.user, order=order)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+    @swagger_auto_schema(
+        operation_description="""
+        Get status of appeal
+        signature formula:
+        apikey:order_id:appeal_id 
+        """,
+        responses={200: AppealStatusSerializer, 404: "Not Found", 400: "Bad Request"},
+    )
     @action(detail=True, methods=["get"])
     def check_status(self, request, id=None):
         """
@@ -60,6 +87,23 @@ class AppealApiView(viewsets.ViewSet):
         appeal_serializer = AppealStatusSerializer(appeal).data
         return Response(appeal_serializer, status=status.HTTP_200_OK)
 
+    @swagger_auto_schema(
+        operation_description="""
+        Add file to existing appeal
+        Signature formula:
+        apikey:order_id:appeal_id 
+        """,
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "file": openapi.Schema(type=openapi.TYPE_FILE, description="file you want to upload"),
+                "type": openapi.Schema(type=openapi.TYPE_STRING, description="type of file - check|extract|video"),
+                "category": openapi.Schema(type=openapi.TYPE_STRING, description="category of file - photo|screenshot|file|video"),
+                "side": openapi.Schema(type=openapi.TYPE_STRING, description="side of appeal - merchant|trader "),
+            },
+        ),
+        responses={201: "File successfully added", 400: "Bad Request"},
+    )
     @action(detail=True, methods=["post"])
     def add_file(self, request, id=None):
         """

@@ -6,6 +6,7 @@ from django.conf import settings
 
 class FileSerializer(serializers.ModelSerializer):
     file_url = serializers.SerializerMethodField()
+    signature = serializers.CharField(required=True)
 
     class Meta:
         model = File
@@ -16,6 +17,7 @@ class FileSerializer(serializers.ModelSerializer):
             "category",
             "side",
             "created_datetime",
+            "signature",
         ]
 
     def get_file_url(self, obj):
@@ -33,6 +35,7 @@ class AppealSerializer(serializers.ModelSerializer):
     files = FileSerializer(many=True, read_only=True)
     order = serializers.SerializerMethodField()
     user = serializers.SerializerMethodField()
+    signature = serializers.CharField(required=True)
 
     class Meta:
         model = Appeal
@@ -47,6 +50,7 @@ class AppealSerializer(serializers.ModelSerializer):
             "modified_datetime",
             "expiration_datetime",
             "is_repeat_payment",
+            "signature",
         ]
         read_only_fields = [
             "id",

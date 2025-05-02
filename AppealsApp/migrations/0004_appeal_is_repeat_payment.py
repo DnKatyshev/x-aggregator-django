@@ -4,15 +4,18 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('AppealsApp', '0003_initial'),
+        ("AppealsApp", "0003_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='appeal',
-            name='is_repeat_payment',
-            field=models.BooleanField(default=False, help_text='аппеляцию на второй платеж по старым реквизитам.', verbose_name='аппеляцию на второй платеж по старым реквизитам'),
+            model_name="appeal",
+            name="is_repeat_payment",
+            field=models.BooleanField(
+                default=False,
+                help_text="аппеляцию на второй платеж по старым реквизитам.",
+                verbose_name="аппеляцию на второй платеж по старым реквизитам",
+            ),
         ),
     ]
