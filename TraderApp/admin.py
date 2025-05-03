@@ -9,6 +9,7 @@ from UsersApp.models import UserAccounts, UserGroup
 class TraderAdmin(admin.ModelAdmin):
     list_display = [
         "id",
+        "title",
         "user_account",
         "formatted_balance",
         "formatted_frozen_balance",
@@ -74,7 +75,7 @@ class TraderContractRangeInline(admin.TabularInline):
 @admin.register(TraderContract)
 class TraderContractAdmin(admin.ModelAdmin):
     list_display = ["id", "trader", "direction", "created_at", "updated_at"]
-    list_filter = ["trader"]
+    list_filter = ["created_at"]
     search_fields = [
         "id",
         "trader__user_account__username",

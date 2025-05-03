@@ -7,6 +7,15 @@
 <h1 id="site-name"><a href="{% url 'admin:index' %}">X-aggregator</a></h1>
 {% endblock %}
 
+{% block userlinks %}
+  {% if user.is_active and user.is_staff %}
+    <a href="{% url "admin:setup-2fa" %}"> Setup 2FA </a> /
+  {% endif %}
+
+  {{ block.super }}
+{% endblock %}
+
+
 {% block extrahead %}
     {{ block.super }}
     <link rel="shortcut icon" href="{% static 'favicon.ico' %}" type="image/x-icon">
