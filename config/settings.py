@@ -1,6 +1,11 @@
 import os
+import time
+from logging import Filter, LogRecord
 from pathlib import Path
+
+from django.utils import timezone
 from dotenv import load_dotenv
+from uvicorn.logging import DefaultFormatter
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / "important/.env")
@@ -26,8 +31,9 @@ INSTALLED_APPS = [
     "MerchantApp",
     "FinanceApp",
     "TraderApp",
-    "utils",
     "AppealsApp",
+    'OwnerApp',
+    "utils",
     "drf_yasg",
 ]
 
@@ -130,16 +136,49 @@ MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+class TransactionTimingFilter(Filter):
+    """
+    Добавляет в record дополнительное поле duration (в секундах).
+    Ожидается, что в момент логирования вы передаёте record.start_time.
+    """
+    def filter(self, record: LogRecord) -> bool:
+        now = timezone.now()
+        record.timestamp = now.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        if hasattr(record, 'start_time') and isinstance(record.start_time, timezone.datetime):
+            delta = now - record.start_time
+            record.duration = f"{delta.total_seconds():.3f}"
+        else:
+            record.duration = 'n/a'
+        return True
+
+LOG_DIR = os.path.join(BASE_DIR, 'var', 'logs')
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {
-            "format": "{levelname} {asctime} {module} {message}",
-            "style": "{",
+    "filters": {
+        "transaction_timing": {
+            "()": TransactionTimingFilter,
         },
-        "simple": {
-            "format": "{levelname} {message}",
+    },
+    "formatters": {
+        "uvicorn": {
+            "()": DefaultFormatter,
+            "fmt": "%(levelprefix)s %(asctime)s [%(name)s:%(lineno)d] %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+        # "uvicorn_txn": {
+        #     "()": DefaultFormatter,
+        #     "fmt": "%(levelprefix)s %(timestamp)s TXN [%(name)s] %(message)s (dur=%(duration)ss)",
+        #     "datefmt": "%Y-%m-%d %H:%M:%S",
+        # },
+        "txn": {
+            "format": (
+                "{timestamp}  "
+                "TXN {levelname}  "
+                "{message}  "
+                "(duration={duration}s)"
+            ),
             "style": "{",
         },
     },
@@ -147,15 +186,25 @@ LOGGING = {
         "file": {
             "level": "INFO",
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": "var/logs/debug.log",
+            "filename": os.path.join(LOG_DIR, "debug.log"),
             "maxBytes": 1024 * 1024 * 5,  # 5 MB
             "backupCount": 5,
-            "formatter": "verbose",
+            "formatter": "uvicorn",
         },
         "console": {
             "level": "DEBUG",
             "class": "logging.StreamHandler",
-            "formatter": "simple",
+            "formatter": "uvicorn",
+        },
+        # отдельный лог для сделки
+        "txn_file": {
+            "level": "INFO",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": os.path.join(LOG_DIR, "transactions.log"),
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 10,
+            "formatter": "txn",
+            "filters": ["transaction_timing"],
         },
     },
     "loggers": {
@@ -172,6 +221,11 @@ LOGGING = {
         "MerchantApp": {
             "handlers": ["file", "console"],
             "level": "DEBUG",
+            "propagate": False,
+        },
+        "transactions": {
+            "handlers": ["txn_file", "console"],
+            "level": "INFO",
             "propagate": False,
         },
     },

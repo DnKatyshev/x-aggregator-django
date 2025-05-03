@@ -171,19 +171,19 @@ class StockMarkets(models.Model):
     symbols = models.ManyToManyField(
         Symbols,
         blank=True,
-        verbose_name="Симолы",
+        verbose_name="Символы",
         help_text="Символы используемые на этой бирже",
     )
     logo = models.ImageField(
         upload_to=upload_path_stock_markets,
         blank=True,
         null=True,
-        verbose_name="Логотип биржы",
+        verbose_name="Логотип биржи",
     )
 
     class Meta:
         verbose_name = "Биржа"
-        verbose_name_plural = "Биржы"
+        verbose_name_plural = "Биржи"
 
     def __str__(self):
         return f"{self.name}"

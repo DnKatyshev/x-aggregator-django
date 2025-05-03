@@ -201,7 +201,8 @@ class CreateOrderView(APIView):
         if serializer.is_valid():
             x = serializer.save()
             data_ser = model_to_dict(x, fields=["status"])
-            data_ser["id"] = x.invid
+            data_ser["id"] = x.id
+            data_ser["invid"] = x.invid
             data_ser["exist"] = "new"  # if x.created_at == x.updated_at else 'already'
             data_ser["time"] = x.created_at
             data_ser["operation"] = "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
@@ -217,6 +218,9 @@ class CreateOrderView(APIView):
             data_ser["trans_gov"] = x.country.code != "RUS"
             data_ser["trans_gov_country"] = None if x.country.code == "RUS" else x.country.code
             data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
+            data_ser["country"] = x.country.code
+            data_ser["stock_market"] = x.stock_market.name
+            data_ser["rate"] = x.rate
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -303,6 +307,7 @@ class BasicCreateOrderView(APIView):
             data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
+            data_ser["rate"] = x.rate
 
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -326,14 +331,14 @@ class OrderHistoryView(APIView):
 @swagger_auto_schema(
     method="post",
     operation_summary="Приём статуса заявки от трейдера",
-    operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'COMPLETED'}. "
+    operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed'}. "
                           "Дополнительно допускается авторизация через заголовок X-API-KEY.",
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
         required=["order_id", "status"],
         properties={
             "order_id": openapi.Schema(type=openapi.TYPE_STRING, format="uuid"),
-            "status": openapi.Schema(type=openapi.TYPE_STRING, example="COMPLETED"),
+            "status": openapi.Schema(type=openapi.TYPE_STRING, example="confirmed"),
         },
     ),
     manual_parameters=[
