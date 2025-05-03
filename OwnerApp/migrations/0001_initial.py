@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -16,17 +15,22 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='Owner',
+            name="Owner",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('title', models.CharField(blank=True, max_length=255, null=True, verbose_name='Название')),
-                ('balance', models.FloatField(default=0.0, verbose_name='Баланс в USDT')),
-                ('frozen_balance', models.FloatField(default=0.0, verbose_name='Замороженный баланс в USDT')),
-                ('user_account', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='owner', to=settings.AUTH_USER_MODEL, verbose_name='Пользователь')),
+                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ("title", models.CharField(blank=True, max_length=255, null=True, verbose_name="Название")),
+                ("balance", models.FloatField(default=0.0, verbose_name="Баланс в USDT")),
+                ("frozen_balance", models.FloatField(default=0.0, verbose_name="Замороженный баланс в USDT")),
+                (
+                    "user_account",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name="owner", to=settings.AUTH_USER_MODEL, verbose_name="Пользователь"
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Мерчант',
-                'verbose_name_plural': 'Мерчанты',
+                "verbose_name": "Мерчант",
+                "verbose_name_plural": "Мерчанты",
             },
         ),
     ]

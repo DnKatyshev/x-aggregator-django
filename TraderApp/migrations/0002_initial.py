@@ -6,48 +6,51 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('MainApp', '0001_initial'),
-        ('TraderApp', '0001_initial'),
+        ("MainApp", "0001_initial"),
+        ("TraderApp", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='trader',
-            name='user_account',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='trader', to=settings.AUTH_USER_MODEL, verbose_name='Пользователь'),
+            model_name="trader",
+            name="user_account",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE, related_name="trader", to=settings.AUTH_USER_MODEL, verbose_name="Пользователь"
+            ),
         ),
         migrations.AddField(
-            model_name='tradercontract',
-            name='direction',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='MainApp.directions', verbose_name='Направление'),
+            model_name="tradercontract",
+            name="direction",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="MainApp.directions", verbose_name="Направление"),
         ),
         migrations.AddField(
-            model_name='tradercontract',
-            name='trader',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='TraderApp.trader', verbose_name='Трейдер'),
+            model_name="tradercontract",
+            name="trader",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="TraderApp.trader", verbose_name="Трейдер"),
         ),
         migrations.AddField(
-            model_name='tradercontractrange',
-            name='contract',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='ranges', to='TraderApp.tradercontract', verbose_name='Контракт'),
+            model_name="tradercontractrange",
+            name="contract",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE, related_name="ranges", to="TraderApp.tradercontract", verbose_name="Контракт"
+            ),
         ),
         migrations.AddField(
-            model_name='traderdetails',
-            name='currency',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='MainApp.currencies', verbose_name='Валюта'),
+            model_name="traderdetails",
+            name="currency",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="MainApp.currencies", verbose_name="Валюта"),
         ),
         migrations.AddField(
-            model_name='traderdetails',
-            name='trader',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='TraderApp.trader', verbose_name='Трейдер'),
+            model_name="traderdetails",
+            name="trader",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="TraderApp.trader", verbose_name="Трейдер"),
         ),
         migrations.AlterUniqueTogether(
-            name='tradercontractrange',
-            unique_together={('contract', 'min_limit', 'max_limit')},
+            name="tradercontractrange",
+            unique_together={("contract", "min_limit", "max_limit")},
         ),
     ]

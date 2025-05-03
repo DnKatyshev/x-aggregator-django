@@ -5,5 +5,10 @@ from OwnerApp.models import Owner
 
 @admin.register(Owner)
 class OwnerAdmin(admin.ModelAdmin):
-    list_display = ("id", "user_account", "title", "balance",)
+    list_display = (
+        "id",
+        "user_account",
+        "title",
+        "balance",
+    )
     search_fields = ("id",)

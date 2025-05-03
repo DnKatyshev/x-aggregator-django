@@ -4,25 +4,24 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0002_initial'),
+        ("FinanceApp", "0002_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='orders',
-            name='commission_owner',
-            field=models.FloatField(default=0.0, help_text='Комиссия за заявку в USDT', verbose_name='Комиссия владельца'),
+            model_name="orders",
+            name="commission_owner",
+            field=models.FloatField(default=0.0, help_text="Комиссия за заявку в USDT", verbose_name="Комиссия владельца"),
         ),
         migrations.AlterField(
-            model_name='deposit',
-            name='updated_at',
-            field=models.DateTimeField(auto_now=True, verbose_name='Дата обновления'),
+            model_name="deposit",
+            name="updated_at",
+            field=models.DateTimeField(auto_now=True, verbose_name="Дата обновления"),
         ),
         migrations.AlterField(
-            model_name='withdraw',
-            name='updated_at',
-            field=models.DateTimeField(auto_now=True, verbose_name='Дата обновления'),
+            model_name="withdraw",
+            name="updated_at",
+            field=models.DateTimeField(auto_now=True, verbose_name="Дата обновления"),
         ),
     ]

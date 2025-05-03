@@ -6,24 +6,28 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('MainApp', '0001_initial'),
+        ("MainApp", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='stockmarkets',
-            options={'verbose_name': 'Биржа', 'verbose_name_plural': 'Биржи'},
+            name="stockmarkets",
+            options={"verbose_name": "Биржа", "verbose_name_plural": "Биржи"},
         ),
         migrations.AlterField(
-            model_name='stockmarkets',
-            name='logo',
-            field=models.ImageField(blank=True, null=True, upload_to=functools.partial(MainApp.models.upload_path, *(), **{'folder': 'stock_markets'}), verbose_name='Логотип биржи'),
+            model_name="stockmarkets",
+            name="logo",
+            field=models.ImageField(
+                blank=True,
+                null=True,
+                upload_to=functools.partial(MainApp.models.upload_path, *(), **{"folder": "stock_markets"}),
+                verbose_name="Логотип биржи",
+            ),
         ),
         migrations.AlterField(
-            model_name='stockmarkets',
-            name='symbols',
-            field=models.ManyToManyField(blank=True, help_text='Символы используемые на этой бирже', to='MainApp.symbols', verbose_name='Символы'),
+            model_name="stockmarkets",
+            name="symbols",
+            field=models.ManyToManyField(blank=True, help_text="Символы используемые на этой бирже", to="MainApp.symbols", verbose_name="Символы"),
         ),
     ]

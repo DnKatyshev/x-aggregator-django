@@ -32,7 +32,7 @@ INSTALLED_APPS = [
     "FinanceApp",
     "TraderApp",
     "AppealsApp",
-    'OwnerApp',
+    "OwnerApp",
     "utils",
     "drf_yasg",
 ]
@@ -67,21 +67,25 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql_psycopg2",
-        "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
-        "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
-        "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
+DATABASES = (
+    {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql_psycopg2",
+            "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
+            "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
+            "HOST": os.getenv("POSTGRES_HOST", "localhost"),
+            "PORT": os.getenv("POSTGRES_PORT", "5432"),
+        }
     }
-} if ENV_TYPE != "development" else {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+    if ENV_TYPE != "development"
+    else {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+)
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -108,10 +112,12 @@ if ENV_TYPE == "development":
     CSRF_COOKIE_SECURE = False
     SECURE_PROXY_SSL_HEADER = None
 else:
-    CSRF_TRUSTED_ORIGINS = ["https://goatx.me",]
+    CSRF_TRUSTED_ORIGINS = [
+        "https://goatx.me",
+    ]
     SECURE_SSL_REDIRECT = False
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    CSRF_COOKIE_SAMESITE = 'Lax'
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_COOKIE_SAMESITE = "Lax"
     USE_X_FORWARDED_HOST = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -136,22 +142,25 @@ MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+
 class TransactionTimingFilter(Filter):
     """
     Добавляет в record дополнительное поле duration (в секундах).
     Ожидается, что в момент логирования вы передаёте record.start_time.
     """
+
     def filter(self, record: LogRecord) -> bool:
         now = timezone.now()
         record.timestamp = now.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
-        if hasattr(record, 'start_time') and isinstance(record.start_time, timezone.datetime):
+        if hasattr(record, "start_time") and isinstance(record.start_time, timezone.datetime):
             delta = now - record.start_time
             record.duration = f"{delta.total_seconds():.3f}"
         else:
-            record.duration = 'n/a'
+            record.duration = "n/a"
         return True
 
-LOG_DIR = os.path.join(BASE_DIR, 'var', 'logs')
+
+LOG_DIR = os.path.join(BASE_DIR, "var", "logs")
 
 LOGGING = {
     "version": 1,
@@ -173,12 +182,7 @@ LOGGING = {
         #     "datefmt": "%Y-%m-%d %H:%M:%S",
         # },
         "txn": {
-            "format": (
-                "{timestamp}  "
-                "TXN {levelname}  "
-                "{message}  "
-                "(duration={duration}s)"
-            ),
+            "format": ("{timestamp}  TXN {levelname}  {message}  (duration={duration}s)"),
             "style": "{",
         },
     },

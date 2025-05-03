@@ -328,11 +328,12 @@ class OrderHistoryView(APIView):
         serializer = OrdersSerializer(orders, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 @swagger_auto_schema(
     method="post",
     operation_summary="Приём статуса заявки от трейдера",
     operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed'}. "
-                          "Дополнительно допускается авторизация через заголовок X-API-KEY.",
+    "Дополнительно допускается авторизация через заголовок X-API-KEY.",
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
         required=["order_id", "status"],
@@ -347,7 +348,7 @@ class OrderHistoryView(APIView):
             in_=openapi.IN_HEADER,
             description="API-ключ трейдера (альтернативная авторизация)",
             type=openapi.TYPE_STRING,
-            required=False
+            required=False,
         ),
     ],
     responses={
@@ -356,31 +357,25 @@ class OrderHistoryView(APIView):
         403: openapi.Response(description="Доступ запрещён (не владелец заявки и не верный API-ключ)"),
         404: openapi.Response(description="Заявка не найдена"),
     },
-    security=[{"ApiKeyAuth": []}],  
-    tags=["Orders"]
+    security=[{"ApiKeyAuth": []}],
+    tags=["Orders"],
 )
-@api_view(['POST'])
+@api_view(["POST"])
 @authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def receive_order_status(request):
-    order_id = request.data.get('order_id')
-    status_value = request.data.get('status')
+    order_id = request.data.get("order_id")
+    status_value = request.data.get("status")
     if not order_id or not status_value:
-        return Response(
-            {'error': 'order_id и status обязательны'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"error": "order_id и status обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
     order = get_object_or_404(Orders, id=order_id)
     trader = order.trader
-    api_key = request.headers.get('X-API-KEY')
+    api_key = request.headers.get("X-API-KEY")
 
     if request.user != trader.user_account and api_key != trader.api_key:
-        return Response(
-            {'error': 'Доступ запрещён'},
-            status=status.HTTP_403_FORBIDDEN
-        )
+        return Response({"error": "Доступ запрещён"}, status=status.HTTP_403_FORBIDDEN)
 
     order.status = status_value
     order.save()
-    return Response({'message': 'Статус обновлён'}, status=status.HTTP_200_OK)
+    return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
