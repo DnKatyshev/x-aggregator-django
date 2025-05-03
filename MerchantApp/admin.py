@@ -3,9 +3,10 @@ from django.contrib import admin, messages
 from MerchantApp.models import Merchant, MerchantContracts
 from UsersApp.models import UserAccounts, UserGroup
 from utils.calculate import CalcCourse
+from custom_admin.sites import custom_admin_site
 
 
-@admin.register(Merchant)
+@admin.register(Merchant, site=custom_admin_site)
 class MerchantAdmin(admin.ModelAdmin):
     list_display = [
         "id",
@@ -47,7 +48,7 @@ class MerchantAdmin(admin.ModelAdmin):
         return qs
 
 
-@admin.register(MerchantContracts)
+@admin.register(MerchantContracts, site=custom_admin_site)
 class MerchantContractsAdmin(admin.ModelAdmin):
     list_display = [
         "id",

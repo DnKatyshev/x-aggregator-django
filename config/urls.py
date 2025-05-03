@@ -1,5 +1,4 @@
 from django.conf.urls.static import static
-from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import RedirectView
 
@@ -8,7 +7,7 @@ from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 
 from rest_framework import permissions
-from UsersApp.sites import AdminSite
+from custom_admin.sites import custom_admin_site
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -20,10 +19,9 @@ schema_view = get_schema_view(
     permission_classes=(permissions.AllowAny,),
 )
 
-admin_site = AdminSite()
 
 urlpatterns = [
-    path("admin/", admin_site.urls),
+    path("admin/", custom_admin_site.urls),
     path("order/", include("FinanceApp.urls")),
     # path("trader/", include("TraderApp.urls")),
     path(

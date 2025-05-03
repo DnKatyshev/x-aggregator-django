@@ -15,6 +15,7 @@ from MerchantApp.models import MerchantContracts, Merchant
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
+from custom_admin.sites import custom_admin_site
 
 
 class AppealInline(admin.TabularInline):
@@ -31,7 +32,7 @@ class AppealInline(admin.TabularInline):
         return qs
 
 
-@admin.register(Orders)
+@admin.register(Orders, site=custom_admin_site)
 class OrdersAdmin(admin.ModelAdmin):
     list_display = (
         "id",
@@ -257,7 +258,7 @@ class OrdersAdmin(admin.ModelAdmin):
         return qs
 
 
-@admin.register(Deposit)
+@admin.register(Deposit, site=custom_admin_site)
 class DepositAdmin(admin.ModelAdmin):
     list_display = ("id", "trader", "amount", "deposit_type", "status", "created_at")
     list_filter = ("deposit_type", "status", "created_at")
@@ -340,7 +341,7 @@ class DepositAdmin(admin.ModelAdmin):
     qr_code_display.short_description = "QR код кошелька"
 
 
-@admin.register(Withdraw)
+@admin.register(Withdraw, site=custom_admin_site)
 class WithdrawAdmin(admin.ModelAdmin):
     list_display = (
         "id",

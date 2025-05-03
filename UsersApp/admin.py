@@ -1,18 +1,18 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
-
+from custom_admin.sites import custom_admin_site
 from UsersApp.models import UserAccounts, UserGroup
 
 admin.site.unregister(Group)
 
 
-@admin.register(UserGroup)
+@admin.register(UserGroup, site=custom_admin_site)
 class GroupAdmin(admin.ModelAdmin):
     pass
 
 
-@admin.register(UserAccounts)
+@admin.register(UserAccounts, site=custom_admin_site)
 class UserAccountsAdmin(BaseUserAdmin):
     model = UserAccounts
     list_display = [

@@ -1,12 +1,16 @@
 from django.contrib import admin
 from django.urls import path, reverse
-
-from .views import AdminSetupTwoFactorAuthView, AdminConfirmTwoFactorAuthView
-from .models import UserTwoFactorAuthData
 from django.contrib.auth import REDIRECT_FIELD_NAME
+
+from UsersApp.views import AdminSetupTwoFactorAuthView, AdminConfirmTwoFactorAuthView
+from UsersApp.models import UserTwoFactorAuthData
 
 
 class AdminSite(admin.AdminSite):
+    site_header = "X-aggregator"
+    site_title = "X-aggregator"
+    index_title = "Главная"
+
     def get_urls(self):
         base_urlpatterns = super().get_urls()
 
@@ -23,7 +27,7 @@ class AdminSite(admin.AdminSite):
 
         username = request.POST.get("username")
         two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user__username=username).first()
-        print(UserTwoFactorAuthData.objects.filter(user__username=username))
+
         request.POST._mutable = True
         request.POST[REDIRECT_FIELD_NAME] = reverse("admin:confirm-2fa")
 
@@ -36,7 +40,6 @@ class AdminSite(admin.AdminSite):
 
     def has_permission(self, request):
         has_perm = super().has_permission(request)
-
         if not has_perm:
             return has_perm
 
@@ -49,7 +52,9 @@ class AdminSite(admin.AdminSite):
 
         if two_factor_auth_data is not None:
             two_factor_auth_token = request.session.get("2fa_token")
-
             return str(two_factor_auth_data.session_identifier) == two_factor_auth_token
 
-        return False
+        return has_perm
+
+
+custom_admin_site = AdminSite(name="custom_admin")

@@ -10,9 +10,10 @@ from django.utils import timezone
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
+from custom_admin.sites import custom_admin_site
 
 
-@admin.register(File)
+@admin.register(File, site=custom_admin_site)
 class FileAdmin(admin.ModelAdmin):
     list_display = ["file", "type", "category", "side", "user"]
     list_filter = ["type", "category", "side", "user"]
@@ -52,7 +53,7 @@ class ExtendExpirationForm(forms.Form):
     extra_minutes = forms.IntegerField(label="Дополнительные минуты", initial=30)
 
 
-@admin.register(Appeal)
+@admin.register(Appeal, site=custom_admin_site)
 class AppealsAdmin(admin.ModelAdmin):
     list_display = [
         "id",
