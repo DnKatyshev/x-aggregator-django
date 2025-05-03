@@ -4,6 +4,7 @@ from django.db import models
 
 from MainApp.models import Directions, Countries, StockMarkets
 from MerchantApp.models import Merchant
+from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 
 
@@ -13,6 +14,7 @@ class Orders(models.Model):
         COMPLETED = ("confirmed", "✅ завершено")
         DISPUTE = ("dispute", "📢 спор")
         CANCELED = ("canceled", "🔴 отменено")
+        # ERROR = ("error", "⭕ ошибка")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
@@ -64,6 +66,11 @@ class Orders(models.Model):
         null=True,
         help_text="Комиссия за заявку в USDT",
     )
+    commission_owner = models.FloatField(
+        default=0.00,
+        verbose_name="Комиссия владельца",
+        help_text="Комиссия за заявку в USDT",
+    )
     merchant_deadline = models.PositiveSmallIntegerField(default=15, verbose_name="Время для мерчанта (в минутах)")
     trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name="Общее время жизни заявки (в минутах)")
     merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта")
@@ -90,6 +97,9 @@ class Orders(models.Model):
         self.merchant.save()
         # self.agant.reward += self.commission_agent
         # self.agant.save()
+        if owner := Owner.objects.filter().first():
+            owner.balance += self.commission_owner
+            owner.save()
         return
 
     def canceled(self):
@@ -148,7 +158,7 @@ class Deposit(models.Model):
     deposit_type = models.CharField(max_length=50, choices=dep_choices, verbose_name="Тип депозита")
     status = models.BooleanField(default=False, verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата пополнения")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     class Meta:
         verbose_name = "Пополнение трейдера"
@@ -175,7 +185,7 @@ class Withdraw(models.Model):
     amount = models.FloatField(verbose_name="Сумма")
     status = models.BooleanField(default=False, verbose_name="Статус")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обобновления")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     class Meta:
         verbose_name = "Вывод средств мерчанта"
