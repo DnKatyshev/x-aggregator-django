@@ -8,6 +8,7 @@ from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 
 from rest_framework import permissions
+from UsersApp.sites import AdminSite
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -19,8 +20,10 @@ schema_view = get_schema_view(
     permission_classes=(permissions.AllowAny,),
 )
 
+admin_site = AdminSite()
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("admin/", admin_site.urls),
     path("order/", include("FinanceApp.urls")),
     # path("trader/", include("TraderApp.urls")),
     path(
