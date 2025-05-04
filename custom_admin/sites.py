@@ -4,6 +4,7 @@ from django.contrib.auth import REDIRECT_FIELD_NAME
 
 from UsersApp.views import AdminSetupTwoFactorAuthView, AdminConfirmTwoFactorAuthView
 from UsersApp.models import UserTwoFactorAuthData
+from django.conf import settings
 
 
 class AdminSite(admin.AdminSite):
@@ -24,17 +25,17 @@ class AdminSite(admin.AdminSite):
     def login(self, request, *args, **kwargs):
         if request.method != "POST":
             return super().login(request, *args, **kwargs)
+        if settings.ENV_TYPE == 'Production':
+            username = request.POST.get("username")
+            two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user__username=username).first()
 
-        username = request.POST.get("username")
-        two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user__username=username).first()
+            request.POST._mutable = True
+            request.POST[REDIRECT_FIELD_NAME] = reverse("admin:confirm-2fa")
 
-        request.POST._mutable = True
-        request.POST[REDIRECT_FIELD_NAME] = reverse("admin:confirm-2fa")
+            if two_factor_auth_data is None:
+                request.POST[REDIRECT_FIELD_NAME] = reverse("admin:setup-2fa")
 
-        if two_factor_auth_data is None:
-            request.POST[REDIRECT_FIELD_NAME] = reverse("admin:setup-2fa")
-
-        request.POST._mutable = False
+            request.POST._mutable = False
 
         return super().login(request, *args, **kwargs)
 
@@ -43,16 +44,17 @@ class AdminSite(admin.AdminSite):
         if not has_perm:
             return has_perm
 
-        two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user=request.user).first()
+        if settings.ENV_TYPE == 'Production': 
+            two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user=request.user).first()
 
-        allowed_paths = [reverse("admin:confirm-2fa"), reverse("admin:setup-2fa")]
+            allowed_paths = [reverse("admin:confirm-2fa"), reverse("admin:setup-2fa")]
 
-        if request.path in allowed_paths:
-            return True
+            if request.path in allowed_paths:
+                return True
 
-        if two_factor_auth_data is not None:
-            two_factor_auth_token = request.session.get("2fa_token")
-            return str(two_factor_auth_data.session_identifier) == two_factor_auth_token
+            if two_factor_auth_data is not None:
+                two_factor_auth_token = request.session.get("2fa_token")
+                has_perm = str(two_factor_auth_data.session_identifier) == two_factor_auth_token
 
         return has_perm
 
