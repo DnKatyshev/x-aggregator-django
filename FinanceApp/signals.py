@@ -8,13 +8,19 @@ from .tasks import send_order_task, check_deposit_payment_for_deposit
 from .utils import send_order_callback
 
 logger = logging.getLogger(__name__)
+txn_logger = logging.getLogger("transactions")
 
 
 @receiver(post_save, sender=Orders)
 def order_created_handler(sender, instance, created, **kwargs):
+    txn_logger.info(f"Update order: {instance.id} - {instance.status}")
     # Проверяем, что заявка новая, статус "pending", есть URL
     if created and instance.status == Orders.Status.PENDING:
         trader = instance.trader
+        if trader.title in [
+            "XPayments",
+        ]:
+            return
         if trader.address_sent:
             data = {
                 "id": str(instance.id),

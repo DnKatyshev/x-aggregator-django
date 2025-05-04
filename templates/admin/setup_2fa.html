@@ -1,0 +1,34 @@
+{% extends "admin/login.html" %}
+
+{% block content %}
+  <form action="" method="post">
+    {% csrf_token %}
+
+    {% if otp_secret %}
+      <p><strong>OTP Secret:</strong></p>
+      <p>{{ otp_secret }}</p>
+      <p>Введите этот код в 2FA app (Google Authenticator, Authy) или отсканируйте QR code.</p>
+      {{ qr_code|safe }}
+
+      <div class="submit-row">
+        <a href="{% url 'admin:confirm-2fa' %}" class="button">Я добавил код в 2FA приложение</a>
+      </div>
+    {% else %}
+      {% if form_errors %}
+	{% for error in form_errors %}
+	  <p class="errornote">
+	    {{ error }}
+	  </p>
+	{% endfor %}
+      {% else %}
+	<label>Нажмите на кнопку чтобы сгенерировать 2FA application code.</label>
+      {% endif %}
+    {% endif %}
+
+    <div class="submit-row">
+      <input type="submit" value="Generate">
+    </div>
+    
+  </form>
+
+{% endblock %}
