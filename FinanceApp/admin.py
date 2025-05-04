@@ -15,6 +15,7 @@ from MerchantApp.models import MerchantContracts, Merchant
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
+from custom_admin.sites import custom_admin_site
 
 
 class AppealInline(admin.TabularInline):
@@ -31,7 +32,7 @@ class AppealInline(admin.TabularInline):
         return qs
 
 
-@admin.register(Orders)
+@admin.register(Orders, site=custom_admin_site)
 class OrdersAdmin(admin.ModelAdmin):
     list_display = (
         "id",
@@ -113,21 +114,27 @@ class OrdersAdmin(admin.ModelAdmin):
             },
         ),
     )
-    merchant_list_display = (
-        "id", 'timestamps', "status", "requisite_str", "incoming_sum", "outgoing_merch"
-    )
+    merchant_list_display = ("id", "timestamps", "status", "requisite_str", "incoming_sum", "outgoing_merch")
 
     trader_fieldsets = (
-        (None, {
-            "fields": (
-                "created_at", "updated_at", "status", "requisite", "incoming_amount", "outgoing_amount",
-                'commission_trader', "stock_market__name", "rate"
-            )
-        }),
+        (
+            None,
+            {
+                "fields": (
+                    "created_at",
+                    "updated_at",
+                    "status",
+                    "requisite",
+                    "incoming_amount",
+                    "outgoing_amount",
+                    "commission_trader",
+                    "stock_market__name",
+                    "rate",
+                )
+            },
+        ),
     )
-    trader_list_display = (
-        "id", 'timestamps', "status", "requisite_str", "incoming_sum", 'comm_trader'
-    )
+    trader_list_display = ("id", "timestamps", "status", "requisite_str", "incoming_sum", "comm_trader")
 
     def timestamps(self, obj):
         return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
@@ -138,30 +145,40 @@ class OrdersAdmin(admin.ModelAdmin):
 
     def incoming_sum(self, obj):
         incoming = round(obj.incoming_amount, obj.direction.give_away.asset.accuracy)
-        return format_html(f'{incoming} {obj.direction.give_away.asset.readable}',)
-    incoming_sum.short_description = 'Входящая сумма'
-    incoming_sum.admin_order_field = 'incoming_amount'
+        return format_html(
+            f"{incoming} {obj.direction.give_away.asset.readable}",
+        )
+
+    incoming_sum.short_description = "Входящая сумма"
+    incoming_sum.admin_order_field = "incoming_amount"
 
     def comm_trader(self, obj):
         commision = round(obj.commission_trader, obj.direction.receive.asset.accuracy)
-        return format_html(f'{commision} {obj.direction.receive.asset.readable}',)
-    comm_trader.short_description = 'Комиссия трейдера'
-    comm_trader.admin_order_field = 'commission_trader'
+        return format_html(
+            f"{commision} {obj.direction.receive.asset.readable}",
+        )
+
+    comm_trader.short_description = "Комиссия трейдера"
+    comm_trader.admin_order_field = "commission_trader"
 
     def outgoing_merch(self, obj):
         outgoing = round(obj.outgoing_amount, obj.direction.receive.asset.accuracy)
-        return format_html(f'{outgoing} {obj.direction.receive.asset.readable}',)
-    outgoing_merch.short_description = 'Начисление мерчанту'
-    outgoing_merch.admin_order_field = 'outgoing_amount'
+        return format_html(
+            f"{outgoing} {obj.direction.receive.asset.readable}",
+        )
+
+    outgoing_merch.short_description = "Начисление мерчанту"
+    outgoing_merch.admin_order_field = "outgoing_amount"
 
     def requisite_str(self, obj):
-        req = getattr(obj, 'requisite', None)
+        req = getattr(obj, "requisite", None)
         if not req:
             return None
-        values = [getattr(req, attr) for attr in ('fio', 'card_number', 'phone_number') if getattr(req, attr) is not None]
-        return format_html('<br>'.join(values)) if values else None
-    requisite_str.short_description = 'Реквизиты'
-    requisite_str.admin_order_field = 'requisite'
+        values = [getattr(req, attr) for attr in ("fio", "card_number", "phone_number") if getattr(req, attr) is not None]
+        return format_html("<br>".join(values)) if values else None
+
+    requisite_str.short_description = "Реквизиты"
+    requisite_str.admin_order_field = "requisite"
 
     def get_readonly_fields(self, request, obj=None):
         """
@@ -241,7 +258,7 @@ class OrdersAdmin(admin.ModelAdmin):
         return qs
 
 
-@admin.register(Deposit)
+@admin.register(Deposit, site=custom_admin_site)
 class DepositAdmin(admin.ModelAdmin):
     list_display = ("id", "trader", "amount", "deposit_type", "status", "created_at")
     list_filter = ("deposit_type", "status", "created_at")
@@ -324,7 +341,7 @@ class DepositAdmin(admin.ModelAdmin):
     qr_code_display.short_description = "QR код кошелька"
 
 
-@admin.register(Withdraw)
+@admin.register(Withdraw, site=custom_admin_site)
 class WithdrawAdmin(admin.ModelAdmin):
     list_display = (
         "id",

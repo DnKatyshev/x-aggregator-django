@@ -1,11 +1,11 @@
 from django.contrib import admin, messages
 from django.utils.safestring import mark_safe
-
+from custom_admin.sites import custom_admin_site
 from utils.calculate import CalcCourse
 from .models import *
 
 
-@admin.register(Assets)
+@admin.register(Assets, site=custom_admin_site)
 class AssetsAdmin(admin.ModelAdmin):
     list_display = ("name", "logo_preview", "code", "readable", "group", "accuracy")
     search_fields = ("name", "code")
@@ -28,7 +28,7 @@ class AssetsAdmin(admin.ModelAdmin):
     )
 
 
-@admin.register(Countries)
+@admin.register(Countries, site=custom_admin_site)
 class CountriesAdmin(admin.ModelAdmin):
     list_display = ("name", "flag_preview", "code", "tel_code", "default_asset")
     search_fields = ("name", "code")
@@ -48,7 +48,7 @@ class CountriesAdmin(admin.ModelAdmin):
     )
 
 
-@admin.register(Banks)
+@admin.register(Banks, site=custom_admin_site)
 class BanksAdmin(admin.ModelAdmin):
     list_display = ("name", "logo_preview", "code", "code_nspk")
     search_fields = ("name", "code")
@@ -66,7 +66,7 @@ class BanksAdmin(admin.ModelAdmin):
     )
 
 
-@admin.register(Currencies)
+@admin.register(Currencies, site=custom_admin_site)
 class CurrenciesAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "asset", "bank")
     search_fields = ("name", "code")
@@ -74,7 +74,7 @@ class CurrenciesAdmin(admin.ModelAdmin):
     raw_id_fields = ("asset", "bank")
 
 
-@admin.register(Directions)
+@admin.register(Directions, site=custom_admin_site)
 class DirectionsAdmin(admin.ModelAdmin):
     list_display = ("id", "give_away", "receive")
     search_fields = ("give_away__name", "receive__name")
@@ -91,14 +91,14 @@ class DirectionsAdmin(admin.ModelAdmin):
         self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)
 
 
-@admin.register(Symbols)
+@admin.register(Symbols, site=custom_admin_site)
 class SymbolsAdmin(admin.ModelAdmin):
     list_display = ("code", "left", "right")
     search_fields = ("code",)
     raw_id_fields = ("left", "right")
 
 
-@admin.register(StockMarkets)
+@admin.register(StockMarkets, site=custom_admin_site)
 class StockMarketsAdmin(admin.ModelAdmin):
     list_display = ("name", "logo_preview", "symbols_count")
     filter_horizontal = ("symbols",)

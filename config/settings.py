@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
+from .logging_config import LOGGING
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / "important/.env")
@@ -13,7 +15,7 @@ ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "custom_admin.apps.CustomAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -26,8 +28,9 @@ INSTALLED_APPS = [
     "MerchantApp",
     "FinanceApp",
     "TraderApp",
-    "utils",
     "AppealsApp",
+    "OwnerApp",
+    "utils",
     "drf_yasg",
 ]
 
@@ -61,21 +64,25 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql_psycopg2",
-        "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
-        "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
-        "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
+DATABASES = (
+    {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql_psycopg2",
+            "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
+            "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
+            "HOST": os.getenv("POSTGRES_HOST", "localhost"),
+            "PORT": os.getenv("POSTGRES_PORT", "5432"),
+        }
     }
-} if ENV_TYPE != "development" else {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+    if ENV_TYPE != "development"
+    else {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+)
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -102,10 +109,12 @@ if ENV_TYPE == "development":
     CSRF_COOKIE_SECURE = False
     SECURE_PROXY_SSL_HEADER = None
 else:
-    CSRF_TRUSTED_ORIGINS = ["https://goatx.me",]
+    CSRF_TRUSTED_ORIGINS = [
+        "https://goatx.me",
+    ]
     SECURE_SSL_REDIRECT = False
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    CSRF_COOKIE_SAMESITE = 'Lax'
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_COOKIE_SAMESITE = "Lax"
     USE_X_FORWARDED_HOST = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -129,53 +138,6 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {
-            "format": "{levelname} {asctime} {module} {message}",
-            "style": "{",
-        },
-        "simple": {
-            "format": "{levelname} {message}",
-            "style": "{",
-        },
-    },
-    "handlers": {
-        "file": {
-            "level": "INFO",
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": "var/logs/debug.log",
-            "maxBytes": 1024 * 1024 * 5,  # 5 MB
-            "backupCount": 5,
-            "formatter": "verbose",
-        },
-        "console": {
-            "level": "DEBUG",
-            "class": "logging.StreamHandler",
-            "formatter": "simple",
-        },
-    },
-    "loggers": {
-        "django": {
-            "handlers": ["file", "console"],
-            "level": "INFO",
-            "propagate": True,
-        },
-        "UsersApp": {
-            "handlers": ["file", "console"],
-            "level": "DEBUG",
-            "propagate": False,
-        },
-        "MerchantApp": {
-            "handlers": ["file", "console"],
-            "level": "DEBUG",
-            "propagate": False,
-        },
-    },
-}
 
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
 REDIS_PORT = os.getenv("REDIS_PORT", "6379")

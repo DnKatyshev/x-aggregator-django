@@ -3,12 +3,14 @@ from django.utils import timezone
 
 from TraderApp.models import Trader, TraderContract, TraderDetails, TraderContractRange
 from UsersApp.models import UserAccounts, UserGroup
+from custom_admin.sites import custom_admin_site
 
 
-@admin.register(Trader)
+@admin.register(Trader, site=custom_admin_site)
 class TraderAdmin(admin.ModelAdmin):
     list_display = [
         "id",
+        "title",
         "user_account",
         "formatted_balance",
         "formatted_frozen_balance",
@@ -71,10 +73,10 @@ class TraderContractRangeInline(admin.TabularInline):
     extra = 1  # Количество пустых форм для добавления новых диапазонов
 
 
-@admin.register(TraderContract)
+@admin.register(TraderContract, site=custom_admin_site)
 class TraderContractAdmin(admin.ModelAdmin):
     list_display = ["id", "trader", "direction", "created_at", "updated_at"]
-    list_filter = ["trader"]
+    list_filter = ["created_at"]
     search_fields = [
         "id",
         "trader__user_account__username",
@@ -85,7 +87,7 @@ class TraderContractAdmin(admin.ModelAdmin):
     inlines = [TraderContractRangeInline]
 
 
-@admin.register(TraderDetails)
+@admin.register(TraderDetails, site=custom_admin_site)
 class TraderDetailsAdmin(admin.ModelAdmin):
     list_display = [
         "id",
