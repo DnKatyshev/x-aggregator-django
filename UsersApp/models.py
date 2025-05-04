@@ -19,6 +19,7 @@ class UserGroup(Group):
         PLATFORM = "Трейдер (Платформа)"
         SUPPORT = "Поддержка"
         ADMIN = "Администратор"
+        OWNER = "Владелец"
 
     class Meta:
         proxy = True
