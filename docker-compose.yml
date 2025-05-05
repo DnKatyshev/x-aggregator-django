@@ -78,7 +78,7 @@ services:
       - ./staticfiles:/app/staticfiles
       - ./var/logs:/var/logs
     environment:
-      - LOG_DIR=/var/logs
+      - LOG_DIR=./var/logs
     networks:
       - app-network
     extra_hosts:
@@ -95,7 +95,7 @@ services:
       - postgres
       - web
     volumes:
-      - logs:/var/logs/celery
+      - ./var/logs:/var/logs/celery
     networks:
       - app-network
 
@@ -110,7 +110,7 @@ services:
       - postgres
       - web
     volumes:
-      - logs:/var/logs/celery
+      - ./var/logs:/var/logs/celery
     networks:
       - app-network
 
