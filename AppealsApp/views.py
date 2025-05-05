@@ -9,6 +9,8 @@ from FinanceApp.models import Orders
 from .signatures import get_create_appeal_signature, get_checkstatus_signature, get_add_file_signature
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
+from MerchantApp.models import Merchant
+from django.db.models import Q
 
 
 class AppealsViewset(viewsets.ViewSet):
@@ -66,22 +68,40 @@ class AppealsViewset(viewsets.ViewSet):
         signature formula:
         apikey:order_id:appeal_id 
         """,
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "appeal_id": openapi.Schema(type=openapi.TYPE_STRING, description="appeal_id"),
+                "merchant_id": openapi.Schema(type=openapi.TYPE_STRING, description="merchant_id"),
+                "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
+            },
+        ),
         responses={200: AppealStatusSerializer, 404: "Not Found", 400: "Bad Request"},
     )
-    @action(detail=True, methods=["get"])
-    def check_status(self, request, id=None):
+    @action(detail=False, methods=["post"], url_path="check_status")
+    def check_status(self, request):
         """
         signature formula:
         apikey:order_id:appeal_id
         """
-        appeal = self.get_object()
+        appeal_id = request.data.get("appeal_id")
+        merchant_id = request.data.get("merchant_id")
+        if appeal_id is None:
+            raise ValidationError("no appeal_id in your request")
+        if merchant_id is None:
+            raise ValidationError("no merchant_id in your request")
+
+        appeal = Appeal.objects.filter(id=appeal_id).first()
         if appeal is None:
             raise ValidationError("Such appeal doesnt exist")
+        merchant = Merchant.objects.filter(id=merchant_id).first()
+        if merchant is None:
+            raise ValidationError("Such merchant doesnt exist")
 
-        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер (Платформа)").exists()):
-            raise ValidationError("Only merchants and traders can check appeal status")
-
-        if get_checkstatus_signature(request.user.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
+        orders = Orders.objects.filter(Q(merchant__user_account=merchant.user_account) | Q(trader__user_account=merchant.user_account))
+        if appeal.order not in orders:
+            raise ValidationError("you dont have access to this appeal")
+        if get_checkstatus_signature(merchant.user_account.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
             raise ValidationError("wrong signature")
 
         appeal_serializer = AppealStatusSerializer(appeal).data
@@ -100,37 +120,44 @@ class AppealsViewset(viewsets.ViewSet):
                 "type": openapi.Schema(type=openapi.TYPE_STRING, description="type of file - check|extract|video"),
                 "category": openapi.Schema(type=openapi.TYPE_STRING, description="category of file - photo|screenshot|file|video"),
                 "side": openapi.Schema(type=openapi.TYPE_STRING, description="side of appeal - merchant|trader "),
+                "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
+                "appeal_id": openapi.Schema(type=openapi.TYPE_STRING, description="appeal_id"),
+                "merchant_id": openapi.Schema(type=openapi.TYPE_STRING, description="merchant_id"),
             },
         ),
         responses={201: "File successfully added", 400: "Bad Request"},
     )
-    @action(detail=True, methods=["post"])
+    @action(detail=False, methods=["post"], url_path="add_file")
     def add_file(self, request, id=None):
         """
         signature formula:
         apikey:order_id:appeal_id
 
-        прикрепить файл к существующей аппеляции
-        ожидаемый POST запрос:
-        {
-            "file": <binary_file_data>,
-            "type": "check|extract|video",
-            "category": "photo|screenshot|file|video",
-            "side": "merchant|trader"
-        }
         """
-        appeal = self.get_object()
+        appeal_id = request.data.get("appeal_id")
+        merchant_id = request.data.get("merchant_id")
+        if appeal_id is None:
+            raise ValidationError("no appeal_id in your request")
+        if merchant_id is None:
+            raise ValidationError("no merchant_id in your request")
+
+        appeal = Appeal.objects.filter(id=appeal_id).first()
+        if appeal is None:
+            raise ValidationError("Such appeal doesnt exist")
+        merchant = Merchant.objects.filter(id=merchant_id).first()
+        if merchant is None:
+            raise ValidationError("Such merchant doesnt exist")
 
         # проверка прав пользователя
-        if not (request.user.groups.filter(name="Мерчант").exists() or request.user.groups.filter(name="Трейдер (Платформа)").exists()):
-            raise ValidationError("Only merchants and traders can add files to appeals")
+        orders = Orders.objects.filter(Q(merchant__user_account=merchant.user_account) | Q(trader__user_account=merchant.user_account))
+        if appeal.order not in orders:
+            raise ValidationError("you dont have access to this appeal")
+        if get_checkstatus_signature(merchant.user_account.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
+            raise ValidationError("wrong signature")
 
         # проверяем статус апилки
         if appeal.status != Appeal.Status.PENDING:
             raise ValidationError("Files can only be added to pending appeals")
-
-        if get_checkstatus_signature(request.user.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
-            raise ValidationError("wrong signature")
 
         if "file" not in request.FILES:
             raise ValidationError("No file was provided")
