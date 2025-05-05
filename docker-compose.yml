@@ -81,6 +81,8 @@ services:
       - LOG_DIR=/var/logs
     networks:
       - app-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   celery-worker:
     build: .
