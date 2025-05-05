@@ -149,4 +149,4 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
-URL_SMI = os.getenv("URL_SMI", "http://localhost:9000")
+URL_SMI = os.getenv("URL_SMI", "http://localhost:9000/")

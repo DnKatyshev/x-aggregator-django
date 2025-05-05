@@ -19,7 +19,7 @@ class SMIService:
                 response.raise_for_status()
                 return response.json()
         except httpx.HTTPError as e:
-            logger.warning(f"Request failed: {e}")
+            logger.warning(f"Request failed: {e} url {self.url + target}")
             return None
 
     def get_course(self, symbol: Symbols = None, stock_market: StockMarkets = None) -> list:
