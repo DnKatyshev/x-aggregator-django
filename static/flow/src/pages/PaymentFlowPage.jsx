@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, Bell, Sun, User } from 'lucide-react';
+import { Menu, Bell, Sun, User, Moon } from 'lucide-react';
 import {
   Card,
   CardHeader,
@@ -8,99 +8,127 @@ import {
   CardFooter,
   Button,
 } from '@/components/ui';
+import { Navbar } from '@/components/Navbar';
+import { createTheme, ThemeProvider } from '@mui/material/styles';
 
 export default function PaymentFlowPage() {
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    setIsDark(saved === 'dark');
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDark) root.classList.add('dark');
+    else root.classList.remove('dark');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
+
+  const toggleTheme = () => {
+    setIsDark((prev) => !prev);
+  };
+
+  const theme = createTheme({
+    palette: {
+      mode: isDark ? 'dark' : 'light',
+    },
+  });
+
   const [step, setStep] = useState(1);
-
-  function next() {
-    if (step < steps.length) setStep(step + 1);
-  }
-
-  function prev() {
-    if (step > 1) setStep(step - 1);
-  }
-
-  // 1. Define steps *after* next()/prev() so we can pass next into CardForm
   const steps = [
     { title: 'Выберите метод оплаты', content: <PaymentMethods /> },
-    {
-      title: 'Введите данные карты',
-      content: <CardForm onPaid={next} />,
-    },
+    { title: 'Введите данные карты', content: <CardForm onPaid={() => setStep(step + 1)} /> },
     { title: 'Подтвердите оплату', content: <Confirmation /> },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
-      {/* Header */}
-      <header className="flex items-center justify-between p-4">
-        <div className="flex items-center space-x-4">
-          <Button variant="ghost" as="a" href="#">
-            <Menu />
-          </Button>
-          <h1 className="text-xl font-semibold">Payments</h1>
+    <ThemeProvider theme={theme}>
+      <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white flex flex-col">
+        <Navbar isDark={isDark} toggleTheme={toggleTheme} />
+        <div className="flex-1 flex items-center justify-center p-4">
+          <Card className="w-full max-w-xl bg-white dark:bg-gray-800 text-black dark:text-white">
+            <CardHeader>
+              <CardTitle className="text-2xl">{steps[step - 1].title}</CardTitle>
+            </CardHeader>
+            <CardContent className="mt-4">{steps[step - 1].content}</CardContent>
+
+            {step !== 2 && (
+              <CardFooter className="flex justify-between pt-4">
+                <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 1}>
+                  Назад
+                </Button>
+                <Button onClick={() => setStep(step + 1)} disabled={step === steps.length}>
+                  Далее
+                </Button>
+              </CardFooter>
+            )}
+          </Card>
         </div>
-        <div className="flex items-center space-x-4">
-          <Button variant="ghost" as="a" href="#" className="hover:text-blue-400">
-            <Sun />
-          </Button>
-          <Button variant="ghost" as="a" href="#" className="hover:text-blue-400">
-            <Bell />
-          </Button>
-          <Button variant="ghost" as="a" href="#" className="hover:text-blue-400">
-            <User />
-          </Button>
-          <Button variant="ghost" as="a" href="#" className="hover:text-blue-400">
-            <Menu />
-          </Button>
-        </div>
-      </header>
-
-      {/* Flow Box */}
-      <div className="flex-1 flex items-center justify-center p-4">
-        <Card className="w-full max-w-xl">
-          <CardHeader>
-            <CardTitle className="text-2xl">{steps[step - 1].title}</CardTitle>
-            <div className="mt-2 h-1 bg-gray-800 rounded">
-              <div
-                className="h-1 bg-blue-500 rounded"
-                style={{ width: `${(step / steps.length) * 100}%` }}
-              />
-            </div>
-          </CardHeader>
-
-          <CardContent className="mt-4">
-            {steps[step - 1].content}
-          </CardContent>
-
-          {/* 2. Only show Prev/Next on steps other than 2 */}
-          {step !== 2 && (
-            <CardFooter className="flex justify-between pt-4">
-              <Button variant="outline" onClick={prev} disabled={step === 1}>
-                Назад
-              </Button>
-              <Button onClick={next} disabled={step === steps.length}>
-                Далее
-              </Button>
-            </CardFooter>
-          )}
-        </Card>
       </div>
-    </div>
+    </ThemeProvider>
   );
 }
 
-function PaymentMethods() {
-  const methods = ['OTP', 'VTB', 'Сбербанк', 'Альфа-банк', 'МТС', 'СБП', 'Любой банк'];
+export default function PaymentMethods() {
+  const [methods, setMethods] = useState([])      // то, что придёт с бэкенда
+  const [selected, setSelected] = useState(null)  // выбранный банк
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    async function fetchContracts() {
+      try {
+        const response = await fetch('/contracts/')       // ваш маршрут
+        if (!response.ok) throw new Error(response.statusText)
+        const json = await response.json()
+        // ожидаем структуру { directions: [ { give_away: { bank: { name } }, … } ] }
+        const banks = json.directions
+          .map(dir => dir.give_away.bank)
+          .filter(bank => bank && bank.name)             // убираем пустые
+          // уникализируем по name
+          .reduce((acc, bank) => {
+            if (!acc.find(b => b.id === bank.id)) acc.push(bank)
+            return acc
+          }, [])
+        setMethods(banks.map(b => ({ id: b.id, name: b.name })))
+      } catch (err) {
+        console.error(err)
+        setError('Не удалось загрузить методы оплаты')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchContracts()
+  }, [])
+
+  if (loading) return <p>Загрузка...</p>
+  if (error)   return <p className="text-red-500">{error}</p>
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-      {methods.map((m) => (
-        <Button key={m} className="w-full py-4" variant="secondary">
-          {m}
-        </Button>
-      ))}
+      {methods.map(({ id, name }) => {
+        const isActive = id === selected
+        return (
+          <Button
+            key={id}
+            variant="outline"
+            onClick={() => setSelected(id)}
+            className={`
+              w-full py-4 border transition-colors duration-200
+              ${isActive
+                ? 'selected'
+                : 'border-gray-600 text-gray-200 hover:border-blue-500 hover:text-blue-500'
+              }
+            `}
+          >
+            {name}
+          </Button>
+        )
+      })}
     </div>
-  );
+  )
 }
 
 function CardForm({ onPaid }) {

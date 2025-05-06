@@ -31,6 +31,8 @@ class MerchantContracts(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name='Мерчант')
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name='Биржа')
+
+    #bank ,  direction give_away, currency, bank
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name='Направление')
     fee = models.FloatField(default=.00, verbose_name='Комиссия')
     min_amount = models.FloatField(default=.00, verbose_name='Минимальная сумма')
