@@ -357,7 +357,6 @@ class OrderHistoryView(APIView):
 @authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def receive_order_status(request):
-    txn_logger.info(f"Change order status: {request.data}")
     # TODO Нужно добавить универсальную интеграцию? Под разных трейдеров разные входящие ключи
     order_id = request.data.get("order_id") or request.data.get("InvId")
     status_value = request.data.get("status") or request.data.get("Status")
@@ -372,6 +371,7 @@ def receive_order_status(request):
         f"{order.incoming_amount}:{order_id}:{trader.user_account.api_key}".encode()
     ).hexdigest()
     if signature_calculated != signature:
+        txn_logger.warning(f"Error change order status: {request.data}")
         return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
 
     if status_value not in Orders.Status.values:
