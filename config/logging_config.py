@@ -86,6 +86,11 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": False,
         },
+        "FinanceApp": {
+            "handlers": ["file", "console"],
+            "level": "DEBUG",
+            "propagate": False,
+        },
         "transactions": {
             "handlers": ["txn_file", "console"],
             "level": "INFO",
