@@ -156,8 +156,8 @@ class Directions(models.Model):
     symbol = models.ForeignKey(Symbols, on_delete=models.CASCADE, verbose_name="Биржевой символ")
 
     class Meta:
-        verbose_name = "Направление обмена"
-        verbose_name_plural = "Направления обмена"
+        verbose_name = "Направление"
+        verbose_name_plural = "Направления"
 
     def __str__(self):
         return f"{self.give_away.name} 🡆 {self.receive.name}"

@@ -76,7 +76,7 @@ services:
       - ./static:/app/static
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
-      - ./var/logs:/var/logs
+      - ./var/logs:/app/var/logs
     environment:
       - LOG_DIR=./var/logs
     networks:
