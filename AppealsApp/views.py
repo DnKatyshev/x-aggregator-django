@@ -28,6 +28,7 @@ class AppealsViewset(viewsets.ViewSet):
                 "order": openapi.Schema(type=openapi.TYPE_STRING, description="Order ID"),
                 "sum": openapi.Schema(type=openapi.TYPE_INTEGER, description="sum of appeal"),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature for validation"),
+                "merchant_id": openapi.Schema(type=openapi.TYPE_STRING, description="merchant_id"),
                 "is_repeat_payment": openapi.Schema(type=openapi.TYPE_STRING, description="appeal for second payment to old requisites"),
             },
         ),
@@ -38,28 +39,26 @@ class AppealsViewset(viewsets.ViewSet):
         signature formula:
         apikey:order_id:sum
         """
-        if not (
-            request.user.groups.filter(name="Мерчант").exists()
-            or request.user.groups.filter(name="Трейдер (Платформа)").exists()
-            or request.user.is_staff
-        ):
-            raise ValidationError("You must be a merchant to create appeals")
-
         order_id = request.data.get("order")
-
         order = Orders.objects.filter(id=order_id).first()
         if order is None:
             return Response({"error": "There is no such order."}, status=status.HTTP_400_BAD_REQUEST)
+        merchant_id = request.data.get("merchant_id")
+        if merchant_id is None:
+            raise ValidationError("no merchant_id in your request")
+        merchant = Merchant.objects.filter(id=merchant_id).first()
+        if merchant is None:
+            raise ValidationError("Such merchant doesnt exist")
 
         if Appeal.objects.filter(order_id=order_id, status=Appeal.Status.PENDING).exists():
             return Response({"error": "There is already a pending appeal for this order."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if get_create_appeal_signature(request.user.api_key, order_id, request.data.get("sum")) != request.data.get("signature"):
+        if get_create_appeal_signature(merchant.user_account.api_key, order_id, request.data.get("sum")) != request.data.get("signature"):
             return Response({"error": "wrong signature"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = AppealSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(user=request.user, order=order)
+        serializer.save(user=merchant.user_account, order=order)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @swagger_auto_schema(
