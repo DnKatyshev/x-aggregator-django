@@ -6,7 +6,7 @@ from django.conf import settings
 
 class FileSerializer(serializers.ModelSerializer):
     file_url = serializers.SerializerMethodField()
-    signature = serializers.CharField(required=True)
+    signature = serializers.CharField(required=True, write_only=True)
 
     class Meta:
         model = File
@@ -35,7 +35,7 @@ class AppealSerializer(serializers.ModelSerializer):
     files = FileSerializer(many=True, read_only=True)
     order = serializers.SerializerMethodField()
     user = serializers.SerializerMethodField()
-    signature = serializers.CharField(required=True)
+    signature = serializers.CharField(required=True, write_only=True)
 
     class Meta:
         model = Appeal

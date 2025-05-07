@@ -26,6 +26,7 @@ class Trader(models.Model):
 
     address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
     address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
+    callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
 
     class Meta:
         verbose_name = "Трейдер"

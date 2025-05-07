@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "OwnerApp",
     "utils",
     "drf_yasg",
+    "bot",
 ]
 
 MIDDLEWARE = [
@@ -150,3 +151,5 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
 URL_SMI = os.getenv("URL_SMI", "http://localhost:9000/")
+
+BOT_TOKEN = os.getenv("BOT_TOKEN")

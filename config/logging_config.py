@@ -19,6 +19,7 @@ class TransactionTimingFilter(Filter):
             record.duration = "n/a"
         return True
 
+
 LOG_DIR = os.path.join(BASE_DIR, "var", "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
 

@@ -34,7 +34,7 @@ class TraderAdmin(admin.ModelAdmin):
         ),
         (
             "Callbacks",
-            {"fields": ("address_sent", "address_received"), "classes": ("collapse",)},
+            {"fields": ("address_sent", "address_received", "callback_appeal"), "classes": ("collapse",)},
         ),
         ("Временные метки", {"fields": ("created_at", "updated_at")}),
     )
