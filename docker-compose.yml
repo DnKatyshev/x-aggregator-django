@@ -83,6 +83,20 @@ services:
       - app-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
+  
+  bot:
+    build: .
+    command: python manage.py runbot
+    env_file:
+      - important/.env
+    volumes:
+      - ./static:/app/static
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+      - ./var/logs:/var/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   celery-worker:
     build: .

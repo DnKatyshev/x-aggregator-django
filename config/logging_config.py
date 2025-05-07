@@ -19,6 +19,7 @@ class TransactionTimingFilter(Filter):
             record.duration = "n/a"
         return True
 
+
 LOG_DIR = os.path.join(BASE_DIR, "var", "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
 
@@ -94,7 +95,10 @@ LOGGING = {
         "transactions": {
             "handlers": ["txn_file", "console"],
             "level": "INFO",
-            "propagate": False,
         },
+    },
+    "root": {
+        "handlers": ["console", "file"],
+        "level": "DEBUG",
     },
 }
