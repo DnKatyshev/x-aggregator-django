@@ -367,10 +367,11 @@ def receive_order_status(request):
     order = get_object_or_404(Orders, id=order_id)
     trader = order.trader
 
-    signature_calculated = hashlib.sha256(f"{order.incoming_amount}:{order_id}:{trader.user_account.api_key}".encode()).hexdigest()
+    signature_calculated = hashlib.sha256(
+        f"{order.incoming_amount:.2f}:{order.id}:{trader.user_account.api_key}".encode()
+    ).hexdigest()
     if signature_calculated != signature:
         txn_logger.warning(f"Error change order status: {request.data}")
-        logger.warning(f"Error change order status: {request.data}")
         return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
 
     if status_value not in Orders.Status.values:
