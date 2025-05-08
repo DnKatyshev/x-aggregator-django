@@ -20,19 +20,17 @@ schema_view = get_schema_view(
 )
 
 
-urlpatterns = [
-    path("admin/", custom_admin_site.urls),
+api_patterns = [
     path("order/", include("FinanceApp.urls")),
-    # path("trader/", include("TraderApp.urls")),
-    path(
-        "swagger/",
-        schema_view.with_ui("swagger", cache_timeout=0),
-        name="schema-swagger-ui",
-    ),
-    path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
     path("appeals/", include("AppealsApp.urls")),
 ]
 
+urlpatterns = [
+    path("api/", include(api_patterns)),
+    path("swagger/", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui"),
+    path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
+    path("admin/", custom_admin_site.urls),
+]
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
