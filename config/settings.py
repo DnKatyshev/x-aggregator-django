@@ -10,7 +10,7 @@ load_dotenv(BASE_DIR / "important/.env")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
-ENV_TYPE = os.getenv("ENV_TYPE", "Production")
+ENV_TYPE = os.getenv("ENV_TYPE", "production")
 
 ALLOWED_HOSTS = ["*"]
 
