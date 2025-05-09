@@ -25,10 +25,10 @@ class AppealsViewset(viewsets.ViewSet):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                "order": openapi.Schema(type=openapi.TYPE_STRING, description="Order ID"),
+                "order_id": openapi.Schema(type=openapi.TYPE_STRING, description="Order ID"),
                 "sum": openapi.Schema(type=openapi.TYPE_INTEGER, description="sum of appeal"),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature for validation"),
-                "merchant_id": openapi.Schema(type=openapi.TYPE_STRING, description="merchant_id"),
+                "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="merchant"),
                 "is_repeat_payment": openapi.Schema(type=openapi.TYPE_STRING, description="appeal for second payment to old requisites"),
             },
         ),
@@ -39,11 +39,11 @@ class AppealsViewset(viewsets.ViewSet):
         signature formula:
         apikey:order_id:sum
         """
-        order_id = request.data.get("order")
+        order_id = request.data.get("order_id")
         order = Orders.objects.filter(id=order_id).first()
         if order is None:
             return Response({"error": "There is no such order."}, status=status.HTTP_400_BAD_REQUEST)
-        merchant_id = request.data.get("merchant_id")
+        merchant_id = request.data.get("merchant")
         if merchant_id is None:
             raise ValidationError("no merchant_id in your request")
         merchant = Merchant.objects.filter(id=merchant_id).first()
@@ -71,7 +71,7 @@ class AppealsViewset(viewsets.ViewSet):
             type=openapi.TYPE_OBJECT,
             properties={
                 "appeal_id": openapi.Schema(type=openapi.TYPE_STRING, description="appeal_id"),
-                "merchant_id": openapi.Schema(type=openapi.TYPE_STRING, description="merchant_id"),
+                "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="merchant"),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
             },
         ),
@@ -84,7 +84,7 @@ class AppealsViewset(viewsets.ViewSet):
         apikey:order_id:appeal_id
         """
         appeal_id = request.data.get("appeal_id")
-        merchant_id = request.data.get("merchant_id")
+        merchant_id = request.data.get("merchant")
         if appeal_id is None:
             raise ValidationError("no appeal_id in your request")
         if merchant_id is None:
@@ -121,7 +121,7 @@ class AppealsViewset(viewsets.ViewSet):
                 "side": openapi.Schema(type=openapi.TYPE_STRING, description="side of appeal - merchant|trader "),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
                 "appeal_id": openapi.Schema(type=openapi.TYPE_STRING, description="appeal_id"),
-                "merchant_id": openapi.Schema(type=openapi.TYPE_STRING, description="merchant_id"),
+                "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="merchant"),
             },
         ),
         responses={201: "File successfully added", 400: "Bad Request"},
@@ -134,7 +134,7 @@ class AppealsViewset(viewsets.ViewSet):
 
         """
         appeal_id = request.data.get("appeal_id")
-        merchant_id = request.data.get("merchant_id")
+        merchant_id = request.data.get("merchant")
         if appeal_id is None:
             raise ValidationError("no appeal_id in your request")
         if merchant_id is None:
