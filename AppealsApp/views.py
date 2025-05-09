@@ -29,7 +29,7 @@ class AppealsViewset(viewsets.ViewSet):
                 "sum": openapi.Schema(type=openapi.TYPE_INTEGER, description="sum of appeal"),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature for validation"),
                 "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="merchant"),
-                "is_repeat_payment": openapi.Schema(type=openapi.TYPE_STRING, description="appeal for second payment to old requisites"),
+                "is_repeat_payment": openapi.Schema(type=openapi.TYPE_BOOLEAN, description="appeal for second payment to old requisites"),
             },
         ),
         responses={201: AppealSerializer, 400: "Bad Request"},
