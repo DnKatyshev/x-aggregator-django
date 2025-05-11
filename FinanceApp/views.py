@@ -354,10 +354,12 @@ class OrderHistoryView(APIView):
     tags=["Orders"],
 )
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication, TokenAuthentication])
-@permission_classes([IsAuthenticated])
+# @authentication_classes([SessionAuthentication, TokenAuthentication])
+# @permission_classes([IsAuthenticated])
 def receive_order_status(request):
     # TODO Нужно добавить универсальную интеграцию? Под разных трейдеров разные входящие ключи
+    # Ответ от X-payments
+    # {"InvId":"682661da-e0e0-48f0-b34e-c9d1437e3bf2","OutSum":"2950.00","FactSum":"2950.00","Status":"completed","Fee":"0.3515","SignatureValue":"980817a8069ebc47284507cd3eb7447f1d498b821df1b52f19ae66b3ce7dbba5","PaymentMethod":"any-bank"}
     order_id = request.data.get("order_id") or request.data.get("InvId")
     status_value = request.data.get("status") or request.data.get("Status")
     signature = request.data.get("signature") or request.data.get("SignatureValue")
