@@ -262,7 +262,14 @@ class OrdersAdmin(admin.ModelAdmin):
             return qs.filter(merchant__user_account=request.user)
         return qs
 
-    export_fields = ("id", "merchant", "trader", "country", "status", "created_at",)
+    export_fields = (
+        "id",
+        "merchant",
+        "trader",
+        "country",
+        "status",
+        "created_at",
+    )
     export_headers = {}
 
     def get_urls(self):
@@ -301,7 +308,7 @@ class OrdersAdmin(admin.ModelAdmin):
 
         def sanitize(value):
             s = str(value)
-            if s and s[0] in ('=', '+', '-', '@'):
+            if s and s[0] in ("=", "+", "-", "@"):
                 return "'" + s  # простая защита от CSV-инъекций
             return s
 

@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('TraderApp', '0003_trader_callback_appeal'),
+        ("TraderApp", "0003_trader_callback_appeal"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='trader',
-            name='api_platform',
-            field=models.CharField(blank=True, max_length=255, null=True, verbose_name='API Трейдера (Платформы)'),
+            model_name="trader",
+            name="api_platform",
+            field=models.CharField(blank=True, max_length=255, null=True, verbose_name="API Трейдера (Платформы)"),
         ),
     ]

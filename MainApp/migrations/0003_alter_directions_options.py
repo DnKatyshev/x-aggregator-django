@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('MainApp', '0002_alter_stockmarkets_options_alter_stockmarkets_logo_and_more'),
+        ("MainApp", "0002_alter_stockmarkets_options_alter_stockmarkets_logo_and_more"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='directions',
-            options={'verbose_name': 'Направление', 'verbose_name_plural': 'Направления'},
+            name="directions",
+            options={"verbose_name": "Направление", "verbose_name_plural": "Направления"},
         ),
     ]
