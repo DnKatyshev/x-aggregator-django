@@ -362,6 +362,7 @@ def receive_order_status(request):
     # {"InvId":"682661da-e0e0-48f0-b34e-c9d1437e3bf2","OutSum":"2950.00","FactSum":"2950.00","Status":"completed","Fee":"0.3515","SignatureValue":"980817a8069ebc47284507cd3eb7447f1d498b821df1b52f19ae66b3ce7dbba5","PaymentMethod":"any-bank"}
     order_id = request.data.get("order_id") or request.data.get("InvId")
     status_value = request.data.get("status") or request.data.get("Status")
+    status_value = "confirmed" if status_value == "completed" else status_value
     signature = request.data.get("signature") or request.data.get("SignatureValue")
     if not order_id or not status_value or not signature:
         return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
