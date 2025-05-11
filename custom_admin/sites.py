@@ -25,7 +25,7 @@ class AdminSite(admin.AdminSite):
     def login(self, request, *args, **kwargs):
         if request.method != "POST":
             return super().login(request, *args, **kwargs)
-        if settings.ENV_TYPE == "Production":
+        if settings.ENV_TYPE == "production":
             username = request.POST.get("username")
             two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user__username=username).first()
 
@@ -44,7 +44,7 @@ class AdminSite(admin.AdminSite):
         if not has_perm:
             return has_perm
 
-        if settings.ENV_TYPE == "Production":
+        if settings.ENV_TYPE == "production":
             two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user=request.user).first()
 
             allowed_paths = [reverse("admin:confirm-2fa"), reverse("admin:setup-2fa")]
