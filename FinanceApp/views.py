@@ -365,11 +365,9 @@ def receive_order_status(request):
         return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
     order = get_object_or_404(Orders, id=order_id)
-    trader = order.trader
+    api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
 
-    signature_calculated = hashlib.sha256(
-        f"{order.incoming_amount:.2f}:{order.id}:{trader.user_account.api_key}".encode()
-    ).hexdigest()
+    signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
     if signature_calculated != signature:
         txn_logger.warning(f"Error change order status: {request.data}")
         return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)

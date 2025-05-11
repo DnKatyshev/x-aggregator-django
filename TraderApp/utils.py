@@ -1,12 +1,14 @@
 import hashlib
 
 from FinanceApp.models import Orders
+from TraderApp.models import Trader
 
 
 class XPayments:
-    id_xp = "512"
-    login = "GOATX"
-    api_key = "nkAXFTJJy1TtZOJDo0aBMcsDUmvzXOSv"
+    def __init__(self):
+        self.id_xp = "512"
+        self.login = "GOATX"
+        self.api_key = Trader.objects.get(title='XPayments').api_platform  # "nkAXFTJJy1TtZOJDo0aBMcsDUmvzXOSv"
 
     def create_order(self, order: Orders) -> dict:
         data = {
