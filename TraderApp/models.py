@@ -17,16 +17,19 @@ class Trader(models.Model):
     )
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     is_active = models.BooleanField(default=True, verbose_name="Активен?")
+
     balance = models.FloatField(default=0.00, verbose_name="Баланс трейдера в USDT")
     frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс трейдера")
     state_balance = models.FloatField(default=0.00, verbose_name="Страховой баланс трейдера")
     reward = models.FloatField(default=0.00, verbose_name="Вознаграждение трейдера")
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
     address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
     callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
+    api_platform = models.CharField(max_length=255, blank=True, null=True, verbose_name="API Трейдера (Платформы)")
 
     class Meta:
         verbose_name = "Трейдер"

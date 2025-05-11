@@ -1,9 +1,14 @@
 import base64
+import csv
 import io
 import qrcode
 
 from django.contrib import admin
+from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.http import HttpResponse
+from django.urls import path
+from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
@@ -256,6 +261,73 @@ class OrdersAdmin(admin.ModelAdmin):
         elif request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(merchant__user_account=request.user)
         return qs
+
+    export_fields = (
+        "id",
+        "merchant",
+        "trader",
+        "country",
+        "status",
+        "created_at",
+    )
+    export_headers = {}
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                "export-csv/",
+                self.admin_site.admin_view(self.export_csv),
+                name="orders_export_csv",
+            ),
+        ]
+        return custom_urls + urls
+
+    def export_csv(self, request):
+        """
+        Генерируем CSV по тем же фильтрам/поиску, что и ChangeList.
+        """
+        cl = self.get_changelist_instance(request)
+        qs = cl.get_queryset(request)
+        now = timezone.localtime().strftime("%Y%m%d_%H%M%S")
+        filename = f"orders_{now}.csv"
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        writer = csv.writer(response)
+        headers = []
+        for name in self.export_fields:
+            if name in self.export_headers:
+                headers.append(self.export_headers[name])
+            elif hasattr(self, name):
+                hdr = getattr(self, name).short_description or name
+                headers.append(hdr)
+            else:
+                field = self.model._meta.get_field(name)
+                headers.append(field.verbose_name)
+        writer.writerow(headers)
+
+        def sanitize(value):
+            s = str(value)
+            if s and s[0] in ("=", "+", "-", "@"):
+                return "'" + s  # простая защита от CSV-инъекций
+            return s
+
+        for obj in qs.iterator():
+            row = []
+            for name in self.export_fields:
+                if hasattr(self, name):
+                    val = getattr(self, name)(obj)
+                else:
+                    val = getattr(obj, name)
+                row.append(sanitize(val))
+            writer.writerow(row)
+        return response
+
+    def changelist_view(self, request, extra_context=None):
+        if extra_context is None:
+            extra_context = {}
+        extra_context["export_url"] = "export-csv/"
+        return super().changelist_view(request, extra_context=extra_context)
 
 
 @admin.register(Deposit, site=custom_admin_site)
