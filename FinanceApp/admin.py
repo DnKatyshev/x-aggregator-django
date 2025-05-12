@@ -30,9 +30,9 @@ class AppealInline(admin.TabularInline):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
+        if request.user.groups.filter(name__in=[UserGroup.Groups.ADMIN, UserGroup.Groups.SUPPORT]).exists():
             return qs
-        elif request.user.groups.filter(name="Трейдер (Платформа)").exists() or request.user.groups.filter(name="Мерчант").exists():
+        elif request.user.groups.filter(name__in=[UserGroup.Groups.PLATFORM, UserGroup.Groups.MERCHANT]).exists():
             return qs.filter(user=request.user)
         return qs
 
@@ -163,7 +163,7 @@ class OrdersAdmin(admin.ModelAdmin):
             f"{commision} {obj.direction.receive.asset.readable}",
         )
 
-    comm_trader.short_description = "Комиссия трейдера"
+    comm_trader.short_description = "Комиссия платежки/провайдера"
     comm_trader.admin_order_field = "commission_trader"
 
     def outgoing_merch(self, obj):
@@ -254,11 +254,11 @@ class OrdersAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.groups.filter(name__in=["Администратор", "Support"]).exists():
+        if request.user.groups.filter(name__in=[UserGroup.Groups.ADMIN, UserGroup.Groups.SUPPORT]).exists():
             return qs
-        elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
+        elif request.user.groups.filter(name=UserGroup.Groups.PLATFORM).exists():
             return qs.filter(trader__user_account=request.user)
-        elif request.user.groups.filter(name="Мерчант").exists():
+        elif request.user.groups.filter(name=UserGroup.Groups.MERCHANT).exists():
             return qs.filter(merchant__user_account=request.user)
         return qs
 
