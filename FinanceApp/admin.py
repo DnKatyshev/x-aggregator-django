@@ -7,7 +7,7 @@ from django.contrib import admin
 from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.http import HttpResponse
-from django.urls import path
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -262,15 +262,39 @@ class OrdersAdmin(admin.ModelAdmin):
             return qs.filter(merchant__user_account=request.user)
         return qs
 
-    export_fields = (
-        "id",
-        "merchant",
-        "trader",
-        "country",
-        "status",
-        "created_at",
-    )
     export_headers = {}
+
+    def get_export_fields(self, request):
+        if request.user.groups.filter(name__in=[UserGroup.Groups.ADMIN, UserGroup.Groups.OWNER]).exists():
+            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", "merchant", 'merch_percent', "outgoing_amount", "commission", "trader", 'trader_percent', 'commission_trader', 'agent_percent', 'commission_agent', 'owner_percent', 'commission_owner', 'requisite__card_number', 'requisite__fio', 'requisite__phone_number')
+        elif request.user.groups.filter(name__in=[UserGroup.Groups.MERCHANT]).exists():
+            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", "merchant", 'merch_percent', "outgoing_amount", "commission", 'requisite__card_number', 'requisite__fio', 'requisite__phone_number')
+        elif request.user.groups.filter(name__in=[UserGroup.Groups.PLATFORM]).exists():
+            return ("id", 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", "trader", 'trader_percent', 'commission_trader', 'requisite__card_number', 'requisite__fio', 'requisite__phone_number')
+        elif request.user.groups.filter(name__in=[UserGroup.Groups.REFERRAL]).exists():
+            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", 'agent_percent', 'commission_agent')
+        else:
+            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount")
+
+    def merch_percent(self, obj):
+        return round((1 - (obj.incoming_amount - (obj.commission / obj.rate)) / obj.incoming_amount) * 100, 4)
+
+    merch_percent.short_description = "% комиссии мерчанта"
+
+    def trader_percent(self, obj):
+        return round((1 - (obj.incoming_amount - (obj.commission_trader / obj.rate)) / obj.incoming_amount) * 100, 4)
+
+    trader_percent.short_description = "% комиссии платежки/провайдера"
+
+    def agent_percent(self, obj):
+        return round((1 - (obj.incoming_amount - (obj.commission_agent / obj.rate)) / obj.incoming_amount) * 100, 4)
+
+    agent_percent.short_description = "% комиссии агента"
+
+    def owner_percent(self, obj):
+        return round((1 - (obj.incoming_amount - (obj.commission_owner / obj.rate)) / obj.incoming_amount) * 100, 4)
+
+    owner_percent.short_description = "% комиссии агента"
 
     def get_urls(self):
         urls = super().get_urls()
@@ -294,40 +318,51 @@ class OrdersAdmin(admin.ModelAdmin):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         writer = csv.writer(response)
-        headers = []
-        for name in self.export_fields:
-            if name in self.export_headers:
-                headers.append(self.export_headers[name])
-            elif hasattr(self, name):
-                hdr = getattr(self, name).short_description or name
-                headers.append(hdr)
-            else:
-                field = self.model._meta.get_field(name)
-                headers.append(field.verbose_name)
-        writer.writerow(headers)
+        fields = self.get_export_fields(request)
+        writer.writerow([self._get_export_header(n) for n in fields])
 
-        def sanitize(value):
-            s = str(value)
-            if s and s[0] in ("=", "+", "-", "@"):
-                return "'" + s  # простая защита от CSV-инъекций
-            return s
+        def sanitize(val):
+            s = str(val)
+            return ("'" + s) if s and s[0] in ("=", "+", "-", "@") else s
 
         for obj in qs.iterator():
-            row = []
-            for name in self.export_fields:
-                if hasattr(self, name):
-                    val = getattr(self, name)(obj)
-                else:
-                    val = getattr(obj, name)
-                row.append(sanitize(val))
-            writer.writerow(row)
+            writer.writerow([sanitize(self._get_export_value(obj, n)) for n in fields])
         return response
 
     def changelist_view(self, request, extra_context=None):
         if extra_context is None:
             extra_context = {}
-        extra_context["export_url"] = "export-csv/"
+        export_url = reverse("admin:orders_export_csv", current_app=self.admin_site.name)
+        query = request.GET.urlencode()
+        extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
         return super().changelist_view(request, extra_context=extra_context)
+
+    def _get_export_value(self, obj, name):
+        if hasattr(self, name) and callable(getattr(self, name)):
+            return getattr(self, name)(obj)
+        if "__" in name:
+            val = obj
+            for part in name.split("__"):
+                val = getattr(val, part, None)
+                if val is None:
+                    return None
+            return val
+        return getattr(obj, name, None)
+
+    def _get_export_header(self, name):
+        if name in self.export_headers:
+            return self.export_headers[name]
+        if hasattr(self, name) and callable(getattr(self, name)):
+            return getattr(self, name).short_description or name
+        if "__" in name:
+            model = self.model
+            parts = name.split("__")
+            for part in parts[:-1]:
+                model = model._meta.get_field(part).related_model
+            field = model._meta.get_field(parts[-1])
+        else:
+            field = self.model._meta.get_field(name)
+        return field.verbose_name
 
 
 @admin.register(Deposit, site=custom_admin_site)
