@@ -8,8 +8,8 @@ from django.conf import settings
 
 
 class AdminSite(admin.AdminSite):
-    site_header = "X-aggregator"
-    site_title = "X-aggregator"
+    site_header = "GOATX"
+    site_title = "GOATX"
     index_title = "Главная"
 
     def get_urls(self):

@@ -101,3 +101,36 @@ class CalcCourse:
             "outgoing": outgoing,
             "abs_fee": abs_fee,
         }
+
+    def get_all_fee(self, direction: Directions, incoming: float, stock_market, merchant_fee_percent=0.0, trader_fee_percent=0.0, agent_fee_percent=0.0) -> dict:
+        """
+        Метод рассчитывает все комиссии
+        :param direction:
+        :param incoming:
+        :param stock_market:
+        :param merchant_fee_percent:
+        :param trader_fee_percent:
+        :param agent_fee_percent:
+        :return: outgoing, abs_fee, trader_fee, agent_fee, owner_fee, sm_course, sm
+        """
+        symbol = direction.symbol
+        course_dict = SMIService().get_course(symbol=symbol, stock_market=stock_market)[0]
+        if not course_dict:
+            logger.warning(f"Не удалось получить курс {direction.symbol} в бирже {stock_market}")
+            raise
+        outgoing, abs_fee = self._basic_calc(course_dict.get("course"), incoming, merchant_fee_percent,
+                                             course_dict.get("calculated"))
+        _, trader_fee = self._basic_calc(course_dict.get("course"), incoming, trader_fee_percent,
+                                         course_dict.get("calculated"))
+        _, agent_fee = self._basic_calc(course_dict.get("course"), incoming, agent_fee_percent,
+                                        course_dict.get("calculated"))
+        owner_fee = abs_fee - trader_fee - agent_fee
+        return {
+            "outgoing": outgoing,
+            "abs_fee": abs_fee,
+            "trader_fee": trader_fee,
+            "agent_fee": agent_fee,
+            "owner_fee": owner_fee,
+            "sm_course": course_dict.get("course"),
+            "sm": course_dict.get("stock_market"),
+        }

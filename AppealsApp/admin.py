@@ -68,7 +68,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "expiration_datetime",
         "is_repeat_payment",
     ]
-    list_filter = ["status", "order", "sum", "user"]
+    list_filter = ["status", "user"]
     search_fields = [
         "id",
         "order__id",

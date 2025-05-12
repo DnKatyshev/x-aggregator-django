@@ -22,15 +22,15 @@ from .models import Orders
 from .serializers import OrdersSerializer, BasicOrdersSerializer
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import api_view
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
 
 # Список кошельков для пополнения
-WALLET_LIST = ["TETHER_TRON_WALLET_1", "TETHER_TRON_WALLET_2", "TETHER_TRON_WALLET_3"]
+WALLET_LIST = [
+    "THqonBiQzdfKAhZbeBJKLnuB3kaQSNYGJM",
+]
 
 
 class DepositCreateView(View):
@@ -354,8 +354,6 @@ class OrderHistoryView(APIView):
     tags=["Orders"],
 )
 @api_view(["POST"])
-# @authentication_classes([SessionAuthentication, TokenAuthentication])
-# @permission_classes([IsAuthenticated])
 def receive_order_status(request):
     # TODO Нужно добавить универсальную интеграцию? Под разных трейдеров разные входящие ключи
     # Ответ от X-payments
