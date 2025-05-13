@@ -2,6 +2,6 @@ from django.apps import AppConfig
 
 
 class UsersappConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'UsersApp'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "UsersApp"
     verbose_name = "🛠 Пользователи и группы"

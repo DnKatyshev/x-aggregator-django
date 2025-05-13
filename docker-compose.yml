@@ -1,4 +1,23 @@
 services:
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./ssl:/etc/ssl
+      - /etc/letsencrypt/live/goatx.me:/etc/letsencrypt/live/goatx.me:ro
+      - /etc/letsencrypt/archive/goatx.me:/etc/letsencrypt/archive/goatx.me:ro
+      - ./staticfiles:/app/staticfiles
+      - ./media:/app/media
+      - ./var/logs:/var/logs
+    networks:
+      - app-network
+    depends_on:
+      - web
+
   redis:
     image: redis:alpine
     restart: unless-stopped
@@ -48,8 +67,6 @@ services:
       && python manage.py migrate
       && uvicorn config.asgi:application \
       --host 0.0.0.0 --port 8000 --workers 3"
-    ports:
-      - "8000:8000"
     depends_on:
       redis:
         condition: service_healthy
@@ -59,11 +76,27 @@ services:
       - ./static:/app/static
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
-      - ./var/logs:/var/logs
+      - ./var/logs:/app/var/logs
     environment:
-      - LOG_DIR=/var/logs
+      - LOG_DIR=./var/logs
     networks:
       - app-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  
+  bot:
+    build: .
+    command: python manage.py runbot
+    env_file:
+      - important/.env
+    volumes:
+      - ./static:/app/static
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+      - ./var/logs:/var/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   celery-worker:
     build: .
@@ -76,7 +109,7 @@ services:
       - postgres
       - web
     volumes:
-      - logs:/var/logs/celery
+      - ./var/logs:/var/logs/celery
     networks:
       - app-network
 
@@ -91,7 +124,7 @@ services:
       - postgres
       - web
     volumes:
-      - logs:/var/logs/celery
+      - ./var/logs:/var/logs/celery
     networks:
       - app-network
 

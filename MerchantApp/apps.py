@@ -2,6 +2,6 @@ from django.apps import AppConfig
 
 
 class MerchantappConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'MerchantApp'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "MerchantApp"
     verbose_name = "💱 Мерчанты"

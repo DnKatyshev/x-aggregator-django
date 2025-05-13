@@ -13,12 +13,14 @@ from utils.tron_service import check_wallet_deposit
 
 logger = logging.getLogger(__name__)
 
+
 def is_valid_tron_address(addr: str) -> bool:
     """
     Простая валидация Tron‑адреса через regex.
     Tron‑адреса в Base58 начинаются с 'T' и имеют длину 34 символа.
     """
-    return bool(re.match(r'^T[1-9A-HJ-NP-Za-km-z]{33}$', addr))
+    return bool(re.match(r"^T[1-9A-HJ-NP-Za-km-z]{33}$", addr))
+
 
 @shared_task
 def check_deposit_payment_for_deposit(deposit_id):
@@ -34,13 +36,13 @@ def check_deposit_payment_for_deposit(deposit_id):
 
     # Проверяем валидность адреса — чтобы не сканить час, если он неверный
     if not is_valid_tron_address(deposit.wallet_address):
-        deposit.status = 'invalid_address'
-        deposit.save(update_fields=['status'])
+        deposit.status = "invalid_address"
+        deposit.save(update_fields=["status"])
         print(f"Депозит ID {deposit_id} помечен как неверный адрес: {deposit.wallet_address}")
         return
-    
+
     # Если депозит уже оплачен, задача завершается.
-    if deposit.status == 'paid':
+    if deposit.status == "paid":
         return
 
     # Проверяем, не истёк ли срок ожидания
@@ -61,10 +63,11 @@ def check_deposit_payment_for_deposit(deposit_id):
         # Если пополнения нет, повторно вызываем задачу через 60 секунд.
         check_deposit_payment_for_deposit.apply_async((deposit_id,), countdown=60)
 
+
 @shared_task(bind=True)
 def check_deposit_task(self, deposit_id):
     try:
-        deposit = Deposit.objects.select_related('trader').get(id=deposit_id)
+        deposit = Deposit.objects.select_related("trader").get(id=deposit_id)
         if deposit.status:
             return
         funds_arrived = check_wallet_deposit(deposit.target_wallet, deposit.amount, deposit.created_at)

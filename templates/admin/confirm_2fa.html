@@ -1,0 +1,26 @@
+{% extends "admin/login.html" %}
+
+{% block content %}
+  {% if form.non_field_errors %}
+    {% for error in form.non_field_errors %}
+      <p class="errornote">
+	{{ error }}
+      </p>
+    {% endfor %}
+  {% endif %}
+
+  <form action="" method="post">
+    {% csrf_token %}
+
+    <div class="form-row" style="display: flex; flex-direction: column; justify-content: center; margin: 0 auto; text-align: center; font-size: 20px; gap: 20px;">
+      {{ form.otp.errors }}
+      Одноразовый код подтверждения
+      
+       {{ form.otp }}
+    </div>
+
+    <div class="submit-row">
+      <input type="submit" value="Submit">
+    </div>
+  </form>
+{% endblock %}

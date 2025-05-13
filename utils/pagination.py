@@ -3,6 +3,6 @@ from rest_framework.pagination import PageNumberPagination
 
 class CustomPagination(PageNumberPagination):
     page_size = 20
-    page_size_query_param = 'limit'
+    page_size_query_param = "limit"
     max_page_size = 200
-    last_page_strings = ('last',)
+    last_page_strings = ("last",)

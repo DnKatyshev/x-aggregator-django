@@ -6,17 +6,9 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-
-from utils.authentication import APIKeyAuthentication
-import httpx
 from asgiref.sync import sync_to_async
-import asyncio
-from django.shortcuts import get_object_or_404
-from FinanceApp.models import Orders
 
-from .models import TraderDetails, TraderContract, Directions, Trader
+from .models import TraderDetails
 from .serializer import TraderDetailsSerializer
 
 logger = logging.getLogger(__name__)
@@ -42,7 +34,7 @@ class TraderDetailsViewSet(viewsets.ViewSet):
 
     @swagger_auto_schema(
         request_body=TraderDetailsSerializer(many=True),
-        responses={200: "Ответ содержит списки добавленных и не сохранённых реквизитов"}
+        responses={200: "Ответ содержит списки добавленных и не сохранённых реквизитов"},
     )
     async def update(self, request):
         """
@@ -61,11 +53,11 @@ class TraderDetailsViewSet(viewsets.ViewSet):
 
         # Получаем ранее активные
         old_qs = self.get_queryset()
-        old_ids = list(old_qs.values_list('id', flat=True))
+        old_ids = list(old_qs.values_list("id", flat=True))
 
         with transaction.atomic():
             for item in payload:
-                serializer = TraderDetailsSerializer(data=item, context={'trader': trader})
+                serializer = TraderDetailsSerializer(data=item, context={"trader": trader})
                 if serializer.is_valid():
                     inst = serializer.save()
                     added.append(serializer.data)
@@ -74,32 +66,34 @@ class TraderDetailsViewSet(viewsets.ViewSet):
                     failed.append({"item": item, "error": serializer.errors})
 
             # Деактивируем старые, не вошедшие в новый список
-            TraderDetails.objects.filter(
-                trader=trader, is_details_active=True
-            ).exclude(id__in=new_ids).update(
-                is_details_active=False,
-                blocked_at=timezone.now()
+            TraderDetails.objects.filter(trader=trader, is_details_active=True).exclude(id__in=new_ids).update(
+                is_details_active=False, blocked_at=timezone.now()
             )
 
         return {"added": added, "failed": failed}
 
+
 @csrf_exempt
-def test_trader_details(request):   # TODO времено
+def test_trader_details(request):  # TODO времено
     """
     Всегда возвращает один и тот же набор реквизитов
     """
-    return JsonResponse({
-        "card_number": "1234 5678 9012 3456",
-        "fio": "Иванов Иван Иванович",
-        "phone_number": "+79001234567",
-    })
+    return JsonResponse(
+        {
+            "card_number": "1234 5678 9012 3456",
+            "fio": "Иванов Иван Иванович",
+            "phone_number": "+79001234567",
+        }
+    )
+
 
 @csrf_exempt
-def test_trader_order(request):     # TODO времено
+def test_trader_order(request):  # TODO времено
     """
     Всегда возвращает один и тот же ответ
     """
-    return JsonResponse({'message': 'Ok'})
+    return JsonResponse({"message": "Ok"})
+
 
 # @swagger_auto_schema(
 #     method='post',

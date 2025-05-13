@@ -31,7 +31,7 @@ def order_deadlines(order: Orders):
         revoke(order.trader_task_id, terminate=False)
     trader_result = handle_trader_timeout.apply_async((order.id,), eta=new_trader_eta)
     order.trader_task_id = trader_result.id
-    order.save(update_fields=['merchant_task_id', 'trader_task_id'])
+    order.save(update_fields=["merchant_task_id", "trader_task_id"])
 
 
 async def send_order_callback(url: str, data: dict):
@@ -56,7 +56,7 @@ async def check_deposit_payment(deposit_id: int):
     except Deposit.DoesNotExist:
         return
 
-    if deposit.status == 'paid':
+    if deposit.status == "paid":
         return
 
     timeout_time = timezone.now() - timezone.timedelta(hours=1)
@@ -65,16 +65,11 @@ async def check_deposit_payment(deposit_id: int):
         logger.info(f"Депозит ID {deposit_id} удалён — истёк таймаут")
         return
 
-    paid = await sync_to_async(check_wallet_deposit)(
-        deposit.wallet_address,
-        deposit.amount,
-        deposit.created_at
-    )
+    paid = await sync_to_async(check_wallet_deposit)(deposit.wallet_address, deposit.amount, deposit.created_at)
     if paid:
-        deposit.status = 'paid'
+        deposit.status = "paid"
         await sync_to_async(deposit.save)()
         logger.info(f"Депозит ID {deposit_id} отмечен как оплачен")
     else:
         await asyncio.sleep(10)
         await check_deposit_payment(deposit_id)
-

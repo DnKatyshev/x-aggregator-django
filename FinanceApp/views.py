@@ -1,4 +1,5 @@
 import json
+import logging
 import random
 import base64
 import io
@@ -21,17 +22,14 @@ from .models import Orders
 from .serializers import OrdersSerializer, BasicOrdersSerializer
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import api_view
 
-from .models import Orders
+logger = logging.getLogger(__name__)
+txn_logger = logging.getLogger("transactions")
 
 # Список кошельков для пополнения
 WALLET_LIST = [
-    'TETHER_TRON_WALLET_1',
-    'TETHER_TRON_WALLET_2',
-    'TETHER_TRON_WALLET_3'
+    "THqonBiQzdfKAhZbeBJKLnuB3kaQSNYGJM",
 ]
 
 
@@ -47,13 +45,15 @@ class DepositCreateView(View):
     def post(self, request, *args, **kwargs):
         try:
             data = json.loads(request.body)
-            trader_id = data.get('trader_id')
-            amount = data.get('amount')
-            deposit_type = data.get('deposit_type')
+            trader_id = data.get("trader_id")
+            amount = data.get("amount")
+            deposit_type = data.get("deposit_type")
 
             if not trader_id or amount is None or not deposit_type:
-                return JsonResponse({'status': 'error', 'message': 'Необходимые поля отсутствуют'},
-                                    status=status.HTTP_400_BAD_REQUEST)
+                return JsonResponse(
+                    {"status": "error", "message": "Необходимые поля отсутствуют"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             trader = get_object_or_404(Trader, pk=trader_id)
 
@@ -65,12 +65,17 @@ class DepositCreateView(View):
             exists = Deposit.objects.filter(
                 wallet_address=wallet_address,
                 amount=amount,
-                created_at__gte=one_hour_ago
+                created_at__gte=one_hour_ago,
             ).exists()
 
             if exists:
-                return JsonResponse({'status': 'error', 'message': 'Такой депозит уже существует. Подождите или измените сумму.'},
-                                    status=status.HTTP_400_BAD_REQUEST)
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "message": "Такой депозит уже существует. Подождите или измените сумму.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             # Создаем запись депозита
             deposit = Deposit.objects.create(
@@ -85,7 +90,7 @@ class DepositCreateView(View):
             qr = qrcode.QRCode(version=1, box_size=10, border=4)
             qr.add_data(wallet_address)
             qr.make(fit=True)
-            img = qr.make_image(fill_color='black', back_color='white')
+            img = qr.make_image(fill_color="black", back_color="white")
             buffer = io.BytesIO()
             img.save(buffer, format="PNG")
             qr_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
@@ -93,20 +98,27 @@ class DepositCreateView(View):
             # Запускаем задачу Celery для проверки поступления средств
             check_deposit_task.delay(str(deposit.id))
 
-            return JsonResponse({
-                'status': 'success',
-                'deposit_id': str(deposit.id),
-                'wallet_address': wallet_address,
-                'qr_code': qr_base64
-            }, status=status.HTTP_201_CREATED)
+            return JsonResponse(
+                {
+                    "status": "success",
+                    "deposit_id": str(deposit.id),
+                    "wallet_address": wallet_address,
+                    "qr_code": qr_base64,
+                },
+                status=status.HTTP_201_CREATED,
+            )
 
         except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return JsonResponse(
+                {"status": "error", "message": str(e)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 # ------------------------
 # Эндпоинты по заявкам
 # ------------------------
+
 
 # Эндпоинт для создания заявки
 class CreateOrderView(APIView):
@@ -121,39 +133,62 @@ class CreateOrderView(APIView):
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
-            required=['currency', 'merchant', 'invid', 'sum', 'bank', 'signature'],
+            required=["currency", "merchant", "invid", "sum", "bank", "signature"],
             properties={
-                'currency': openapi.Schema(type=openapi.TYPE_STRING, description='Валюта платежа, например, RUB'),
-                'merchant': openapi.Schema(type=openapi.TYPE_STRING, description='ID мерчанта'),
-                'invid': openapi.Schema(type=openapi.TYPE_STRING, description='Уникальный идентификатор заказа'),
-                'sum': openapi.Schema(type=openapi.TYPE_STRING, description='Сумма платежа'),
-                'bank': openapi.Schema(type=openapi.TYPE_STRING, description='Банк или выбранный платежный метод'),
-                'signature': openapi.Schema(type=openapi.TYPE_STRING, description='SHA256 подпись для проверки подлинности'),
-                'operation': openapi.Schema(type=openapi.TYPE_STRING, description='Тип операции (Пополнение или Вывод)', default="Пополнение"),
-                'card': openapi.Schema(type=openapi.TYPE_STRING, description='Номер карты получателя (при Выводе)', default="")
-            }
+                "currency": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Валюта платежа, например, RUB",
+                ),
+                "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="ID мерчанта"),
+                "invid": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Уникальный идентификатор заказа",
+                ),
+                "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
+                "bank": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Банк или выбранный платежный метод",
+                ),
+                "signature": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="SHA256 подпись для проверки подлинности",
+                ),
+                "operation": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Тип операции (Пополнение или Вывод)",
+                    default="Пополнение",
+                ),
+                "card": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Номер карты получателя (при Выводе)",
+                    default="",
+                ),
+            },
         ),
         responses={
             201: openapi.Response(description="Заявка успешно создана"),
             400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
-            404: openapi.Response(description="Мерчант не найден")
+            404: openapi.Response(description="Мерчант не найден"),
         },
-        tags=["Orders"]
+        tags=["Orders"],
     )
     def post(self, request):
         data = request.data
 
         # Проверяем наличие необходимых полей
-        required_fields = ['currency', 'merchant', 'invid', 'sum', 'bank', 'signature']
+        required_fields = ["currency", "merchant", "invid", "sum", "bank", "signature"]
         for field in required_fields:
             if field not in data:
-                return Response({field: 'Обязательно для заполнения'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {field: "Обязательно для заполнения"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         # Получаем объект мерчанта
         try:
-            merchant = Merchant.objects.get(id=data['merchant'])
+            merchant = Merchant.objects.get(id=data["merchant"])
         except Merchant.DoesNotExist:
-            return Response({'merchant': 'Мерчант не найден'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"merchant": "Мерчант не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         # Получаем api_key и login
         api_key = merchant.user_account.api_key
@@ -161,29 +196,33 @@ class CreateOrderView(APIView):
 
         # Проверяем подпись
         signature_calculated = hashlib.sha256(f"{login}:{data['sum']}:{data['invid']}:{api_key}".encode()).hexdigest()
-        if signature_calculated != data['signature']:
-            return Response({'signature': 'Неверная сигнатура'}, status=status.HTTP_400_BAD_REQUEST)
+        if signature_calculated != data["signature"]:
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = OrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(x, fields=['status'])
-            data_ser['id'] = x.invid
-            data_ser['exist'] = 'new'   # if x.created_at == x.updated_at else 'already'
-            data_ser['time'] = x.created_at
-            data_ser['operation'] = 'Пополнение' if x.direction.give_away.asset.code == 'RUB' else 'Вывод'
-            data_ser['card'] = {}
-            data_ser['card']['number'] = x.requisite.card_number if x.requisite.card_number else None
-            data_ser['card']['telefon'] = x.requisite.phone_number if x.requisite.phone_number else None
+            data_ser = model_to_dict(x, fields=["status"])
+            data_ser["id"] = x.id
+            data_ser["invid"] = x.invid
+            data_ser["exist"] = "new"  # if x.created_at == x.updated_at else 'already'
+            data_ser["time"] = x.created_at
+            data_ser["operation"] = "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
+            data_ser["card"] = {}
+            data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
+            data_ser["card"]["telefon"] = x.requisite.phone_number if x.requisite.phone_number else None
             # data_ser['card']['account_number'] = x.requisite.account_number
-            data_ser['card']['bank_id_code'] = x.direction.give_away.bank.code_nspk
-            data_ser['sum'] = x.incoming_amount
-            data_ser['fio'] = x.requisite.fio if x.requisite.fio else None
-            data_ser['sbp'] = x.direction.give_away.code == 'SBPRUB'
-            data_ser['account_transfer'] = x.direction.give_away.code == 'ACCOUNTRUB'
-            data_ser['trans_gov'] = x.country.code != 'RUS'
-            data_ser['trans_gov_country'] = None if x.country.code == 'RUS' else x.country.code
-            data_ser['appeal_insured'] = 'false'    # Был ли ордер подтвержден чеком трейдера
+            data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk
+            data_ser["sum"] = x.incoming_amount
+            data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
+            data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
+            data_ser["account_transfer"] = x.direction.give_away.code == "ACCOUNTRUB"
+            data_ser["trans_gov"] = x.country.code != "RUS"
+            data_ser["trans_gov_country"] = None if x.country.code == "RUS" else x.country.code
+            data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
+            data_ser["country"] = x.country.code
+            data_ser["stock_market"] = x.stock_market.name
+            data_ser["rate"] = x.rate
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -200,41 +239,56 @@ class BasicCreateOrderView(APIView):
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
-            required=['contract', 'invid', 'sum', 'signature'],
+            required=["contract", "invid", "sum", "signature"],
             properties={
-                'contract': openapi.Schema(type=openapi.TYPE_STRING, description='ID контракта'),
-                'invid': openapi.Schema(type=openapi.TYPE_STRING, description='Уникальный идентификатор заказа'),
-                'sum': openapi.Schema(type=openapi.TYPE_STRING, description='Сумма платежа'),
-                'signature': openapi.Schema(type=openapi.TYPE_STRING, description='SHA256 подпись для проверки подлинности'),
-                'card': openapi.Schema(type=openapi.TYPE_STRING, description='Номер карты получателя (при Выводе)', default="")
-            }
+                "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
+                "invid": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Уникальный идентификатор заказа",
+                ),
+                "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
+                "signature": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="SHA256 подпись для проверки подлинности",
+                ),
+                "card": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Номер карты получателя (при Выводе)",
+                    default="",
+                ),
+            },
         ),
         responses={
             201: openapi.Response(description="Заявка успешно создана"),
             400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
-            404: openapi.Response(description="Контракт не найден")
+            404: openapi.Response(description="Контракт не найден"),
         },
-        tags=["Orders"]
+        tags=["Orders"],
     )
     def post(self, request):
         data = request.data
 
         # Проверяем наличие необходимых полей
-        required_fields = ['contract', 'invid', 'sum', 'signature']
+        required_fields = ["contract", "invid", "sum", "signature"]
         for field in required_fields:
             if field not in data:
-                return Response({field: 'Обязательно для заполнения'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {field: "Обязательно для заполнения"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         # Получаем объект мерчанта
         try:
-            contract = MerchantContracts.objects.get(id=data['contract'])
+            contract = MerchantContracts.objects.get(id=data["contract"])
         except MerchantContracts.DoesNotExist:
-            return Response({'merchant': 'Контракт не найден'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         # Проверяем подпись
-        signature_calculated = hashlib.sha256(f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()).hexdigest()
-        if signature_calculated != data['signature']:
-            return Response({'signature': 'Неверная сигнатура'}, status=status.HTTP_400_BAD_REQUEST)
+        signature_calculated = hashlib.sha256(
+            f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
+        ).hexdigest()
+        if signature_calculated != data["signature"]:
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
@@ -257,66 +311,59 @@ class OrderHistoryView(APIView):
         responses={
             200: openapi.Response(description="Список заявок"),
         },
-        tags=["Orders"]
+        tags=["Orders"],
     )
     def get(self, request):
         orders = Orders.objects.all()
         serializer = OrdersSerializer(orders, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 @swagger_auto_schema(
     method="post",
     operation_summary="Приём статуса заявки от трейдера",
-    operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'COMPLETED'}. "
-                          "Дополнительно допускается авторизация через заголовок X-API-KEY.",
+    operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed', 'signature': '{amount}:{order_id}:{api_key}'}. ",
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
-        required=["order_id", "status"],
+        required=["order_id", "status", "signature"],
         properties={
             "order_id": openapi.Schema(type=openapi.TYPE_STRING, format="uuid"),
-            "status": openapi.Schema(type=openapi.TYPE_STRING, example="COMPLETED"),
+            "status": openapi.Schema(type=openapi.TYPE_STRING, example="confirmed"),
+            "signature": openapi.Schema(type=openapi.TYPE_STRING, example="{amount}:{order_id}:{api_key}"),
         },
     ),
-    manual_parameters=[
-        openapi.Parameter(
-            name="X-API-KEY",
-            in_=openapi.IN_HEADER,
-            description="API-ключ трейдера (альтернативная авторизация)",
-            type=openapi.TYPE_STRING,
-            required=False
-        ),
-    ],
     responses={
         200: openapi.Response(description="Статус обновлён"),
-        400: openapi.Response(description="Неверные данные (нет order_id или status)"),
-        403: openapi.Response(description="Доступ запрещён (не владелец заявки и не верный API-ключ)"),
+        400: openapi.Response(description="Неверные данные (нет order_id, status, signature)"),
+        403: openapi.Response(description="Доступ запрещён (не владелец заявки или неверная сигнатура)"),
         404: openapi.Response(description="Заявка не найдена"),
+        405: openapi.Response(description="Несуществующий статус (Ожидает confirmed)"),
     },
-    security=[{"ApiKeyAuth": []}],  
-    tags=["Orders"]
+    tags=["Orders"],
 )
-@api_view(['POST'])
-@authentication_classes([SessionAuthentication, TokenAuthentication])
-@permission_classes([IsAuthenticated])
+@api_view(["POST"])
 def receive_order_status(request):
-    order_id = request.data.get('order_id')
-    status_value = request.data.get('status')
-    if not order_id or not status_value:
-        return Response(
-            {'error': 'order_id и status обязательны'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+    # TODO Нужно добавить универсальную интеграцию? Под разных трейдеров разные входящие ключи
+    # Ответ от X-payments
+    # {"InvId":"682661da-e0e0-48f0-b34e-c9d1437e3bf2","OutSum":"2950.00","FactSum":"2950.00","Status":"completed","Fee":"0.3515","SignatureValue":"980817a8069ebc47284507cd3eb7447f1d498b821df1b52f19ae66b3ce7dbba5","PaymentMethod":"any-bank"}
+    order_id = request.data.get("order_id") or request.data.get("InvId")
+    status_value = request.data.get("status") or request.data.get("Status")
+    status_value = "confirmed" if status_value == "completed" else status_value
+    signature = request.data.get("signature") or request.data.get("SignatureValue")
+    if not order_id or not status_value or not signature:
+        return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
     order = get_object_or_404(Orders, id=order_id)
-    trader = order.trader
-    api_key = request.headers.get('X-API-KEY')
+    api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
 
-    if request.user != trader.user_account and api_key != trader.api_key:
-        return Response(
-            {'error': 'Доступ запрещён'},
-            status=status.HTTP_403_FORBIDDEN
-        )
+    signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
+    if signature_calculated != signature:
+        txn_logger.warning(f"Error change order status: {request.data}")
+        return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
+
+    if status_value not in Orders.Status.values:
+        return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     order.status = status_value
     order.save()
-    return Response({'message': 'Статус обновлён'}, status=status.HTTP_200_OK)
+    return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
