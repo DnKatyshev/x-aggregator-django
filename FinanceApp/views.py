@@ -241,7 +241,7 @@ class BasicCreateOrderView(APIView):
             x = serializer.save()
             data_ser = model_to_dict(x, fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at'])
             data_ser['currency'] = x.direction.give_away.code
-            data_ser['requisite'] = model_to_dict(x.requisite, fields=['card_number', 'phone_number', 'fio'])
+            data_ser['requisite'] = model_to_dict(x.requisite, fields=['card_number', 'phone_number', 'fio', 'bank_account']) # added 'bank_account'
             data_ser['country'] = x.country.code
             data_ser['stock_market'] = x.stock_market.name
 

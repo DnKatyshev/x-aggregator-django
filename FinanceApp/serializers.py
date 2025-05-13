@@ -148,7 +148,7 @@ async def query_trader_requisites(tasks):
                 results.append((t['range_id'], resp))
     return results
 
-
+#add 'bank_account'
 def get_best_requisite(responses, ranges):
     results = []
     for range_id, data in responses:

@@ -18,6 +18,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import RedirectView
+from MerchantApp.views import available_contracts
 
 from config import settings
 from drf_yasg.views import get_schema_view
@@ -41,7 +42,7 @@ urlpatterns = [
     path('trader/', include('TraderApp.urls')),
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
     path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
-    
+
     # Корень «/» отдаёт React из MerchantApp
     path('', include('MerchantApp.urls')),
 ]
