@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "utils",
     "drf_yasg",
     "bot",
+    "metrics",
 ]
 
 MIDDLEWARE = [
