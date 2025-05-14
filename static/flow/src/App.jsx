@@ -6,7 +6,7 @@ function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<PaymentFlowPage />} />
+        <Route path="merchant" element={<PaymentFlowPage />} />
       </Routes>
     </Router>
   );

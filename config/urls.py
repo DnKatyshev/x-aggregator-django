@@ -1,12 +1,9 @@
 from django.conf.urls.static import static
 from django.urls import path, include
 from django.views.generic import RedirectView
-from MerchantApp.views import available_contracts
-
 from config import settings
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
-
 from rest_framework import permissions
 from custom_admin.sites import custom_admin_site
 
@@ -20,7 +17,6 @@ schema_view = get_schema_view(
     permission_classes=(permissions.AllowAny,),
 )
 
-
 api_patterns = [
     path("order/", include("FinanceApp.urls")),
     path("appeals/", include("AppealsApp.urls")),
@@ -31,8 +27,8 @@ urlpatterns = [
     path("swagger/", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui"),
     path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
 
-    # Корень «/» отдаёт React из MerchantApp
-    path('', include('MerchantApp.urls')),
+    # React + DRF merchant routes under /merchant/
+    path('merchant/', include('MerchantApp.urls')),
     path("admin/", custom_admin_site.urls),
 ]
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -12,8 +12,17 @@ import { Navbar } from '@/components/Navbar';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import sha256 from 'crypto-js/sha256';
 
+function getCookie(name) {
+  const matches = document.cookie.match(
+    new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)')
+  );
+  return matches ? decodeURIComponent(matches[1]) : undefined;
+}
+
 export default function PaymentFlowPage() {
   const [isDark, setIsDark] = useState(false);
+  const [selectedBank, setSelectedBank] = useState(null);
+  const [banks, setBanks] = useState([]);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
@@ -36,12 +45,32 @@ export default function PaymentFlowPage() {
   const [step, setStep] = useState(1);
 
   const steps = [
-    { title: 'Выберите метод оплаты', content: <PaymentMethods onNext={() => setStep(2)} /> },
-    { title: 'Оплата по карте', content: <CardForm onPaid={() => setStep(3)} /> },
+    {
+      title: 'Выберите метод оплаты',
+      content: (
+        <PaymentMethods
+          onNext={() => setStep(2)}
+          setSelectedBank={setSelectedBank}
+          selectedBank={selectedBank}
+          setBanks={setBanks}
+        />
+      ),
+    },
+    {
+      title: 'Оплата по карте',
+      content: (
+        <CardForm
+          onPaid={() => setStep(3)}
+          selectedBank={selectedBank}
+          banks={banks} 
+        />
+      ),
+    },
     { title: 'Загрузите чек', content: <ScreenshotUpload onNext={() => setStep(4)} /> },
     { title: 'Подтверждение', content: <Confirmation /> },
   ];
-
+  
+  
   return (
     <ThemeProvider theme={theme}>
       <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white flex flex-col">
@@ -69,9 +98,8 @@ export default function PaymentFlowPage() {
   );
 }
 
-function PaymentMethods({ onNext }) {
+function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks}) {
   const [methods, setMethods] = useState([]);
-  const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -79,12 +107,12 @@ function PaymentMethods({ onNext }) {
     async function fetchContracts() {
       try {
         //request session. send merchant_id
-        const merchant_id = "22fa0a7c-5fb3-4be7-9c11-3d6ad5a67051"
-        const params = new URLSearchParams({ merchant_id });
-        const response = await fetch(`/contracts/?${params.toString()}`);
+        const merchant_id = "a170b009-fe86-42ea-9e4d-664ddc545781"
+        const response = await fetch(`/merchant/${merchant_id}/contracts/`);
         if (!response.ok) throw new Error(response.statusText);
         const json = await response.json();               
         console.log(json);
+        setBanks(json.directions);
         const banks = json.directions
           .map(dir => dir.give_away.bank)
           .filter(b => b && b.name)
@@ -113,11 +141,11 @@ function PaymentMethods({ onNext }) {
           key={id}
           variant="outline"
           onClick={() => {
-            setSelected(id);
-            onNext();                  
+            setSelectedBank(name); // pass the bank name up
+            onNext();
           }}
           className={`w-full py-4 border transition-colors duration-200 ${
-            selected === id ? 'selected' : 'border-gray-600 text-gray-200 hover:border-blue-500 hover:text-blue-500'
+            selectedBank === name ? 'selected' : 'border-gray-600 text-gray-200 hover:border-blue-500 hover:text-blue-500'
           }`}
         >
           {name}
@@ -127,61 +155,82 @@ function PaymentMethods({ onNext }) {
   );
 }
 
-function CardForm({ onPaid }) {
+function CardForm({ onPaid, selectedBank, banks }) {
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [showConfirm, setShowConfirm] = useState(false);
   const [requisites, setRequisites] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Таймер оплаты
+  const merchant_id = "a170b009-fe86-42ea-9e4d-664ddc545781";
+  const login = "User1";
+
   useEffect(() => {
     const timer = setInterval(() => setTimeLeft(t => (t > 0 ? t - 1 : 0)), 1000);
     return () => clearInterval(timer);
   }, []);
-  const merchant_id = "22fa0a7c-5fb3-4be7-9c11-3d6ad5a67051"
 
-  const generateSignature = () => {
-    const raw = `${merchant_id}:${sum}:${invid}:${apiKey}`;
+  const generateSignature = (sum, invid, apiKey) => {
+    const raw = `${login}:${sum}:${invid}:${apiKey}`;
+    console.log(sha256(raw).toString())
     return sha256(raw).toString();
   };
-  // Создание ордера и получение реквизитов
-  useEffect(() => {
-    async function createOrder() {
-      try {
-        const signature = generateSignature();
 
+  useEffect(() => {
+    if (!selectedBank) return;
+
+    async function createOrderForBank() {
+      try {
+        const direction = banks.find(d => d.give_away.bank.name === selectedBank);
+        if (!direction || !direction.contracts.length) {
+          throw new Error('Контракт не найден');
+        }
+
+        const invid = "fgg";
+        const sum = "1490.00";
+        const apiKey = "a6f6e6eb9ed1919887a4f1b399728e1be9d1aed3facc13b092fb096f69a607c6";
+
+        const contract = direction.contracts[0].contract_id;
         const body = {
-          currency,         
-          merchant_id,
-          invid, 
-          sum, 
-          bank: bankId, 
-          signature,
+          contract,
+          invid,
+          sum,
+          signature: generateSignature(sum, invid, apiKey),
         };
 
-        const res = await fetch('/order/', {
+        console.log("📤 Sending order:", JSON.stringify(body));
+
+        const res = await fetch('/api/order/', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',             // передаём куки
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),  // токен из куки
+          },
           body: JSON.stringify(body),
         });
 
+        console.log("📥 Response:", res);
+
         if (!res.ok) {
           const err = await res.json();
+          console.log(res.text, ". Line 205")
           throw new Error(err.signature || res.statusText);
         }
+
         const data = await res.json();
-        // предположим, что data.requisites = { card_number, phone, full_name, bank_account }
-        setRequisites(data.requisites);
+        console.log("✅ Order created:", data);
+        setRequisites(data.requisite);
       } catch (err) {
-        console.error(err);
-        setError('Не удалось получить реквизиты');
+        console.error("❌ Ошибка при создании ордера:", err);
+        setError('Не удалось создать ордер');
       } finally {
         setLoading(false);
       }
     }
-    createOrder();
-  }, [contract, invid, sum, signature]);
+
+    createOrderForBank();
+  }, [selectedBank, banks]); // Make sure banks is included in the dependency array
 
   const formatTime = sec => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -196,73 +245,58 @@ function CardForm({ onPaid }) {
   };
 
   if (loading) return <p>Загрузка реквизитов…</p>;
-  if (error)   return <p className="text-red-500">{error}</p>;
-
-  // Деструктурируем реквизиты
-  const { card_number, phone, full_name, bank_account } = requisites;
-
+  if (error) return <p className="text-red-500">{error}</p>;
+  console.log("requisites", requisites);
+  const { card_number, phone, full_name } = requisites || {};
+  const sum = "1490.00"
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">Время на оплату: {formatTime(timeLeft)}</p>
 
-      <ol className="space-y-2 list-decimal list-inside text-sm text-gray-300">
-        <li>Откройте приложение вашего банка и перейдите в перевод</li>
-        <li>Скопируйте нужные реквизиты ниже</li>
-      </ol>
-
-      {card_number && (
-        <div className="bg-gray-800 rounded p-4 space-y-2">
-          <p className="text-sm text-gray-400">Номер карты</p>
-          <div className="flex items-center justify-between">
-            <p className="text-lg font-mono">{card_number}</p>
+      {!selectedBank && banks.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm text-gray-300">Выберите банк:</p>
+          {banks.map((d, idx) => (
             <Button
-              size="sm"
-              onClick={() => navigator.clipboard.writeText(card_number)}
-              className="text-xs bg-gray-700 hover:bg-gray-600"
+              key={idx}
+              className="w-full bg-blue-600 hover:bg-blue-700"
+              onClick={() => setSelectedBank(d.give_away.bank.name)}
             >
-              Копировать
+              {d.give_away.bank.name}
             </Button>
-          </div>
+          ))}
         </div>
       )}
 
-      {bank_account && (
-        <div className="bg-gray-800 rounded p-4 space-y-2">
-          <p className="text-sm text-gray-400">Банковский счёт</p>
-          <div className="flex items-center justify-between">
-            <p className="text-lg font-mono">{bank_account}</p>
-            <Button
-              size="sm"
-              onClick={() => navigator.clipboard.writeText(bank_account)}
-              className="text-xs bg-gray-700 hover:bg-gray-600"
-            >
-              Копировать
-            </Button>
-          </div>
-        </div>
-      )}
+      {selectedBank && (
+        <>
+          <ol className="space-y-2 list-decimal list-inside text-sm text-gray-300">
+            <li>Откройте приложение вашего банка и перейдите в перевод</li>
+            <li>Скопируйте нужные реквизиты ниже</li>
+          </ol>
 
-      {phone && (
-        <div className="flex items-center space-x-2 text-sm">
-          <p>Телефон:</p>
-          <Button
-            size="sm"
-            onClick={() => navigator.clipboard.writeText(phone)}
-            className="text-xs bg-gray-700 hover:bg-gray-600"
-          >
-            {phone}
+          {card_number && <CopyBlock label="Номер карты" value={card_number} />}
+          {phone && (
+            <div className="flex items-center space-x-2 text-sm">
+              <p>Телефон:</p>
+              <Button
+                size="sm"
+                onClick={() => navigator.clipboard.writeText(phone)}
+                className="text-xs bg-gray-700 hover:bg-gray-600"
+              >
+                {phone}
+              </Button>
+            </div>
+          )}
+          {full_name && <p className="text-sm">ФИО: {full_name}</p>}
+
+          <Button className="w-full bg-green-600 hover:bg-green-700 mt-2" onClick={handlePaidClick}>
+            Я оплатил
           </Button>
-        </div>
+        </>
       )}
 
-      {full_name && (
-        <p className="text-sm">ФИО: {full_name}</p>
-      )}
-
-      <Button className="w-full bg-green-600 hover:bg-green-700 mt-2" onClick={handlePaidClick}>
-        Я оплатил
-      </Button>
-
+    
       {showConfirm && (
         <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
           <div className="bg-white dark:bg-gray-700 rounded p-6 max-w-sm text-center space-y-4">
@@ -280,8 +314,28 @@ function CardForm({ onPaid }) {
         </div>
       )}
     </div>
-);
+  );
 }
+
+
+function CopyBlock({ label, value }) {
+  return (
+    <div className="bg-gray-800 rounded p-4 space-y-2">
+      <p className="text-sm text-gray-400">{label}</p>
+      <div className="flex items-center justify-between">
+        <p className="text-lg font-mono">{value}</p>
+        <Button
+          size="sm"
+          onClick={() => navigator.clipboard.writeText(value)}
+          className="text-xs bg-gray-700 hover:bg-gray-600"
+        >
+          Копировать
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 
 function ScreenshotUpload({ onNext }) {
   const [file, setFile] = useState(null);

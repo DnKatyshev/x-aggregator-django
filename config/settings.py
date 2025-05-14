@@ -32,17 +32,21 @@ INSTALLED_APPS = [
     "OwnerApp",
     "utils",
     "drf_yasg",
-    "bot"
+    "bot",
+    'django_extensions',
+    "corsheaders",
     ]
 
 MIDDLEWARE = [
-    "django.middleware.security.SecurityMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
+    'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',           
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.common.CommonMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -84,6 +88,9 @@ DATABASES = (
         }
     }
 )
+
+
+CORS_ALLOW_ALL_ORIGINS = True
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -152,4 +159,4 @@ CELERY_TIMEZONE = TIME_ZONE
 
 URL_SMI = os.getenv("URL_SMI", "http://localhost:9000/")
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", None)
+BOT_TOKEN = os.getenv("BOT_TOKEN", "367051931:AAG4x00CvpFUWipKGnRJ7kelAdfHxA8YzJQ2")
