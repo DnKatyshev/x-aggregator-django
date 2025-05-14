@@ -88,25 +88,25 @@ class OrdersSerializer(serializers.Serializer):
         responses = async_to_sync(query_trader_requisites)(tasks)
         requisite, fee = get_best_requisite(responses, ranges, start)
         agent_commission = 0.0
-        calc_data_fee = CalcCourse().get_all_fee(merchant_contract.direction, incoming_amount,
-                                                 merchant_contract.stock_market, merchant_contract.fee,
-                                                 fee, agent_commission)
+        calc_data_fee = CalcCourse().get_all_fee(
+            merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
+        )
         order_data = {
             "direction": merchant_contract.direction,
             "merchant": merchant_contract.merchant,
             "trader": requisite.trader,
             "requisite": requisite,
             "incoming_amount": incoming_amount,
-            "outgoing_amount": calc_data_fee['outgoing'],
+            "outgoing_amount": calc_data_fee["outgoing"],
             "country": Countries.objects.get(code="RUS"),  # TODO: определить страну по контракту или активу
             "rate": calc_data_fee["sm_course"],
             "stock_market": merchant_contract.stock_market,
             "invid": invid,
             "card": validated_data.get("card", ""),
             "commission": calc_data_fee["abs_fee"],
-            "commission_trader": calc_data_fee['trader_fee'],
-            "commission_agent": calc_data_fee['agent_fee'],
-            "commission_owner": calc_data_fee['owner_fee'],
+            "commission_trader": calc_data_fee["trader_fee"],
+            "commission_agent": calc_data_fee["agent_fee"],
+            "commission_owner": calc_data_fee["owner_fee"],
             "merchant_deadline": merchant_contract.sla,
             "trader_deadline": merchant_contract.lifetime_order,
         }
@@ -260,13 +260,19 @@ class BasicOrdersSerializer(serializers.Serializer):
         if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
             txn_logger.info(f"Create order failed: Заявка {invid} не подходит под условия контракта", extra={"start_time": start})
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
-        ranges = TraderContractRange.objects.filter(contract__direction=merchant_contract.direction,
-                                                    min_limit__lte=incoming_amount, max_limit__gte=incoming_amount,
-                                                    ).order_by("fee")
+        ranges = TraderContractRange.objects.filter(
+            contract__direction=merchant_contract.direction,
+            min_limit__lte=incoming_amount,
+            max_limit__gte=incoming_amount,
+        ).order_by("fee")
         if not ranges:
             txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам, попробуйте с другой суммой", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
-        fake_order = Orders(id=uuid.uuid4(), direction=merchant_contract.direction, incoming_amount=incoming_amount,)
+        fake_order = Orders(
+            id=uuid.uuid4(),
+            direction=merchant_contract.direction,
+            incoming_amount=incoming_amount,
+        )
         tasks = [
             {
                 "range_id": str(r.id),
@@ -279,25 +285,25 @@ class BasicOrdersSerializer(serializers.Serializer):
         responses = async_to_sync(query_trader_requisites)(tasks)
         requisite, fee = get_best_requisite(responses, ranges, start)
         agent_commission = 0.0
-        calc_data_fee = CalcCourse().get_all_fee(merchant_contract.direction, incoming_amount,
-                                                 merchant_contract.stock_market, merchant_contract.fee,
-                                                 fee, agent_commission)
+        calc_data_fee = CalcCourse().get_all_fee(
+            merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
+        )
         order_data = {
             "direction": merchant_contract.direction,
             "merchant": merchant_contract.merchant,
             "trader": requisite.trader,
             "requisite": requisite,
             "incoming_amount": incoming_amount,
-            "outgoing_amount": calc_data_fee['outgoing'],
+            "outgoing_amount": calc_data_fee["outgoing"],
             "country": Countries.objects.get(code="RUS"),  # TODO: определить страну по контракту или активу
             "rate": calc_data_fee["sm_course"],
             "stock_market": merchant_contract.stock_market,
             "invid": invid,
             "card": validated_data.get("card", ""),
             "commission": calc_data_fee["abs_fee"],
-            "commission_trader": calc_data_fee['trader_fee'],
-            "commission_agent": calc_data_fee['agent_fee'],
-            "commission_owner": calc_data_fee['owner_fee'],
+            "commission_trader": calc_data_fee["trader_fee"],
+            "commission_agent": calc_data_fee["agent_fee"],
+            "commission_owner": calc_data_fee["owner_fee"],
             "merchant_deadline": merchant_contract.sla,
             "trader_deadline": merchant_contract.lifetime_order,
         }
