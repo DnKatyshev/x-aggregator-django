@@ -18,10 +18,22 @@ scrape_configs:
       __path__: /var/log/transactions.log
   pipeline_stages:
   - regex:
-      expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}).*Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)'
+      expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})'
   - timestamp:
       source: timestamp
       format: "2006-01-02 15:04:05.000"
-  - labels:
-      status:
-      order_id:
+  - match:
+      selector: '{job="transactions"}'
+      stages:
+      - regex:
+          expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)'
+      - labels:
+          order_id:
+          status:
+  - match:
+      selector: '{job="transactions"}'
+      stages:
+      - regex:
+          expression: 'Create order failed:'
+      - labels:
+          status: error
