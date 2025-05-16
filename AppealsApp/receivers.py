@@ -25,12 +25,7 @@ def send_callback(sender, instance, created, **kwargs):
     if order is None:
         return
 
-    data = {
-        "order_id": order.id,
-        "id": instance.id,
-        "status": instance.status,
-        "sum": instance.sum
-    }
+    data = {"order_id": order.id, "id": instance.id, "status": instance.status, "sum": instance.sum}
 
     if order.merchant and order.merchant.callback_appeal:
         requests.post(order.merchant.callback_appeal, data=data)

@@ -378,4 +378,5 @@ def receive_order_status(request):
 
     order.status = status_value
     order.save()
+    order.completed()
     return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
