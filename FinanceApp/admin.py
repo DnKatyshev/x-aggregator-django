@@ -83,6 +83,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "commission",
                     "commission_trader",
                     "commission_agent",
+                    "commission_owner",
                     "og_amount",
                 ),
                 "classes": ("collapse",),
@@ -113,7 +114,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
-                    "stock_market",
+                    "stock_market__name",
                     "rate",
                 )
             },

@@ -266,8 +266,8 @@ class BasicOrdersSerializer(serializers.Serializer):
             max_limit__gte=incoming_amount,
         ).order_by("fee")
         if not ranges:
-            txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам, попробуйте с другой суммой", extra={"start_time": start})
-            raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
+            txn_logger.info(f"Create order failed: Нет доступных платежек по лимитам, попробуйте с другой суммой", extra={"start_time": start})
+            raise serializers.ValidationError("Нет доступных платежек по лимитам")
         fake_order = Orders(
             id=uuid.uuid4(),
             direction=merchant_contract.direction,
