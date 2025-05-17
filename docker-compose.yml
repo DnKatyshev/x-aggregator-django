@@ -127,7 +127,7 @@ services:
       - ./var/logs:/var/logs/celery
     networks:
       - app-network
-  
+
   
   grafana:
     image: grafana/grafana:10.2.3

@@ -23,17 +23,23 @@ scrape_configs:
       source: timestamp
       format: "2006-01-02 15:04:05.000"
   - match:
-      selector: '{job="transactions"}'
-      stages:
-      - regex:
-          expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)'
-      - labels:
-          order_id:
-          status:
+    selector: '{job="transactions"}'
+    stages:
+    - regex:
+        expression: 'Create order failed:.*merchant=(?P<merchant>[0-9a-fA-F-]+)'
+    - labels:
+        status: error
+        merchant:
+
   - match:
-      selector: '{job="transactions"}'
-      stages:
-      - regex:
-          expression: 'Create order failed:'
-      - labels:
-          status: error
+    selector: '{job="transactions"}'
+    stages:
+    - regex:
+        expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)  merchant=(?P<merchant>[0-9a-fA-F-]+)'
+    - labels:
+        order_id:
+        status:
+        merchant:
+
+
+

@@ -43,12 +43,12 @@ class OrdersSerializer(serializers.Serializer):
         merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
         contracts_count = merchant_contracts.count()
         if contracts_count == 0:
-            txn_logger.info(f"Create order failed: Контракт мерчанта не найден", extra={"start_time": start})
+            txn_logger.info(f"Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Контракт мерчанта не найден")
         elif contracts_count == 1:
             merchant_contract = merchant_contracts.first()
             if not self._is_valid_contract(merchant_contract, currency, bank, operation, start):
-                txn_logger.info(f"Create order failed: Валюта или банк не соответствует контракту", extra={"start_time": start})
+                txn_logger.info(f"Create order failed: Валюта или банк не соответствует контракту", extra={"start_time": start, "merchant": merchant})
                 raise serializers.ValidationError("Валюта или банк не соответствует контракту")
         else:
             merchant_contract = None
@@ -57,11 +57,11 @@ class OrdersSerializer(serializers.Serializer):
                     merchant_contract = con
                     break
             if not merchant_contract:
-                txn_logger.info(f"Create order failed: Контракт мерчанта не найден", extra={"start_time": start})
+                txn_logger.info(f"Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
                 raise serializers.ValidationError("Контракт мерчанта не найден")
         incoming_amount = float(sum_value)
         if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
-            txn_logger.info(f"Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start})
+            txn_logger.info(f"Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Заявка не подзодит под условия контракта")
         calc_data = CalcCourse().get(merchant_contract, incoming_amount)
         outgoing_amount = calc_data["outgoing"]
@@ -71,7 +71,7 @@ class OrdersSerializer(serializers.Serializer):
             max_limit__gte=incoming_amount,
         ).order_by("fee")
         if not ranges:
-            txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start})
+            txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         fake_order = Orders(
             id=uuid.uuid4(),
@@ -259,7 +259,7 @@ class BasicOrdersSerializer(serializers.Serializer):
                 txn_logger.info(f"Create order failed: Контракт мерчанта {contract_id} не найден", extra={"start_time": start})
                 raise serializers.ValidationError("Контракт мерчанта не найден")
         if (merchant_contract.min_amount > incoming_amount) and (incoming_amount > merchant_contract.max_amount):
-            txn_logger.info(f"Create order failed: Заявка {invid} не подходит под условия контракта", extra={"start_time": start})
+            txn_logger.info(f"Create order failed: Заявка {invid} не подходит под условия контракта", extra={"start_time": start, "merchant": merchant_contract.merchant.id})
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
         calc_data = CalcCourse().get(merchant_contract, incoming_amount)
         outgoing_amount = calc_data["outgoing"]
@@ -269,7 +269,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             max_limit__gte=incoming_amount,
         ).order_by("fee")
         if not ranges:
-            txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам, попробуйте с другой суммой", extra={"start_time": start})
+            txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам, попробуйте с другой суммой", extra={"start_time": start, "merchant": merchant_contract.merchant.id})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         fake_order = Orders(
             id=uuid.uuid4(),
@@ -314,5 +314,5 @@ class BasicOrdersSerializer(serializers.Serializer):
         order = Orders.objects.create(**order_data)
         order.pending()
         order_deadlines(order)
-        txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start})
+        txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant_contract.merchant.id})
         return order
