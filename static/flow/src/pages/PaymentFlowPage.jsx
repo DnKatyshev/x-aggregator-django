@@ -172,7 +172,6 @@ function CardForm({ onPaid, selectedBank, banks }) {
 
   const generateSignature = (sum, invid, apiKey) => {
     const raw = `${login}:${sum}:${invid}:${apiKey}`;
-    console.log(sha256(raw).toString())
     return sha256(raw).toString();
   };
 
@@ -186,8 +185,8 @@ function CardForm({ onPaid, selectedBank, banks }) {
           throw new Error('Контракт не найден');
         }
 
-        const invid = "fgg";
-        const sum = "1490.00";
+        const invid = "fggg";
+        const sum = "1469.00";
         const apiKey = "a6f6e6eb9ed1919887a4f1b399728e1be9d1aed3facc13b092fb096f69a607c6";
 
         const contract = direction.contracts[0].contract_id;
@@ -247,8 +246,8 @@ function CardForm({ onPaid, selectedBank, banks }) {
   if (loading) return <p>Загрузка реквизитов…</p>;
   if (error) return <p className="text-red-500">{error}</p>;
   console.log("requisites", requisites);
-  const { card_number, phone, full_name } = requisites || {};
-  const sum = "1490.00"
+  const { card_number, phone_number, fio } = requisites || {};
+  const sum = "1469.00"
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">Время на оплату: {formatTime(timeLeft)}</p>
@@ -276,19 +275,19 @@ function CardForm({ onPaid, selectedBank, banks }) {
           </ol>
 
           {card_number && <CopyBlock label="Номер карты" value={card_number} />}
-          {phone && (
+          {phone_number && (
             <div className="flex items-center space-x-2 text-sm">
               <p>Телефон:</p>
               <Button
                 size="sm"
-                onClick={() => navigator.clipboard.writeText(phone)}
+                onClick={() => navigator.clipboard.writeText(phone_number)}
                 className="text-xs bg-gray-700 hover:bg-gray-600"
               >
-                {phone}
+                {phone_number}
               </Button>
             </div>
           )}
-          {full_name && <p className="text-sm">ФИО: {full_name}</p>}
+          {fio && <p className="text-sm">ФИО: {fio}</p>}
 
           <Button className="w-full bg-green-600 hover:bg-green-700 mt-2" onClick={handlePaidClick}>
             Я оплатил
