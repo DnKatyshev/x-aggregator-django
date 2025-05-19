@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 class TraderDetailsViewSet(viewsets.ViewSet):
     """
-    API для массового получения и обновления реквизитов трейдера.
+    API для массового получения и обновления реквизитов платежки.
     """
 
     def get_queryset(self):
@@ -26,7 +26,7 @@ class TraderDetailsViewSet(viewsets.ViewSet):
 
     async def list(self, request):
         """
-        Получение списка активных реквизитов трейдера.
+        Получение списка активных реквизитов платежки/провайдера.
         """
         qs = await TraderDetails.objects.filter(trader=request.user.trader, is_details_active=True).aall()
         serializer = TraderDetailsSerializer(qs, many=True)
@@ -38,7 +38,7 @@ class TraderDetailsViewSet(viewsets.ViewSet):
     )
     async def update(self, request):
         """
-        Массовое создание/обновление реквизитов трейдера.
+        Массовое создание/обновление реквизитов платежки/провайдера.
         """
         result = await sync_to_async(self._update_sync)(request)
         return Response(result, status=status.HTTP_200_OK)

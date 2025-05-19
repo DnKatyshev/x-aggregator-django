@@ -85,7 +85,7 @@ class Orders(models.Model):
 
     def completed(self):
         """
-        Списание средств трейдера, зачисление средств мерчанту и начисления вознаграждений
+        Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
         self.status = self.Status.COMPLETED
@@ -116,7 +116,7 @@ class Orders(models.Model):
 
     def pending(self):
         """
-        Заморозка средств трейдера по сделке
+        Заморозка средств платежки по сделке
         :return:
         """
         self.status = self.Status.PENDING
@@ -128,7 +128,7 @@ class Orders(models.Model):
 
     def dispute(self):
         """
-        Заморозка средств трейдера при споре
+        Заморозка средств платежки при споре
         :return:
         """
         self.status = self.Status.DISPUTE

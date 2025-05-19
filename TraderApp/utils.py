@@ -1,5 +1,7 @@
 import hashlib
 
+import httpx
+
 from FinanceApp.models import Orders
 from TraderApp.models import Trader
 
@@ -32,3 +34,7 @@ class XPayments:
         :return:
         """
         return hashlib.sha256(arg.encode()).hexdigest()
+
+    def get_banks(self) -> list:
+        response = httpx.get("https://api.x-payments.me/api/banks")
+        return response.json()

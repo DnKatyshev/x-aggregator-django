@@ -333,7 +333,7 @@ class OrderHistoryView(APIView):
 
 @swagger_auto_schema(
     method="post",
-    operation_summary="Приём статуса заявки от трейдера",
+    operation_summary="Приём статуса заявки от платежки/провайдера",
     operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed', 'signature': '{amount}:{order_id}:{api_key}'}. ",
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
