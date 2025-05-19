@@ -105,7 +105,7 @@ class Banks(models.Model):
 
 class Currencies(models.Model):
     name = models.CharField(max_length=32, verbose_name="Название")
-    code = models.CharField(max_length=16, unique=True, verbose_name="Код")
+    code = models.CharField(max_length=32, unique=True, verbose_name="Код")
     asset = models.ForeignKey(Assets, on_delete=models.CASCADE, verbose_name="Актив")
     bank = models.ForeignKey(Banks, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Банк")
     # Можно указать сеть в которой проходит обмен (TRC20, ERC20, TON)
