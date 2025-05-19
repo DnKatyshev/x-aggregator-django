@@ -63,6 +63,7 @@ class OrdersAdmin(admin.ModelAdmin):
             "Основная информация",
             {
                 "fields": (
+                    "invid",
                     "direction",
                     "merchant",
                     "trader",
@@ -108,6 +109,7 @@ class OrdersAdmin(admin.ModelAdmin):
             None,
             {
                 "fields": (
+                    "invid",
                     "created_at",
                     "updated_at",
                     "status",
