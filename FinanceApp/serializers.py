@@ -308,3 +308,8 @@ class BasicOrdersSerializer(serializers.Serializer):
         order_deadlines(order)
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start})
         return order
+
+class OrderScreenshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Orders
+        fields = ['screenshot']

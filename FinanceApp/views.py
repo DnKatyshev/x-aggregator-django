@@ -19,12 +19,14 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from MerchantApp.models import Merchant, MerchantContracts
 from .models import Orders
-from .serializers import OrdersSerializer, BasicOrdersSerializer
+from .serializers import OrdersSerializer, BasicOrdersSerializer, OrderScreenshotSerializer
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
 from rest_framework.decorators import api_view
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
+from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -305,7 +307,25 @@ class BasicCreateOrderView(APIView):
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    
+class OrderUploadScreenshotView(APIView):
+    parser_classes = [MultiPartParser, FormParser]
 
+    def patch(self, request, pk):
+        """
+        PATCH /api/orders/{pk}/upload_screenshot/
+        принимает multipart/form-data с полем 'screenshot'
+        """
+        try:
+            order = Orders.objects.get(pk=pk)
+        except Orders.DoesNotExist:
+            return Response({"detail": "Order not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = OrderScreenshotSerializer(order, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    
 # Эндпоинт для просмотра истории заявок
 class OrderHistoryView(APIView):
     @swagger_auto_schema(

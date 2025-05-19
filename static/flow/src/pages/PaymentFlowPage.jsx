@@ -336,20 +336,64 @@ function CopyBlock({ label, value }) {
 }
 
 
-function ScreenshotUpload({ onNext }) {
+function ScreenshotUpload({ orderId, onNext }) {
   const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handleUpload = async () => {
+    if (!file) return;
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData();
+    formData.append('screenshot', file);
+
+    try {
+      const res = await fetch(`/api/orders/${orderId}/upload_screenshot/`, {
+        method: 'PATCH',               
+        credentials: 'include',        
+        headers: {
+          'X-CSRFToken': getCookie('csrftoken'),
+        },
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || res.statusText);
+      }
+
+      onNext();
+    } catch (err) {
+      console.error(err);
+      setError('Не удалось загрузить скриншот');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-4 text-center">
       <p>Прикрепите скриншот квитанции:</p>
-      <input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] || null)} />
+      <input
+        type="file"
+        accept="image/*"
+        onChange={e => setFile(e.target.files?.[0] || null)}
+      />
       {file && <p className="text-sm text-gray-400">Выбрано: {file.name}</p>}
-      <Button className="mt-4" onClick={onNext} disabled={!file}>
-        Прикрепить файл и продолжить
+      {error && <p className="text-red-500">{error}</p>}
+      <Button
+        className="mt-4"
+        onClick={handleUpload}
+        disabled={!file || loading}
+      >
+        {loading ? 'Загрузка...' : 'Прикрепить файл и продолжить'}
       </Button>
     </div>
   );
 }
+
 
 function Confirmation() {
   return (
