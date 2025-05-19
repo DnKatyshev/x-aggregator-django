@@ -98,7 +98,7 @@ export default function PaymentFlowPage() {
   );
 }
 
-function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks}) {
+function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -106,21 +106,29 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks}) {
   useEffect(() => {
     async function fetchContracts() {
       try {
-        //request session. send merchant_id
-        const merchant_id = "a170b009-fe86-42ea-9e4d-664ddc545781"
+        const merchant_id = "a170b009-fe86-42ea-9e4d-664ddc545781";
         const response = await fetch(`/merchant/${merchant_id}/contracts/`);
         if (!response.ok) throw new Error(response.statusText);
-        const json = await response.json();               
-        console.log(json);
+        const json = await response.json();
+
+        // Сохраняем directions для следующих шагов
         setBanks(json.directions);
-        const banks = json.directions
+
+        // Извлекаем уникальные банки с логотипами
+        const uniqueBanks = json.directions
           .map(dir => dir.give_away.bank)
           .filter(b => b && b.name)
           .reduce((acc, b) => {
             if (!acc.find(x => x.id === b.id)) acc.push(b);
             return acc;
           }, []);
-        setMethods(banks.map(b => ({ id: b.id, name: b.name })));
+
+        // Формируем массив с нужными полями
+        setMethods(uniqueBanks.map(b => ({
+          id: b.id,
+          name: b.name,
+          logo: b.logo  // URL логотипа, например '/media/banks/raiffeisen.png'
+        })));
       } catch (err) {
         console.error(err);
         setError('Не удалось загрузить методы оплаты');
@@ -129,31 +137,41 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks}) {
       }
     }
     fetchContracts();
-  }, []);
+  }, [setBanks]);
 
   if (loading) return <p>Загрузка...</p>;
-  if (error) return <p className="text-red-500">{error}</p>;
+  if (error)   return <p className="text-red-500">{error}</p>;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-      {methods.map(({ id, name }) => (
-        <Button
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+      {methods.map(({ id, name, logo }) => (
+        <button
           key={id}
-          variant="outline"
           onClick={() => {
-            setSelectedBank(name); // pass the bank name up
+            setSelectedBank(name);
             onNext();
           }}
-          className={`w-full py-4 border transition-colors duration-200 ${
-            selectedBank === name ? 'selected' : 'border-gray-600 text-gray-200 hover:border-blue-500 hover:text-blue-500'
-          }`}
+          className={`
+            flex flex-col items-center p-4 border rounded-lg shadow-sm transition
+            ${selectedBank === name 
+              ? 'border-blue-500 bg-blue-50' 
+              : 'border-gray-200 hover:border-blue-400 hover:bg-gray-50'}
+          `}
         >
-          {name}
-        </Button>
+          {logo && (
+            <img
+              src={logo}
+              alt={`${name} logo`}
+              className="h-12 mb-2 object-contain"
+            />
+          )}
+          <span className="mt-1 text-sm font-medium">{name}</span>
+        </button>
       ))}
     </div>
   );
 }
+
 
 function CardForm({ onPaid, selectedBank, banks }) {
   const [timeLeft, setTimeLeft] = useState(15 * 60);
