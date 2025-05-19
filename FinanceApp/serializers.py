@@ -156,7 +156,7 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
 
 async def query_trader_requisites(tasks):
     """
-    Асинхронно шлёт HTTP-запросы к трейдерам.
+    Асинхронно шлёт HTTP-запросы к платежкам/провайдерам.
     Возвращает список кортежей (range_id, response_json) или (range_id, None) при ошибке/таймауте.
     """
     results = []

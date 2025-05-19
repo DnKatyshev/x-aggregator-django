@@ -93,6 +93,7 @@ class Banks(models.Model):
     code = models.CharField(max_length=16, unique=True, verbose_name="Код банка")
     code_nspk = models.CharField(max_length=12, verbose_name="Код НСПК", blank=True, null=True)
     logo = models.ImageField(upload_to=upload_path_banks, blank=True, null=True, verbose_name="Логотип")
+    country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Страна")
 
     class Meta:
         verbose_name = "Банк"
