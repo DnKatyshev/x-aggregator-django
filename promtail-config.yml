@@ -16,30 +16,33 @@ scrape_configs:
     labels:
       job: transactions
       __path__: /var/log/transactions.log
+
   pipeline_stages:
   - regex:
       expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})'
   - timestamp:
       source: timestamp
       format: "2006-01-02 15:04:05.000"
-  - match:
-    selector: '{job="transactions"}'
-    stages:
-    - regex:
-        expression: 'Create order failed:.*merchant=(?P<merchant>[0-9a-fA-F-]+)'
-    - labels:
-        status: error
-        merchant:
 
   - match:
-    selector: '{job="transactions"}'
-    stages:
-    - regex:
-        expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)  merchant=(?P<merchant>[0-9a-fA-F-]+)'
-    - labels:
-        order_id:
-        status:
-        merchant:
+      selector: '{job="transactions"} |~ "Create order failed"'
+      stages:
+      - regex:
+          expression: 'merchant=(?P<merchant>[0-9a-fA-F-]{36})'
+      - labels:
+          merchant:
+      - template:
+          source: status
+          template: "error"
+      - labels:
+          status:
 
-
-
+  - match:
+      selector: '{job="transactions"} |~ "Update order"'
+      stages:
+      - regex:
+          expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)\s+merchant=(?P<merchant>[0-9a-fA-F]+)'
+      - labels:
+          order_id:
+          status:
+          merchant:

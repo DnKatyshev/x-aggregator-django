@@ -26,5 +26,6 @@ schema_config:
         period: 24h
 
 limits_config:
+  max_query_parallelism: 16
   reject_old_samples: false  # Disable timestamp age checking
   retention_period: 720h     # Keep logs for 30 days
