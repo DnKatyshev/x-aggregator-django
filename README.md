@@ -3,16 +3,16 @@
 ### 1. Введение
 Перед началом интеграции требуется получить доступы от аккаунта мерчанта через администратора платформы. 
 В состав доступов будет входить:
--   ID
 -   Login
 -   Password
 -   Email
 -   API ключ
 
-Вход в личный кабинет мерчанта производится по ссылке [goatx.me](https://goatx.me/) по Login и Password.
+Вход в личный кабинет мерчанта производится по ссылке [goatx.me](https://goatx.me/admin/) по Login и Password.
 
 ---
 ### 2. Методы Интеграции
+
 
 ## `POST /api/order/`
 
@@ -104,48 +104,9 @@ curl -X 'POST' \
 
 404: Мерчант не найден
 
-## `POST /api/order/receive-status/`
-
-Прием статуса заявки от платежки/провайдера
-#### Request Body
-
-| Параметр    | Тип     | Обязательный | Описание                          | Пример                     |
-|--------------|----------|----------|--------------------------------------|-----------------------------------|
-| `order_id`       | string   | Да       | id ордера | "3fa85f64-5717-4562-b3fc-2c963f66afa6"               |
-| `status`       | string   | Да       | статус, который трейдер хочет передать | "confirmed"               |
-| `signature`       | string   | Да       | SHA256 signature  | "3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c"              |
-
-#### Формула Сигнатуры
-```php
-$signature = hash('sha256', "{$amount}:{$order_id}:{$api_key}");
-```
-
-#### Пример запроса
-```
-curl -X 'POST' \
-  'https://goatx.me/api/order/receive-status/' \
-  -H 'accept: application/json' \
-  -H 'Content-Type: application/json' \
-  -H 'X-CSRFTOKEN: b30cvnilJ53vXlVyf7TtEaJ0W7ZcHcUQnNset0ztVUiIdHh2MXIKxZ4QWPrx79YY' \
-  -d '{
-  "order_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "status": "confirmed",
-  "signature": "some-signature"
-}'
-```
-
-#### Пример ответа
-200: Статус обновлён'
-
-400: Неверные данные (нет order_id, status, signature)
-
-403: {"detail": "Учетные данные не были предоставлены."}
-
-404: Заявка не найдена
-
 ## `POST /api/appeals/`
 
-Создает аппеляцию
+Создает апелляцию
 
 #### Request Body
 
@@ -155,7 +116,7 @@ curl -X 'POST' \
 | `sum`        | string  | Да      | Сумма платежа                       | "1200"                           |
 | `signature`       | string   | Да       | SHA256 signature  | "3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c"              |
 | `merchant`      | string   | Да      | ID мерчанта       | "3d67e167-398b-4c12-9bf6-bd05e8cf426c" |
-| `is_repeat_payment`      | boolean   | Да      | являеться ли аппеляцией по повторному платежу на старые реквизиты     | true |
+| `is_repeat_payment`      | boolean   | Да      | являеться ли апелляцией по повторному платежу на старые реквизиты     | true |
 
 
 #### Формула Сигнатуры
@@ -212,7 +173,7 @@ curl -X 'POST' \
 
 ## `POST /api/appeals/add_file/`
 
-Добавить файл к существующей аппеляции
+Добавить файл к существующей апелляции
 
 #### Request Body
 
@@ -221,9 +182,9 @@ curl -X 'POST' \
 | `file`       | file   | Да       | файл, который хотите загрузить | file.png              |
 | `type`        | string  | Да      | тип файла - check|extract|video                       | "check"                           |
 | `category`       | string   | Да       | категория файла - photo|screenshot|file|video | "photo"              |
-| `side`      | string   | Да      | сторона аппеляции -   merchant|trader    | "trader" |
+| `side`      | string   | Да      | сторона апелляции -   merchant|trader    | "trader" |
 | `signature`       | string   | Да       | SHA256 signature  | "3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c"              |
-| `appeal_id`       | string   | Да       | id аппеляции | "3fa85f64-5717-4562-b3fc-2c963f66afa6"               |
+| `appeal_id`       | string   | Да       | id апелляции | "3fa85f64-5717-4562-b3fc-2c963f66afa6"               |
 | `merchant`      | string   | Да      | ID мерчанта       | "3d67e167-398b-4c12-9bf6-bd05e8cf426c" |
 
 #### Формула Сигнатуры
@@ -251,15 +212,16 @@ curl -X 'POST' \
 
 400: Bad Request
 
-## `POST /api/appeals/check_status/`
 
-Получить статус по апплеяции
+## `POST /api/appeals/check-status/`
+
+Получить статус по апелляции
 
 #### Request Body
 
 | Параметр    | Тип     | Обязательный | Описание                          | Пример                     |
 |--------------|----------|----------|--------------------------------------|-----------------------------------|
-| `appeal_id`       | string   | Да       | id аппеляции | "3fa85f64-5717-4562-b3fc-2c963f66afa6"               |
+| `appeal_id`       | string   | Да       | id апелляции | "3fa85f64-5717-4562-b3fc-2c963f66afa6"               |
 | `signature`       | string   | Да       | SHA256 signature  | "3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c"              |
 | `merchant`      | string   | Да      | ID мерчанта       | "3d67e167-398b-4c12-9bf6-bd05e8cf426c" |
 
@@ -271,7 +233,7 @@ $signature = hash('sha256', "{$apikey}:{$order_id}:{$appeal_id}");
 #### Пример запроса
 ```
 curl -X 'POST' \
-  'http://127.0.0.1:8000/appeals/check_status/' \
+  'https://goatx.me/api/appeals/check-status/' \
   -H 'accept: application/json' \
   -H 'Content-Type: application/json' \
   -H 'X-CSRFTOKEN: YpPFQlIwohVA8601XVwTuPI62Rkf1fODa9hHOYZEA6aNosmvuLlanE3W2zMArcSL' \
