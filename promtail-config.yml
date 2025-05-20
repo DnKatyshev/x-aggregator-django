@@ -28,7 +28,7 @@ scrape_configs:
       selector: '{job="transactions"} |~ "Create order failed"'
       stages:
       - regex:
-          expression: 'merchant=(?P<merchant>[0-9a-fA-F-]{36})'
+          expression: 'merchant=(?P<merchant>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})'
       - labels:
           merchant:
       - template:
@@ -41,7 +41,7 @@ scrape_configs:
       selector: '{job="transactions"} |~ "Update order"'
       stages:
       - regex:
-          expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)\s+merchant=(?P<merchant>[0-9a-fA-F]+)'
+          expression: 'Update order: (?P<order_id>[^\s]+) - (?P<status>\w+)\s+merchant=(?P<merchant>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})'
       - labels:
           order_id:
           status:
