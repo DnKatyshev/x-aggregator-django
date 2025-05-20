@@ -424,7 +424,7 @@ class CheckOrderView(APIView):
         ).hexdigest()
         if signature_calculated != data["signature"]:
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-        order = get_object_or_404(Orders, invid=data['invid'])
+        order = get_object_or_404(Orders, invid=data["invid"])
         order_ser = model_to_dict(
             order,
             fields=[
