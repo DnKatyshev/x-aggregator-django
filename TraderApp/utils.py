@@ -4,6 +4,7 @@ import httpx
 
 from FinanceApp.models import Orders
 from TraderApp.models import Trader
+from AppealsApp.models import Appeal
 
 
 class XPayments:
@@ -25,6 +26,22 @@ class XPayments:
         if order.direction.give_away.asset.code != "RUB":
             data["operation"] = "Вывод"
             data["card"] = order.card
+        return data
+
+    def create_appeal(self, appeal: Appeal, order_id: str) -> dict:
+        data = {
+            "order": order_id,
+        }
+        appeal_files = appeal.files.all()
+        image = appeal_files.filter(type="image").last()
+        if image:
+            data["image"] = [{"type": "image", "path": image.upload_url, "mime_type": image.mimetype}]
+        video = appeal_files.filter(type="video").last()
+        if video:
+            data["video"] = [{"type": "video", "path": video.upload_url, "mime_type": video.mimetype}]
+        document = appeal_files.filter(type="document").last()
+        if document:
+            data["document"] = [{"type": "document", "path": document.upload_url, "mime_type": document.mimetype}]
         return data
 
     def _signature(self, arg: str) -> str:

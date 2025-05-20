@@ -5,18 +5,13 @@ import uuid
 from datetime import timedelta
 from django.utils import timezone
 from django.core.exceptions import ValidationError
+import mimetypes
 
 
 class File(models.Model):
     class Type(models.TextChoices):
-        CHECK = "check", "Check"
-        EXTRACT = "extract", "Extract"
-        VIDEO = "video", "Video"
-
-    class Category(models.TextChoices):
-        PHOTO = "photo", "Photo"
-        SCREENSHOT = "screenshot", "Screenshot"
-        FILE = "file", "File"
+        IMAGE = "image", "Image"
+        DOCUMENT = "document", "Document"
         VIDEO = "video", "Video"
 
     class Side(models.TextChoices):
@@ -25,13 +20,21 @@ class File(models.Model):
 
     file = models.FileField(upload_to="appeal_files/", verbose_name="файл")
     type = models.CharField(max_length=10, choices=Type.choices, verbose_name="тип файла")
-    category = models.CharField(max_length=15, choices=Category.choices, verbose_name="категория")
     side = models.CharField(max_length=10, choices=Side.choices, verbose_name="сторона")
     created_datetime = models.DateTimeField(auto_now_add=True, null=True, blank=True, verbose_name="время создания")
     user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="files", verbose_name="пользователь", null=True)
+    upload_url = models.CharField(max_length=255, verbose_name="url файла на платежке", blank=True, null=True)
 
     def __str__(self):
         return f"{self.get_type_display()} - {self.get_category_display()} ({self.get_side_display()})"
+
+    @property
+    def mimetype(self) -> str:
+        """Dynamically detects the MIME type based on the file's extension."""
+        if not self.file:
+            return None
+        mimetype, _ = mimetypes.guess_type(self.file.name)
+        return mimetype or "application/octet-stream"
 
 
 class Appeal(models.Model):

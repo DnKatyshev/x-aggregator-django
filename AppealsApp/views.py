@@ -168,8 +168,7 @@ class AppealsViewset(viewsets.ViewSet):
             type=openapi.TYPE_OBJECT,
             properties={
                 "file": openapi.Schema(type=openapi.TYPE_FILE, description="file you want to upload"),
-                "type": openapi.Schema(type=openapi.TYPE_STRING, description="type of file - check|extract|video"),
-                "category": openapi.Schema(type=openapi.TYPE_STRING, description="category of file - photo|screenshot|file|video"),
+                "type": openapi.Schema(type=openapi.TYPE_STRING, description="type of file - video|image|document"),
                 "side": openapi.Schema(type=openapi.TYPE_STRING, description="side of appeal - merchant|trader "),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
                 "appeal_id": openapi.Schema(type=openapi.TYPE_STRING, description="appeal_id"),
@@ -224,7 +223,6 @@ class AppealsViewset(viewsets.ViewSet):
             new_file = File.objects.create(
                 file=request.FILES["file"],
                 type=file_serializer.validated_data.get("type"),
-                category=file_serializer.validated_data.get("category"),
                 side=file_serializer.validated_data.get("side"),
             )
 

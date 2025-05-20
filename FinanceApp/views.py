@@ -386,9 +386,7 @@ class CheckOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Состояние заявки",
         operation_description=(
-            "Проверка статуса заявки\n"
-            "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), "
-            "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
+            "Проверка статуса заявки\nПоля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -424,7 +422,7 @@ class CheckOrderView(APIView):
         ).hexdigest()
         if signature_calculated != data["signature"]:
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-        order = get_object_or_404(Orders, invid=data['invid'])
+        order = get_object_or_404(Orders, invid=data["invid"])
         order_ser = model_to_dict(
             order,
             fields=[

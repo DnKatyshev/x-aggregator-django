@@ -14,7 +14,6 @@ class FileSerializer(serializers.ModelSerializer):
             "id",
             "file_url",
             "type",
-            "category",
             "side",
             "created_datetime",
             "signature",

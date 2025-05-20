@@ -92,6 +92,11 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": True,
         },
+        "AppealsApp": {
+            "handlers": ["file", "console"],
+            "level": "DEBUG",
+            "propagate": True,
+        },
         "transactions": {
             "handlers": ["txn_file", "console"],
             "level": "INFO",

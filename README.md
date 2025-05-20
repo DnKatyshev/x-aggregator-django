@@ -154,7 +154,6 @@ curl -X 'POST' \
       "id": 0,
       "file_url": "string",
       "type": "check",
-      "category": "photo",
       "side": "merchant",
       "created_datetime": "2025-05-09T14:31:16.384Z",
       "signature": "string"
@@ -180,8 +179,7 @@ curl -X 'POST' \
 | Параметр    | Тип     | Обязательный | Описание                          | Пример                     |
 |--------------|----------|----------|--------------------------------------|-----------------------------------|
 | `file`       | file   | Да       | файл, который хотите загрузить | file.png              |
-| `type`        | string  | Да      | тип файла - check|extract|video                       | "check"                           |
-| `category`       | string   | Да       | категория файла - photo|screenshot|file|video | "photo"              |
+| `type`        | string  | Да      | тип файла - video|image|document                       | "image"                           |
 | `side`      | string   | Да      | сторона апелляции -   merchant|trader    | "trader" |
 | `signature`       | string   | Да       | SHA256 signature  | "3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c"              |
 | `appeal_id`       | string   | Да       | id апелляции | "3fa85f64-5717-4562-b3fc-2c963f66afa6"               |
@@ -199,7 +197,6 @@ curl -X 'POST' \
   -H 'accept: application/json' \
   -H 'X-CSRFTOKEN: YpPFQlIwohVA8601XVwTuPI62Rkf1fODa9hHOYZEA6aNosmvuLlanE3W2zMArcSL' \
   -F 'type=check' \
-  -F 'category=photo' \
   -F 'side=trader' \
   -F 'signature=3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c' \
   -F 'appeal_id=3fa85f64-5717-4562-b3fc-2c963f66afa6' \
