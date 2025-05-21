@@ -17,13 +17,14 @@ schema_view = get_schema_view(
     permission_classes=(permissions.AllowAny,),
 )
 
-
-api_patterns = [path("order/", include("FinanceApp.urls")), path("appeals/", include("AppealsApp.urls")), path("data/", include("MainApp.urls"))]
+api_patterns = [
+    path("order/", include("FinanceApp.urls")),
+    path("appeals/", include("AppealsApp.urls")),
+]
 
 urlpatterns = [
     path("api/", include(api_patterns)),
     path("swagger/", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui"),
-    path("redoc/", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc"),
     path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
 
     # React + DRF merchant routes under /merchant/
