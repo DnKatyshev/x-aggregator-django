@@ -177,7 +177,6 @@ async def query_trader_requisites(tasks):
                 results.append((t["range_id"], resp))
     return results
 
-#add 'bank_account'
 def get_best_requisite(responses, ranges, start):
     results = []
     for range_id, data in responses:
@@ -239,12 +238,15 @@ class BasicOrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+    screenshot  = serializers.ImageField(required=False, write_only=True)
 
     def create(self, validated_data) -> Orders:
         start = timezone.now()
         contract_id = validated_data.get("contract")
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
+
+        screenshot_file = validated_data.pop('screenshot', None)
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
@@ -304,6 +306,11 @@ class BasicOrdersSerializer(serializers.Serializer):
         if fake_order:
             order_data["id"] = fake_order.id
         order = Orders.objects.create(**order_data)
+
+        if screenshot_file:
+            order.screenshot = screenshot_file
+            order.save(update_fields=['screenshot'])
+
         order.pending()
         order_deadlines(order)
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start})

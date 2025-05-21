@@ -240,7 +240,7 @@ class BasicCreateOrderView(APIView):
             "Создает заявку по контракту с валидацией подписи. \n"
             "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), "
             "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{sum}:{invid}:{api_key}')). "
-            "\nДополнительно поле card (номер карты получателя при выводе) могут быть переданы."
+            "\nДополнительно поле card, а также поле screenshot (файл изображения) могут быть переданы."
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -260,6 +260,10 @@ class BasicCreateOrderView(APIView):
                     type=openapi.TYPE_STRING,
                     description="Номер карты получателя (при Выводе)",
                     default="",
+                ),
+                "screenshot": openapi.Schema(
+                    type=openapi.TYPE_FILE,
+                    description="Скриншот подтверждения (image/png, image/jpeg)"
                 ),
             },
         ),
@@ -293,7 +297,7 @@ class BasicCreateOrderView(APIView):
             f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
         if signature_calculated != data["signature"]:
-            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"signature": f"Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():

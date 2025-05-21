@@ -21,6 +21,7 @@ function getCookie(name) {
 
 export default function PaymentFlowPage() {
   const [isDark, setIsDark] = useState(false);
+  const [orderId, setOrderId] = useState(null);          
   const [selectedBank, setSelectedBank] = useState(null);
   const [banks, setBanks] = useState([]);
 
@@ -62,14 +63,23 @@ export default function PaymentFlowPage() {
         <CardForm
           onPaid={() => setStep(3)}
           selectedBank={selectedBank}
-          banks={banks} 
+          banks={banks}
+          setOrderId={setOrderId}  
         />
       ),
     },
-    { title: 'Загрузите чек', content: <ScreenshotUpload onNext={() => setStep(4)} /> },
+    {
+      title: 'Загрузите чек',
+      content: (
+        <ScreenshotUpload
+          orderId={orderId}         
+          onNext={() => setStep(4)}
+        />
+      ),
+    },
+    
     { title: 'Подтверждение', content: <Confirmation /> },
   ];
-  
   
   return (
     <ThemeProvider theme={theme}>
@@ -106,7 +116,7 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
   useEffect(() => {
     async function fetchContracts() {
       try {
-        const merchant_id = "a170b009-fe86-42ea-9e4d-664ddc545781";
+        const merchant_id = "22fa0a7c-5fb3-4be7-9c11-3d6ad5a67051";
         const response = await fetch(`/merchant/${merchant_id}/contracts/`);
         if (!response.ok) throw new Error(response.statusText);
         const json = await response.json();
@@ -180,8 +190,8 @@ function CardForm({ onPaid, selectedBank, banks }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const merchant_id = "a170b009-fe86-42ea-9e4d-664ddc545781";
-  const login = "User1";
+  const merchant_id = "22fa0a7c-5fb3-4be7-9c11-3d6ad5a67051";
+  const login = "admin1";
 
   useEffect(() => {
     const timer = setInterval(() => setTimeLeft(t => (t > 0 ? t - 1 : 0)), 1000);
@@ -190,6 +200,7 @@ function CardForm({ onPaid, selectedBank, banks }) {
 
   const generateSignature = (sum, invid, apiKey) => {
     const raw = `${login}:${sum}:${invid}:${apiKey}`;
+    console.log("raw signture ", raw);
     return sha256(raw).toString();
   };
 
@@ -203,9 +214,9 @@ function CardForm({ onPaid, selectedBank, banks }) {
           throw new Error('Контракт не найден');
         }
 
-        const invid = "fggg";
-        const sum = "1469.00";
-        const apiKey = "a6f6e6eb9ed1919887a4f1b399728e1be9d1aed3facc13b092fb096f69a607c6";
+        const invid = "test";
+        const sum = "1505.00";
+        const apiKey = "463829d5c389de0b66c1534c75332661d58fe0fb5f924af7ba777466b5979e47";
 
         const contract = direction.contracts[0].contract_id;
         const body = {
@@ -237,6 +248,7 @@ function CardForm({ onPaid, selectedBank, banks }) {
 
         const data = await res.json();
         console.log("✅ Order created:", data);
+        setOrderId(data.id);
         setRequisites(data.requisite);
       } catch (err) {
         console.error("❌ Ошибка при создании ордера:", err);
@@ -265,7 +277,7 @@ function CardForm({ onPaid, selectedBank, banks }) {
   if (error) return <p className="text-red-500">{error}</p>;
   console.log("requisites", requisites);
   const { card_number, phone_number, fio } = requisites || {};
-  const sum = "1469.00"
+  const sum = "1505.00"
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">Время на оплату: {formatTime(timeLeft)}</p>

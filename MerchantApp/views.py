@@ -71,6 +71,8 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         'bank': {
                             'id': d.give_away.bank.id if d.give_away.bank else None,
                             'name': d.give_away.bank.name if d.give_away.bank else None,
+                            'logo': d.give_away.bank.logo.url if d.give_away.bank.logo else None,
+
                         }
                     },
                     'contracts': []
