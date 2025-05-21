@@ -41,7 +41,7 @@ class AppealsViewset(viewsets.ViewSet):
         apikey:order_id:sum
         """
         order_id = request.data.get("order_id")
-        order = Orders.objects.filter(id=order_id).first()
+        order = Orders.objects.filter(id=order_id).first() or Orders.objects.filter(invid=order_id).first()
         if order is None:
             return Response({"error": "There is no such order."}, status=status.HTTP_400_BAD_REQUEST)
         merchant_id = request.data.get("merchant")
@@ -59,6 +59,7 @@ class AppealsViewset(viewsets.ViewSet):
 
         serializer = AppealSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        serializer.validated_data.pop("signature")
         serializer.save(user=merchant.user_account, order=order)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -171,8 +172,8 @@ class AppealsViewset(viewsets.ViewSet):
                 "type": openapi.Schema(type=openapi.TYPE_STRING, description="type of file - video|image|document"),
                 "side": openapi.Schema(type=openapi.TYPE_STRING, description="side of appeal - merchant|trader "),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
-                "appeal_id": openapi.Schema(type=openapi.TYPE_STRING, description="appeal_id"),
                 "merchant": openapi.Schema(type=openapi.TYPE_STRING, description="merchant"),
+                "order_id": openapi.Schema(type=openapi.TYPE_STRING, description="order_id"),
             },
         ),
         responses={201: "File successfully added", 400: "Bad Request"},
@@ -181,33 +182,28 @@ class AppealsViewset(viewsets.ViewSet):
     def add_file(self, request, id=None):
         """
         signature formula:
-        apikey:order_id:appeal_id
+        apikey:order_id:merchant_id
 
         """
-        appeal_id = request.data.get("appeal_id")
         merchant_id = request.data.get("merchant")
-        if appeal_id is None:
-            raise ValidationError("no appeal_id in your request")
+        order_id = request.data.get("order_id")
         if merchant_id is None:
             raise ValidationError("no merchant_id in your request")
+        if order_id is None:
+            raise ValidationError("no order_id in your request")
 
-        appeal = Appeal.objects.filter(id=appeal_id).first()
-        if appeal is None:
-            raise ValidationError("Such appeal doesnt exist")
         merchant = Merchant.objects.filter(id=merchant_id).first()
+        order = Orders.objects.filter(id=order_id).first() or Orders.objects.filter(invid=order_id).first()
         if merchant is None:
             raise ValidationError("Such merchant doesnt exist")
-
-        # проверка прав пользователя
+        if order is None:
+            raise ValidationError("Such order doesnt exist")
         orders = Orders.objects.filter(Q(merchant__user_account=merchant.user_account) | Q(trader__user_account=merchant.user_account))
-        if appeal.order not in orders:
+        if order not in orders:
             raise ValidationError("you dont have access to this appeal")
-        if get_add_file_signature(merchant.user_account.api_key, appeal.order.id, appeal.id) != request.data.get("signature"):
-            raise ValidationError("wrong signature")
 
-        # проверяем статус апилки
-        if appeal.status != Appeal.Status.PENDING:
-            raise ValidationError("Files can only be added to pending appeals")
+        if get_add_file_signature(merchant.user_account.api_key, order_id, merchant_id) != request.data.get("signature"):
+            raise ValidationError("wrong signature")
 
         if "file" not in request.FILES:
             raise ValidationError("No file was provided")
@@ -218,15 +214,8 @@ class AppealsViewset(viewsets.ViewSet):
 
         file_serializer = FileSerializer(data=request.data, context={"request": request})
         file_serializer.is_valid(raise_exception=True)
+        file_serializer.validated_data.pop("signature")
+        file_serializer.save(file=request.FILES["file"], order=order)
 
-        try:
-            new_file = File.objects.create(
-                file=request.FILES["file"],
-                type=file_serializer.validated_data.get("type"),
-                side=file_serializer.validated_data.get("side"),
-            )
+        return Response({"message": "Файл успешно добавлен", "file": file_serializer.data}, status=status.HTTP_201_CREATED)
 
-            appeal.files.add(new_file)
-            return Response({"message": "Файл успешно добавлен", "file": file_serializer.data}, status=status.HTTP_201_CREATED)
-        except Exception as e:
-            raise ValidationError(f"Ошибка при создании файла: {str(e)}")

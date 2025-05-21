@@ -24,9 +24,11 @@ class File(models.Model):
     created_datetime = models.DateTimeField(auto_now_add=True, null=True, blank=True, verbose_name="время создания")
     user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="files", verbose_name="пользователь", null=True)
     upload_url = models.CharField(max_length=255, verbose_name="url файла на платежке", blank=True, null=True)
+    order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="files", null=True)
+    code = models.UUIDField(default=uuid.uuid4, editable=False)
 
     def __str__(self):
-        return f"{self.get_type_display()} - {self.get_category_display()} ({self.get_side_display()})"
+        return f"{self.get_type_display()} - {self.code}"
 
     @property
     def mimetype(self) -> str:

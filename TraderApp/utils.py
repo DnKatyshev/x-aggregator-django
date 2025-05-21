@@ -11,7 +11,7 @@ class XPayments:
     def __init__(self):
         self.id_xp = "512"
         self.login = "GOATX"
-        self.api_key = Trader.objects.get(title="XPayments").api_platform
+        self.api_key = "nkAXFTJJy1TtZOJDo0aBMcsDUmvzXOSv"
 
     def create_order(self, order: Orders) -> dict:
         data = {

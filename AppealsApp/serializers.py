@@ -11,7 +11,7 @@ class FileSerializer(serializers.ModelSerializer):
     class Meta:
         model = File
         fields = [
-            "id",
+            "code",
             "file_url",
             "type",
             "side",
@@ -30,8 +30,18 @@ class FileSerializer(serializers.ModelSerializer):
         return None
 
 
+class FileFromCodeField(serializers.CharField):
+    def to_internal_value(self, data):
+        code = super().to_internal_value(data)
+        try:
+            return File.objects.get(code=code)
+        except File.DoesNotExist:
+            raise serializers.ValidationError("Invalid file code or file not found.") from None
+
+
 class AppealSerializer(serializers.ModelSerializer):
-    files = FileSerializer(many=True, read_only=True)
+    files = serializers.ListField(child=FileFromCodeField(), required=False, allow_empty=True, write_only=True)
+    files_info = FileSerializer(many=True, read_only=True)
     order = serializers.SerializerMethodField()
     user = serializers.SerializerMethodField()
     signature = serializers.CharField(required=True, write_only=True)
@@ -45,6 +55,7 @@ class AppealSerializer(serializers.ModelSerializer):
             "user",
             "status",
             "files",
+            "files_info",
             "created_datetime",
             "modified_datetime",
             "expiration_datetime",
@@ -58,6 +69,7 @@ class AppealSerializer(serializers.ModelSerializer):
             "created_datetime",
             "modified_datetime",
             "expiration_datetime",
+            "files_info",
         ]
 
     def get_order(self, obj):
@@ -69,6 +81,14 @@ class AppealSerializer(serializers.ModelSerializer):
         if obj.user:
             return obj.user.username
         return ""
+
+    def create(self, validated_data):
+        file_objs = validated_data.pop("files", [])
+        
+        appeal = Appeal.objects.create(**validated_data)
+        if file_objs:
+            appeal.files.set(file_objs)
+        return appeal
 
 
 class AppealStatusSerializer(serializers.ModelSerializer):

@@ -34,8 +34,9 @@ def send_callback(sender, instance, created, **kwargs):
     if order.merchant and order.merchant.callback_appeal and created:
         if "x-payments" in order.merchant.callback_appeal:
             # get order id
-            get_order_id_signature = XPayments._signature(f"{XPayments.login}:{appeal.order.incoming_amount}:{appeal.order.id}:{XPayments.api_key}")
-            check_request = checkstatus_request(XPayments.id_xp, appeal.order.id, get_order_id_signature)
+            xcreads = XPayments()
+            get_order_id_signature = xcreads._signature(f"{xcreads.login}:{int(appeal.order.incoming_amount)}:{appeal.order.invid}:{xcreads.api_key}")
+            check_request = checkstatus_request(xcreads.id_xp, appeal.order.invid, get_order_id_signature)
             if check_request.status_code == 200:
                 order_id = check_request.json()["id"]
             else:
@@ -44,8 +45,8 @@ def send_callback(sender, instance, created, **kwargs):
                 )
                 return
             upload_images(appeal.id, order_id, start)
-            data = XPayments.create_appeal(appeal, order_id)
-            appeal_request = create_appeal_request(data, XPayments._signature(f"{XPayments.login}:{appeal.order.id}:{XPayments.api_key}"))
+            data = xcreads.create_appeal(appeal, order_id)
+            appeal_request = create_appeal_request(data, xcreads._signature(f"{xcreads.login}:{appeal.order.invid}:{xcreads.api_key}"))
             if appeal_request.status_code == 200:
                 logger.info("Успешно создана апелляция на стороне X-payments", extra={"start_time": start})
             elif appeal_request.status_code == 406:
