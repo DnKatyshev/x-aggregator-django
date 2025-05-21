@@ -348,7 +348,7 @@ class OrderHistoryView(APIView):
 
 @swagger_auto_schema(
     method="post",
-    operation_summary="Приём статуса заявки от трейдера",
+    operation_summary="Приём статуса заявки от платежки/провайдера",
     operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed', 'signature': '{amount}:{order_id}:{api_key}'}. ",
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
@@ -393,4 +393,67 @@ def receive_order_status(request):
 
     order.status = status_value
     order.save()
+    order.completed()
     return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
+
+
+class CheckOrderView(APIView):
+    @swagger_auto_schema(
+        operation_summary="Состояние заявки",
+        operation_description=(
+            "Проверка статуса заявки\n"
+            "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), "
+            "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
+        ),
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["contract", "invid", "signature"],
+            properties={
+                "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
+                "invid": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Уникальный идентификатор заказа",
+                ),
+                "signature": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="SHA256 подпись для проверки подлинности",
+                ),
+            },
+        ),
+        responses={
+            200: openapi.Response(description="Статус отправлен"),
+            400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
+            404: openapi.Response(description="Контракт не найден"),
+        },
+        tags=["Orders"],
+    )
+    def post(self, request):
+        data = request.data
+        try:
+            contract = MerchantContracts.objects.get(id=data["contract"])
+        except MerchantContracts.DoesNotExist:
+            return Response({"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
+
+        signature_calculated = hashlib.sha256(
+            f"{contract.merchant.user_account.username}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
+        ).hexdigest()
+        if signature_calculated != data["signature"]:
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
+        order = get_object_or_404(Orders, invid=data["invid"])
+        order_ser = model_to_dict(
+            order,
+            fields=[
+                "id",
+                "incoming_amount",
+                "status",
+                "rate",
+                "invid",
+                "card",
+                "created_at",
+            ],
+        )
+        order_ser["currency"] = order.direction.give_away.code
+        order_ser["requisite"] = model_to_dict(order.requisite, fields=["card_number", "phone_number", "fio"])
+        order_ser["country"] = order.country.code
+        order_ser["stock_market"] = order.stock_market.name
+        return Response(order_ser, status=status.HTTP_200_OK)

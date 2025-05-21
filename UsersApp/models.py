@@ -102,7 +102,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
 
 
 class UserTwoFactorAuthData(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, related_name="two_factor_auth_data", on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="two_factor_auth_data", on_delete=models.CASCADE)
     otp_secret = models.CharField(max_length=255)
     session_identifier = models.UUIDField(blank=True, null=True)
 

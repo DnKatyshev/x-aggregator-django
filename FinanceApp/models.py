@@ -39,13 +39,22 @@ class Orders(models.Model):
     og_amount = models.FloatField(verbose_name="Изначальный резерв входящей валюты", default=0)
     outgoing_amount = models.FloatField(verbose_name="Резерв исходящей валюты")
     country = models.ForeignKey(Countries, on_delete=models.CASCADE, blank=True, verbose_name="Страна")
-    status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING,
-                              verbose_name="Статус заявки",)
+    status = models.CharField(
+        max_length=50,
+        choices=Status.choices,
+        default=Status.PENDING,
+        verbose_name="Статус заявки",
+    )
     rate = models.FloatField(default=0.00, verbose_name="Курс")
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа")
     invid = models.CharField(max_length=255, verbose_name="ИД ордера мерчанта", blank=True, null=True)
-    card = models.CharField(max_length=255, verbose_name="Номер карты", blank=True, null=True,
-                            help_text="Клиентская карта",)
+    card = models.CharField(
+        max_length=255,
+        verbose_name="Номер карты",
+        blank=True,
+        null=True,
+        help_text="Клиентская карта",
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
     commission = models.FloatField(
@@ -93,7 +102,7 @@ class Orders(models.Model):
 
     def completed(self):
         """
-        Списание средств трейдера, зачисление средств мерчанту и начисления вознаграждений
+        Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
         self.status = self.Status.COMPLETED
@@ -124,7 +133,7 @@ class Orders(models.Model):
 
     def pending(self):
         """
-        Заморозка средств трейдера по сделке
+        Заморозка средств платежки по сделке
         :return:
         """
         self.status = self.Status.PENDING
@@ -136,7 +145,7 @@ class Orders(models.Model):
 
     def dispute(self):
         """
-        Заморозка средств трейдера при споре
+        Заморозка средств платежки при споре
         :return:
         """
         self.status = self.Status.DISPUTE

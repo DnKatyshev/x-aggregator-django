@@ -63,6 +63,7 @@ class OrdersAdmin(admin.ModelAdmin):
             "Основная информация",
             {
                 "fields": (
+                    "invid",
                     "direction",
                     "merchant",
                     "trader",
@@ -83,6 +84,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "commission",
                     "commission_trader",
                     "commission_agent",
+                    "commission_owner",
                     "og_amount",
                 ),
                 "classes": ("collapse",),
@@ -107,13 +109,14 @@ class OrdersAdmin(admin.ModelAdmin):
             None,
             {
                 "fields": (
+                    "invid",
                     "created_at",
                     "updated_at",
                     "status",
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
-                    "stock_market",
+                    "stock_market__name",
                     "rate",
                 )
             },
@@ -266,15 +269,87 @@ class OrdersAdmin(admin.ModelAdmin):
 
     def get_export_fields(self, request):
         if request.user.groups.filter(name__in=[UserGroup.Groups.ADMIN, UserGroup.Groups.OWNER]).exists():
-            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", "merchant", 'merch_percent', "outgoing_amount", "commission", "trader", 'trader_percent', 'commission_trader', 'agent_percent', 'commission_agent', 'owner_percent', 'commission_owner', 'requisite__card_number', 'requisite__fio', 'requisite__phone_number')
+            return (
+                "id",
+                "invid",
+                "direction__give_away",
+                "status",
+                "created_at",
+                "country",
+                "stock_market",
+                "rate",
+                "incoming_amount",
+                "og_amount",
+                "merchant",
+                "merch_percent",
+                "outgoing_amount",
+                "commission",
+                "trader",
+                "trader_percent",
+                "commission_trader",
+                "agent_percent",
+                "commission_agent",
+                "owner_percent",
+                "commission_owner",
+                "requisite__card_number",
+                "requisite__fio",
+                "requisite__phone_number",
+            )
         elif request.user.groups.filter(name__in=[UserGroup.Groups.MERCHANT]).exists():
-            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", "merchant", 'merch_percent', "outgoing_amount", "commission", 'requisite__card_number', 'requisite__fio', 'requisite__phone_number')
+            return (
+                "id",
+                "invid",
+                "direction__give_away",
+                "status",
+                "created_at",
+                "country",
+                "stock_market",
+                "rate",
+                "incoming_amount",
+                "og_amount",
+                "merchant",
+                "merch_percent",
+                "outgoing_amount",
+                "commission",
+                "requisite__card_number",
+                "requisite__fio",
+                "requisite__phone_number",
+            )
         elif request.user.groups.filter(name__in=[UserGroup.Groups.PLATFORM]).exists():
-            return ("id", 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", "trader", 'trader_percent', 'commission_trader', 'requisite__card_number', 'requisite__fio', 'requisite__phone_number')
+            return (
+                "id",
+                "direction__give_away",
+                "status",
+                "created_at",
+                "country",
+                "stock_market",
+                "rate",
+                "incoming_amount",
+                "og_amount",
+                "trader",
+                "trader_percent",
+                "commission_trader",
+                "requisite__card_number",
+                "requisite__fio",
+                "requisite__phone_number",
+            )
         elif request.user.groups.filter(name__in=[UserGroup.Groups.REFERRAL]).exists():
-            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount", 'agent_percent', 'commission_agent')
+            return (
+                "id",
+                "invid",
+                "direction__give_away",
+                "status",
+                "created_at",
+                "country",
+                "stock_market",
+                "rate",
+                "incoming_amount",
+                "og_amount",
+                "agent_percent",
+                "commission_agent",
+            )
         else:
-            return ("id", 'invid', 'direction__give_away', "status", "created_at",  "country", "stock_market", "rate", "incoming_amount", "og_amount")
+            return ("id", "invid", "direction__give_away", "status", "created_at", "country", "stock_market", "rate", "incoming_amount", "og_amount")
 
     def merch_percent(self, obj):
         return round((1 - (obj.incoming_amount - (obj.commission / obj.rate)) / obj.incoming_amount) * 100, 4)

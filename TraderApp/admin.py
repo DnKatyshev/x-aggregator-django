@@ -26,7 +26,7 @@ class TraderAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Основная информация", {"fields": ("title", "user_account", "is_active")}),
         (
-            "Баланс трейдера",
+            "Баланс платежки",
             {
                 "fields": (("balance", "frozen_balance", "state_balance", "reward"),),
                 "classes": ("collapse",),

@@ -61,7 +61,7 @@ class BanksAdmin(admin.ModelAdmin):
 
     logo_preview.short_description = "Превью логотипа"
     fieldsets = (
-        ("Основное", {"fields": ("name", "code", "code_nspk")}),
+        ("Основное", {"fields": ("name", "code", "code_nspk", "country")}),
         ("Логотип", {"fields": ("logo", "logo_preview")}),
     )
 
