@@ -162,8 +162,8 @@ async def query_trader_requisites(tasks):
     return results
 
 
-def get_best_requisite(direction, incoming_amount, ranges, start, og_amount=0):
-    fake_order = Orders(id=uuid.uuid4(), direction=direction, incoming_amount=incoming_amount, og_amount=og_amount)
+def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0):
+    fake_order = Orders(id=uuid.uuid4(), direction=m_contract.direction, incoming_amount=incoming_amount, og_amount=og_amount)
     tasks = [
         {
             "range_id": str(r.id),
@@ -214,11 +214,11 @@ def get_best_requisite(direction, incoming_amount, ranges, start, og_amount=0):
             )
         results.append((current_range, td))
     if not results:
-        if og_amount == 0:
+        if og_amount == 0 and m_contract.amount_up:
             txn_logger.info(
                 f"Retry get_best_requisite: initial amount {incoming_amount} failed, retry with {incoming_amount + 1}", extra={"start_time": start}
             )
-            return get_best_requisite(direction, incoming_amount + 1, ranges, start, og_amount=incoming_amount)
+            return get_best_requisite(m_contract, incoming_amount + 1, ranges, start, og_amount=incoming_amount)
         txn_logger.info(
             f"Create order failed: Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})", extra={"start_time": start}
         )
@@ -272,7 +272,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         if not ranges:
             txn_logger.info(f"Create order failed: Нет доступных платежек по лимитам, попробуйте с другой суммой", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
-        requisite, fee, fake_order = get_best_requisite(merchant_contract.direction, incoming_amount, ranges, start)
+        requisite, fee, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
         # requisite, fee = get_best_requisite(responses, ranges, start)
         agent_commission = 0.0
         calc_data_fee = CalcCourse().get_all_fee(
