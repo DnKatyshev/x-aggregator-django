@@ -178,7 +178,7 @@ class AppealsViewset(viewsets.ViewSet):
         ),
         responses={201: "File successfully added", 400: "Bad Request"},
     )
-    @action(detail=False, methods=["post"], url_path="add_file")
+    @action(detail=False, methods=["post"], url_path="add-file")
     def add_file(self, request, id=None):
         """
         signature formula:
