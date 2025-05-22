@@ -70,7 +70,7 @@ class OrdersSerializer(serializers.Serializer):
         if not ranges:
             txn_logger.info(f"Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
-        requisite, fee, fake_order = get_best_requisite(merchant_contract.direction, incoming_amount, ranges, start)
+        requisite, fee, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
         agent_commission = 0.0
         calc_data_fee = CalcCourse().get_all_fee(
             merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
