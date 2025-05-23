@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import httpx
 from datetime import timedelta
@@ -40,7 +41,7 @@ async def send_order_callback(url: str, data: dict):
     """
     async with httpx.AsyncClient() as client:
         try:
-            resp = await client.post(url, json=data, timeout=10)
+            resp = await client.post(url, json=json.dumps(data), timeout=10)
             resp.raise_for_status()
             logger.info(f"Callback to {url} succeeded, Order ID: {data['id']}")
         except Exception as e:

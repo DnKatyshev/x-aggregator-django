@@ -213,6 +213,7 @@ class CreateOrderView(APIView):
             data_ser["card"]["telefon"] = x.requisite.phone_number if x.requisite.phone_number else None
             # data_ser['card']['account_number'] = x.requisite.account_number
             data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk
+            data_ser["currency"] = x.direction.give_away.code
             data_ser["sum"] = x.incoming_amount
             data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"

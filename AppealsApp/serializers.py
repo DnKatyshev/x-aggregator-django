@@ -84,7 +84,6 @@ class AppealSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         file_objs = validated_data.pop("files", [])
-        
         appeal = Appeal.objects.create(**validated_data)
         if file_objs:
             appeal.files.set(file_objs)

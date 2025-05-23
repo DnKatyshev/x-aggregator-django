@@ -4,7 +4,7 @@ import httpx
 
 from FinanceApp.models import Orders
 from TraderApp.models import Trader
-from AppealsApp.models import Appeal
+from AppealsApp.models import Appeal, File
 
 
 class XPayments:
@@ -32,7 +32,7 @@ class XPayments:
         data = {
             "order": order_id,
         }
-        appeal_files = appeal.files.all()
+        appeal_files = File.objects.filter(order=appeal.order)
         image = appeal_files.filter(type="image").last()
         if image:
             data["image"] = [{"type": "image", "path": image.upload_url, "mime_type": image.mimetype}]

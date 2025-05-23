@@ -65,8 +65,9 @@ class Appeal(models.Model):
     modified_datetime = models.DateTimeField(auto_now=True, db_index=True, verbose_name="время обновления")
     expiration_datetime = models.DateTimeField(db_index=True, blank=True, null=True, verbose_name="время истечения заявки")
     is_repeat_payment = models.BooleanField(
-        default=False, verbose_name="аппеляцию на второй платеж по старым реквизитам", help_text="аппеляцию на второй платеж по старым реквизитам."
+        default=False, verbose_name="апелляцию на второй платеж по старым реквизитам", help_text="апелляцию на второй платеж по старым реквизитам."
     )
+    service_id = models.CharField(max_length=255, null=True, verbose_name="айди апелляции на интегрированном сервисе", help_text="айди апелляции на интегрированном сервисе")
 
     class Meta:
         verbose_name = "Аппеляция"
