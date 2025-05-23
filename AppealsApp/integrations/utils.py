@@ -52,6 +52,7 @@ def xp_create_appeal_request(payload, signature):
 
 
 def xp_cancel_appeal_request(appeal_id, signature):
-    url = f"https://api.x-payments.me/appeals/{appeal_id}/cancel"
+    url = f"https://api.x-payments.me/api/appeals/{appeal_id}/cancel"
     headers = {"Content-Type": "application/json", "Accept": "application/json", "X-Signature": signature}
+    print(url, headers)
     return httpx.put(url, headers=headers)
