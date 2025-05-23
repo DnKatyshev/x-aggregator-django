@@ -87,6 +87,7 @@ class MerchantContractsAdmin(admin.ModelAdmin):
                 )
             },
         ),
+        ("Дополнительный функционал", {"fields": ("amount_up",)}),
         (
             "Время жизни заявки",
             {"fields": ("sla", "lifetime_order"), "classes": ("collapse",)},

@@ -12,9 +12,7 @@ class CustomPasswordValidator:
             password,
         ):
             raise ValidationError(
-                "Password must be at least 8 characters long and "
-                "contain at least one uppercase letter, one lowercase letter, "
-                "one number, and one special character."
+                "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character."
             )
 
         if " " in password:
@@ -22,9 +20,7 @@ class CustomPasswordValidator:
 
     def get_help_text(self) -> str:
         return _(
-            "Your password must contain at least 8 characters, "
-            "one uppercase letter, one lowercase letter, one number, "
-            "one special character, and no spaces."
+            "Your password must contain at least 8 characters, one uppercase letter, one lowercase letter, one number, one special character, and no spaces."
         )
 
 

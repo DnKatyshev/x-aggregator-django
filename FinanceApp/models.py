@@ -19,7 +19,7 @@ class Orders(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name="Мерчант")
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер", blank=True, null=True)
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Платежка/Провайдер", blank=True, null=True)
     requisite = models.ForeignKey(
         TraderDetails,
         on_delete=models.CASCADE,
@@ -56,7 +56,7 @@ class Orders(models.Model):
     )
     commission_trader = models.FloatField(
         default=0.00,
-        verbose_name="Комиссия трейдера",
+        verbose_name="Комиссия платежки/провайдера",
         help_text="Комиссия за заявку в USDT",
     )
     commission_agent = models.FloatField(
@@ -74,7 +74,7 @@ class Orders(models.Model):
     merchant_deadline = models.PositiveSmallIntegerField(default=15, verbose_name="Время для мерчанта (в минутах)")
     trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name="Общее время жизни заявки (в минутах)")
     merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта")
-    trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для трейдера")
+    trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для платежки/провайдера")
 
     class Meta:
         verbose_name = "Заявка на обмен"
@@ -85,7 +85,7 @@ class Orders(models.Model):
 
     def completed(self):
         """
-        Списание средств трейдера, зачисление средств мерчанту и начисления вознаграждений
+        Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
         self.status = self.Status.COMPLETED
@@ -116,7 +116,7 @@ class Orders(models.Model):
 
     def pending(self):
         """
-        Заморозка средств трейдера по сделке
+        Заморозка средств платежки по сделке
         :return:
         """
         self.status = self.Status.PENDING
@@ -128,7 +128,7 @@ class Orders(models.Model):
 
     def dispute(self):
         """
-        Заморозка средств трейдера при споре
+        Заморозка средств платежки при споре
         :return:
         """
         self.status = self.Status.DISPUTE
@@ -151,7 +151,7 @@ class Deposit(models.Model):
         Trader,
         on_delete=models.CASCADE,
         related_name="deposits",
-        verbose_name="Трейдер",
+        verbose_name="Платежка/Провайдер",
     )
     amount = models.FloatField(default=0.00, verbose_name="Сумма пополнения USDT")
     wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька")
@@ -161,8 +161,8 @@ class Deposit(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     class Meta:
-        verbose_name = "Пополнение трейдера"
-        verbose_name_plural = "Пополнения трейдеров"
+        verbose_name = "Пополнение платежки/провайдера"
+        verbose_name_plural = "Пополнения платежки/провайдера"
 
     def __str__(self):
         return f"{self.id} - {self.status} - {self.trader}"

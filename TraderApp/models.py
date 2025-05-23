@@ -17,20 +17,23 @@ class Trader(models.Model):
     )
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     is_active = models.BooleanField(default=True, verbose_name="Активен?")
-    balance = models.FloatField(default=0.00, verbose_name="Баланс трейдера в USDT")
-    frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс трейдера")
-    state_balance = models.FloatField(default=0.00, verbose_name="Страховой баланс трейдера")
-    reward = models.FloatField(default=0.00, verbose_name="Вознаграждение трейдера")
+
+    balance = models.FloatField(default=0.00, verbose_name="Баланс платежки/провайдера в USDT")
+    frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс платежки/провайдера")
+    state_balance = models.FloatField(default=0.00, verbose_name="Страховой баланс платежки/провайдера")
+    reward = models.FloatField(default=0.00, verbose_name="Вознаграждение платежки/провайдера")
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     address_sent = models.URLField(null=True, blank=True, verbose_name="Callback для отправки заявки")
     address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
     callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
+    api_platform = models.CharField(max_length=255, blank=True, null=True, verbose_name="API платежки/провайдера")
 
     class Meta:
-        verbose_name = "Трейдер"
-        verbose_name_plural = "Трейдеры"
+        verbose_name = "Платежка/Провайдер"
+        verbose_name_plural = "Платежки/Провайдеры"
 
     def __str__(self):
         return f"{self.title}"
@@ -43,7 +46,7 @@ class TraderDetails(models.Model):
         editable=False,
         verbose_name="Уникальный идентификатор",
     )
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Платежка/Провайдер")
     currency = models.ForeignKey(Currencies, on_delete=models.CASCADE, verbose_name="Валюта")
     card_number = models.CharField(
         max_length=255,
@@ -66,8 +69,8 @@ class TraderDetails(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
 
     class Meta:
-        verbose_name = "Реквизит трейдера"
-        verbose_name_plural = "Реквизиты трейдеров"
+        verbose_name = "Реквизит платежки/провайдера"
+        verbose_name_plural = "Реквизиты платежки/провайдера"
 
     def __str__(self):
         return f"{self.id} {self.is_details_active}"
@@ -75,14 +78,14 @@ class TraderDetails(models.Model):
 
 class TraderContract(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Трейдер")
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Платежка/Провайдер")
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")
 
     class Meta:
-        verbose_name = "Контракт трейдера"
-        verbose_name_plural = "Контракты трейдеров"
+        verbose_name = "Контракт платежки/провайдера"
+        verbose_name_plural = "Контракты платежки/провайдера"
 
     def __str__(self):
         return f"{self.trader} - {self.direction}"
@@ -103,7 +106,7 @@ class TraderContractRange(models.Model):
         verbose_name="Максимальный лимит",
         help_text="Максимальная сумма, до которой будет приниматься заявка",
     )
-    fee = models.FloatField(default=0.00, verbose_name="Комиссия трейдера (%)")
+    fee = models.FloatField(default=0.00, verbose_name="Комиссия платежки/провайдера (%)")
 
     class Meta:
         verbose_name = "Диапазон контракта"

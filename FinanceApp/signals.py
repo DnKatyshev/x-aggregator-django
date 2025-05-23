@@ -1,11 +1,9 @@
-import asyncio
 import logging
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from .models import Orders, Deposit
 from .tasks import send_order_task, check_deposit_payment_for_deposit
-from .utils import send_order_callback
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -32,8 +30,7 @@ def order_created_handler(sender, instance, created, **kwargs):
             send_order_task.delay(trader.address_sent, data)
         else:
             logger.warning(f"Не возможно отправить заявку трейдеру {trader.title}, нет URL")
-    # Проверяем, что заявка завершенная, статус "confirmed"
-    if not created and instance.status == Orders.Status.COMPLETED:
+    if not created:
         merchant = instance.merchant
         if merchant.callback_order:
             data = {
@@ -44,7 +41,7 @@ def order_created_handler(sender, instance, created, **kwargs):
                 "sum": instance.incoming_amount,
                 "completed_at": instance.updated_at.isoformat(),
             }
-            asyncio.create_task(send_order_callback(merchant.callback_order, data))
+            send_order_task.delay(merchant.callback_order, data)
             logger.info(f"Уведомление отправлено {merchant.title}, Order ID: {instance.id}")
         else:
             logger.warning(f"Не удалось отправить уведомление, у {merchant.title} нет URL, Order ID: {instance.id}")

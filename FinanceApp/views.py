@@ -22,15 +22,15 @@ from .models import Orders
 from .serializers import OrdersSerializer, BasicOrdersSerializer
 from .models import Deposit, Trader
 from .tasks import check_deposit_task
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import api_view
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
 
 # Список кошельков для пополнения
-WALLET_LIST = ["TETHER_TRON_WALLET_1", "TETHER_TRON_WALLET_2", "TETHER_TRON_WALLET_3"]
+WALLET_LIST = [
+    "THqonBiQzdfKAhZbeBJKLnuB3kaQSNYGJM",
+]
 
 
 class DepositCreateView(View):
@@ -213,6 +213,7 @@ class CreateOrderView(APIView):
             data_ser["card"]["telefon"] = x.requisite.phone_number if x.requisite.phone_number else None
             # data_ser['card']['account_number'] = x.requisite.account_number
             data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk
+            data_ser["currency"] = x.direction.give_away.code
             data_ser["sum"] = x.incoming_amount
             data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
@@ -333,7 +334,7 @@ class OrderHistoryView(APIView):
 
 @swagger_auto_schema(
     method="post",
-    operation_summary="Приём статуса заявки от трейдера",
+    operation_summary="Приём статуса заявки от платежки/провайдера",
     operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed', 'signature': '{amount}:{order_id}:{api_key}'}. ",
     request_body=openapi.Schema(
         type=openapi.TYPE_OBJECT,
@@ -354,23 +355,23 @@ class OrderHistoryView(APIView):
     tags=["Orders"],
 )
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication, TokenAuthentication])
-@permission_classes([IsAuthenticated])
 def receive_order_status(request):
     # TODO Нужно добавить универсальную интеграцию? Под разных трейдеров разные входящие ключи
+    # Ответ от X-payments
+    # {"InvId":"682661da-e0e0-48f0-b34e-c9d1437e3bf2","OutSum":"2950.00","FactSum":"2950.00","Status":"completed","Fee":"0.3515","SignatureValue":"980817a8069ebc47284507cd3eb7447f1d498b821df1b52f19ae66b3ce7dbba5","PaymentMethod":"any-bank"}
     order_id = request.data.get("order_id") or request.data.get("InvId")
     status_value = request.data.get("status") or request.data.get("Status")
+    status_value = "confirmed" if status_value == "completed" else status_value
     signature = request.data.get("signature") or request.data.get("SignatureValue")
     if not order_id or not status_value or not signature:
         return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
     order = get_object_or_404(Orders, id=order_id)
-    trader = order.trader
+    api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
 
-    signature_calculated = hashlib.sha256(f"{order.incoming_amount}:{order_id}:{trader.user_account.api_key}".encode()).hexdigest()
+    signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
     if signature_calculated != signature:
         txn_logger.warning(f"Error change order status: {request.data}")
-        logger.warning(f"Error change order status: {request.data}")
         return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
 
     if status_value not in Orders.Status.values:
@@ -378,4 +379,65 @@ def receive_order_status(request):
 
     order.status = status_value
     order.save()
+    order.completed()
     return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
+
+
+class CheckOrderView(APIView):
+    @swagger_auto_schema(
+        operation_summary="Состояние заявки",
+        operation_description=(
+            "Проверка статуса заявки\nПоля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
+        ),
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["contract", "invid", "signature"],
+            properties={
+                "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
+                "invid": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Уникальный идентификатор заказа",
+                ),
+                "signature": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="SHA256 подпись для проверки подлинности",
+                ),
+            },
+        ),
+        responses={
+            200: openapi.Response(description="Статус отправлен"),
+            400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
+            404: openapi.Response(description="Контракт не найден"),
+        },
+        tags=["Orders"],
+    )
+    def post(self, request):
+        data = request.data
+        try:
+            contract = MerchantContracts.objects.get(id=data["contract"])
+        except MerchantContracts.DoesNotExist:
+            return Response({"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
+
+        signature_calculated = hashlib.sha256(
+            f"{contract.merchant.user_account.username}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
+        ).hexdigest()
+        if signature_calculated != data["signature"]:
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
+        order = get_object_or_404(Orders, invid=data["invid"])
+        order_ser = model_to_dict(
+            order,
+            fields=[
+                "id",
+                "incoming_amount",
+                "status",
+                "rate",
+                "invid",
+                "card",
+                "created_at",
+            ],
+        )
+        order_ser["currency"] = order.direction.give_away.code
+        order_ser["requisite"] = model_to_dict(order.requisite, fields=["card_number", "phone_number", "fio"])
+        order_ser["country"] = order.country.code
+        order_ser["stock_market"] = order.stock_market.name
+        return Response(order_ser, status=status.HTTP_200_OK)

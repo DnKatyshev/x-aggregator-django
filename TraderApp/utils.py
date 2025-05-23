@@ -1,12 +1,17 @@
 import hashlib
 
+import httpx
+
 from FinanceApp.models import Orders
+from TraderApp.models import Trader
+from AppealsApp.models import Appeal, File
 
 
 class XPayments:
-    id_xp = "512"
-    login = "GOATX"
-    api_key = "nkAXFTJJy1TtZOJDo0aBMcsDUmvzXOSv"
+    def __init__(self):
+        self.id_xp = "512"
+        self.login = "GOATX"
+        self.api_key = "nkAXFTJJy1TtZOJDo0aBMcsDUmvzXOSv"
 
     def create_order(self, order: Orders) -> dict:
         data = {
@@ -23,6 +28,22 @@ class XPayments:
             data["card"] = order.card
         return data
 
+    def create_appeal(self, appeal: Appeal, order_id: str) -> dict:
+        data = {
+            "order": order_id,
+        }
+        appeal_files = File.objects.filter(order=appeal.order)
+        image = appeal_files.filter(type="image").last()
+        if image:
+            data["image"] = [{"type": "image", "path": image.upload_url, "mime_type": image.mimetype}]
+        video = appeal_files.filter(type="video").last()
+        if video:
+            data["video"] = [{"type": "video", "path": video.upload_url, "mime_type": video.mimetype}]
+        document = appeal_files.filter(type="document").last()
+        if document:
+            data["document"] = [{"type": "document", "path": document.upload_url, "mime_type": document.mimetype}]
+        return data
+
     def _signature(self, arg: str) -> str:
         """
         Хеширование сигнатуры sha256
@@ -30,3 +51,7 @@ class XPayments:
         :return:
         """
         return hashlib.sha256(arg.encode()).hexdigest()
+
+    def get_banks(self) -> list:
+        response = httpx.get("https://api.x-payments.me/api/banks")
+        return response.json()

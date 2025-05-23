@@ -26,7 +26,7 @@ class TraderAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Основная информация", {"fields": ("title", "user_account", "is_active")}),
         (
-            "Баланс трейдера",
+            "Баланс платежки",
             {
                 "fields": (("balance", "frozen_balance", "state_balance", "reward"),),
                 "classes": ("collapse",),
@@ -34,7 +34,7 @@ class TraderAdmin(admin.ModelAdmin):
         ),
         (
             "Callbacks",
-            {"fields": ("address_sent", "address_received", "callback_appeal"), "classes": ("collapse",)},
+            {"fields": ("api_platform", "address_sent", "address_received", "callback_appeal"), "classes": ("collapse",)},
         ),
         ("Временные метки", {"fields": ("created_at", "updated_at")}),
     )
