@@ -99,7 +99,7 @@ class OrdersSerializer(serializers.Serializer):
         order = Orders.objects.create(**order_data)
         order.pending()
         order_deadlines(order)
-        txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start})
+        txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
         return order
 
     @staticmethod
