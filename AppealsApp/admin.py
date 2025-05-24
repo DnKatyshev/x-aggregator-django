@@ -17,9 +17,9 @@ from FinanceApp.models import Orders
 
 @admin.register(File, site=custom_admin_site)
 class FileAdmin(admin.ModelAdmin):
-    list_display = ["file", "type", "category", "side", "user"]
-    list_filter = ["type", "category", "side", "user"]
-    search_fields = ["file", "type", "category", "side", "user__login"]
+    list_display = ["file", "type", "side", "user", "upload_url"]
+    list_filter = ["type", "side", "user"]
+    search_fields = ["file", "type", "side", "user__login"]
 
     def get_readonly_fields(self, request, obj=None):
         readonly_fields = list(super().get_readonly_fields(request, obj))

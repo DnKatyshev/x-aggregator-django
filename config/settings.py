@@ -10,7 +10,7 @@ load_dotenv(BASE_DIR / "important/.env")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
-ENV_TYPE = os.getenv("ENV_TYPE", "production")
+ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 
 ALLOWED_HOSTS = ["*"]
 
@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "utils",
     "drf_yasg",
     "bot",
+    "metrics",
 ]
 
 MIDDLEWARE = [
@@ -76,7 +77,7 @@ DATABASES = (
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }
     }
-    if ENV_TYPE != "development"
+    if ENV_TYPE == "development"
     else {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

@@ -387,9 +387,7 @@ class CheckOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Состояние заявки",
         operation_description=(
-            "Проверка статуса заявки\n"
-            "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), "
-            "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
+            "Проверка статуса заявки\nПоля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,

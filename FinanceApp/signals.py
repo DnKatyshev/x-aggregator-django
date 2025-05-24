@@ -11,7 +11,7 @@ txn_logger = logging.getLogger("transactions")
 
 @receiver(post_save, sender=Orders)
 def order_created_handler(sender, instance, created, **kwargs):
-    txn_logger.info(f"Update order: {instance.id} - {instance.status}")
+    txn_logger.info(f"Update order: {instance.id} - {instance.status}", extra={"merchant": instance.merchant.id})
     # Проверяем, что заявка новая, статус "pending", есть URL
     if created and instance.status == Orders.Status.PENDING:
         trader = instance.trader
