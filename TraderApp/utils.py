@@ -18,7 +18,7 @@ class XPayments:
             "merchant": self.id_xp,
             "invid": str(order.id),
             "sum": int(order.incoming_amount),
-            "bank": order.direction.give_away.bank.name,    # TODO Временное решение
+            "bank": "sberbank" if order.direction.give_away.bank.name == "sber" else order.direction.give_away.bank.name,    # TODO Временное решение
             "signature": self._signature(f"{self.login}:{int(order.incoming_amount)}:{order.id}:{self.api_key}"),
             "operation": "Пополнение",
         }
