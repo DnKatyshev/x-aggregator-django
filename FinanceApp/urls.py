@@ -8,7 +8,7 @@ urlpatterns = [
     path("receive-status/", receive_order_status, name="receive_order_status"),
     path("", csrf_exempt(BasicCreateOrderView.as_view()), name="create_order"),
     path(
-        'api/orders/<uuid:pk>/upload_screenshot/',
+        '<uuid:pk>/upload_screenshot/',
         OrderUploadScreenshotView.as_view(),
         name='upload-screenshot'
     ),

@@ -6,6 +6,8 @@ from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 from rest_framework import permissions
 from custom_admin.sites import custom_admin_site
+# Only import these in development
+from TraderApp.views import test_trader_details, test_trader_order
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -32,5 +34,10 @@ urlpatterns = [
     path("admin/", custom_admin_site.urls),
 ]
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-if settings.DEBUG:
-    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+
+#env type development
+urlpatterns += [
+    path("test-trader-details/", test_trader_details, name="test_trader_details"),  # TODO Временно
+    path("test-trader-order/", test_trader_order, name="test_trader_order"),  # TODO Временно
+]
+urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

@@ -7,6 +7,7 @@ from asgiref.sync import async_to_sync
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
+from django.forms.models import model_to_dict
 
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderDetails, TraderContractRange, Trader
@@ -174,7 +175,6 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         for r in ranges
     ]
     responses = async_to_sync(query_trader_requisites)(tasks)
-def get_best_requisite(responses, ranges, start):
     results = []
     for range_id, data in responses:
         if not data:
@@ -190,7 +190,7 @@ def get_best_requisite(responses, ranges, start):
             phone = data.get("phone_number") or None
             account = data.get("account") or None
             bank_id_code = data.get("bank_id_code") or None
-            fio = card_data.get("fio") or None
+            fio = data.get("fio") or None
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
         if not tc.trader.is_active:
@@ -229,7 +229,6 @@ def get_best_requisite(responses, ranges, start):
     best_range, best_td = min(results, key=lambda x: x[0].fee)
     return best_td, best_range.fee, fake_order
 
-
 def gen_payload(trader: Trader, order: Orders) -> dict:
     match trader.title:
         case "XPayments":
@@ -245,6 +244,8 @@ class BasicOrdersSerializer(serializers.Serializer):
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
     screenshot  = serializers.ImageField(required=False, write_only=True)
+
+    id = serializers.IntegerField(read_only=True)
 
     def create(self, validated_data) -> Orders:
         start = timezone.now()
@@ -314,6 +315,33 @@ class BasicOrdersSerializer(serializers.Serializer):
         order_deadlines(order)
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start})
         return order
+    
+    def to_representation(self, instance: Orders):
+        """
+        Этот метод отвечает за то, что вернётся клиенту в serializer.data.
+        Здесь мы «модель в словарь» прокидываем в тот же самый формат,
+        который раньше формировали вручную.
+        """
+        data = model_to_dict(
+            instance,
+            fields=[
+                'id',
+                'incoming_amount',
+                'status',
+                'rate',
+                'invid',
+                'card',
+                'created_at',
+            ]
+        )
+        data['currency']     = instance.direction.give_away.code
+        data['requisite']    = model_to_dict(
+            instance.requisite,
+            fields=['card_number', 'phone_number', 'fio']
+        )
+        data['country']      = instance.country.code
+        data['stock_market'] = instance.stock_market.name
+        return data
 
 class OrderScreenshotSerializer(serializers.ModelSerializer):
     class Meta:

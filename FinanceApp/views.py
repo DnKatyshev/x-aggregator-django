@@ -297,16 +297,22 @@ class BasicCreateOrderView(APIView):
             f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
         if signature_calculated != data["signature"]:
-            return Response({"signature": f"Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"signature": f"Неверная сигнатура signature_calculated: {signature_calculated} data['signature']: {data['signature']}"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(x, fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at'])
-            data_ser['currency'] = x.direction.give_away.code
-            data_ser['requisite'] = model_to_dict(x.requisite, fields=['card_number', 'phone_number', 'fio'])
-            data_ser['country'] = x.country.code
+            data_ser = model_to_dict(
+                x,
+                fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at']
+            )
+            data_ser['currency']     = x.direction.give_away.code
+            data_ser['requisite']    = model_to_dict(x.requisite, fields=['card_number', 'phone_number', 'fio'])
+            data_ser['country']      = x.country.code
             data_ser['stock_market'] = x.stock_market.name
+
+            data_ser['id']         = x.id
+            data_ser['created_at'] = x.created_at.isoformat()  # или str(x.created_at)
 
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -321,6 +327,7 @@ class OrderUploadScreenshotView(APIView):
         принимает multipart/form-data с полем 'screenshot'
         """
         try:
+            print(f"PK в запросе: {pk} ({type(pk)})")
             order = Orders.objects.get(pk=pk)
         except Orders.DoesNotExist:
             return Response({"detail": "Order not found"}, status=status.HTTP_404_NOT_FOUND)

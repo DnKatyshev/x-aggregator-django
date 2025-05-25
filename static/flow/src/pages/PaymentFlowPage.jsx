@@ -21,9 +21,13 @@ function getCookie(name) {
 
 export default function PaymentFlowPage() {
   const [isDark, setIsDark] = useState(false);
-  const [orderId, setOrderId] = useState(null);          
+  const [orderId, setOrderId] = useState(null);  
   const [selectedBank, setSelectedBank] = useState(null);
   const [banks, setBanks] = useState([]);
+
+  useEffect(() => {
+    console.log(`🕵️‍♀️ [PaymentFlowPage] Сейчас orderId =`, orderId);
+  }, [orderId]);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
@@ -64,7 +68,10 @@ export default function PaymentFlowPage() {
           onPaid={() => setStep(3)}
           selectedBank={selectedBank}
           banks={banks}
-          setOrderId={setOrderId}  
+          setOrderId={id => {
+            console.log(`✅ [CardForm] Получен orderId =`, id);
+            setOrderId(id);
+          }}
         />
       ),
     },
@@ -183,7 +190,7 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
 }
 
 
-function CardForm({ onPaid, selectedBank, banks }) {
+function CardForm({ onPaid, selectedBank, banks, setOrderId }) {
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [showConfirm, setShowConfirm] = useState(false);
   const [requisites, setRequisites] = useState(null);
@@ -215,7 +222,7 @@ function CardForm({ onPaid, selectedBank, banks }) {
         }
 
         const invid = "test";
-        const sum = "1505.00";
+        const sum = "1000.00";
         const apiKey = "463829d5c389de0b66c1534c75332661d58fe0fb5f924af7ba777466b5979e47";
 
         const contract = direction.contracts[0].contract_id;
@@ -237,7 +244,7 @@ function CardForm({ onPaid, selectedBank, banks }) {
           },
           body: JSON.stringify(body),
         });
-
+        
         console.log("📥 Response:", res);
 
         if (!res.ok) {
@@ -277,7 +284,7 @@ function CardForm({ onPaid, selectedBank, banks }) {
   if (error) return <p className="text-red-500">{error}</p>;
   console.log("requisites", requisites);
   const { card_number, phone_number, fio } = requisites || {};
-  const sum = "1505.00"
+  const sum = "1000.00"
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">Время на оплату: {formatTime(timeLeft)}</p>
@@ -371,8 +378,22 @@ function ScreenshotUpload({ orderId, onNext }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    console.log(`📥 [ScreenshotUpload] Пропс orderId =`, orderId);
+  }, [orderId]);
+
   const handleUpload = async () => {
-    if (!file) return;
+    console.log('🚀 [ScreenshotUpload] Начало handleUpload');
+    if (!orderId) {
+      console.error('❌ [ScreenshotUpload] orderId не задан! Прерываю upload.');
+      setError('orderId не задан, невозможно загрузить скриншот');
+      return;
+    }
+    if (!file) {
+      console.warn('⚠️ [ScreenshotUpload] Нет файла, нечего загружать');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -380,7 +401,7 @@ function ScreenshotUpload({ orderId, onNext }) {
     formData.append('screenshot', file);
 
     try {
-      const res = await fetch(`/api/orders/${orderId}/upload_screenshot/`, {
+      const res = await fetch(`/api/order/${orderId}/upload_screenshot/`, {
         method: 'PATCH',               
         credentials: 'include',        
         headers: {
@@ -388,7 +409,7 @@ function ScreenshotUpload({ orderId, onNext }) {
         },
         body: formData,
       });
-
+      
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.detail || res.statusText);
