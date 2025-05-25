@@ -1,7 +1,8 @@
-import httpx
-from AppealsApp.models import Appeal
 import logging
-from AppealsApp.models import File
+
+import httpx
+
+from AppealsApp.models import Appeal, File
 
 logger = logging.getLogger(__name__)
 

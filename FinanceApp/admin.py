@@ -1,8 +1,8 @@
 import base64
 import csv
 import io
-import qrcode
 
+import qrcode
 from django.contrib import admin
 from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
@@ -14,13 +14,13 @@ from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
 
 from AppealsApp.models import Appeal
-from FinanceApp.models import Orders, Deposit, Withdraw
+from custom_admin.sites import custom_admin_site
+from FinanceApp.models import Deposit, Orders, Withdraw
 from FinanceApp.utils import order_deadlines
-from MerchantApp.models import MerchantContracts, Merchant
+from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
-from custom_admin.sites import custom_admin_site
 
 
 class AppealInline(admin.TabularInline):
@@ -573,7 +573,6 @@ class WithdrawAdmin(admin.ModelAdmin):
             except ValidationError as e:
                 form.add_error("amount", e)
                 raise
-        else:
-            if {"status"}.intersection(form.changed_data) and obj.status == True:
-                obj.approve(obj.amount)
+        elif {"status"}.intersection(form.changed_data) and obj.status == True:
+            obj.approve(obj.amount)
         super().save_model(request, obj, form, change)

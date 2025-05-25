@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 from .logging_config import LOGGING
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -77,7 +78,7 @@ DATABASES = (
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }
     }
-    if ENV_TYPE == "development"
+    if ENV_TYPE != "development"
     else {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

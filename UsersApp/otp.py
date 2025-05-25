@@ -1,6 +1,5 @@
-from django.core.exceptions import ValidationError
-
 import pyotp
+from django.core.exceptions import ValidationError
 
 from .models import UserTwoFactorAuthData
 

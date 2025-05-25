@@ -2,8 +2,9 @@ import logging
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from .models import Orders, Deposit
-from .tasks import send_order_task, check_deposit_payment_for_deposit
+
+from .models import Deposit, Orders
+from .tasks import check_deposit_payment_for_deposit, send_order_task
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")

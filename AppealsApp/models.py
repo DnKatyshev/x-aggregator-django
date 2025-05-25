@@ -1,11 +1,13 @@
-from django.db import models
-from FinanceApp.models import Orders
-from UsersApp.models import UserAccounts
+import mimetypes
 import uuid
 from datetime import timedelta
-from django.utils import timezone
+
 from django.core.exceptions import ValidationError
-import mimetypes
+from django.db import models
+from django.utils import timezone
+
+from FinanceApp.models import Orders
+from UsersApp.models import UserAccounts
 
 
 class File(models.Model):
@@ -67,7 +69,9 @@ class Appeal(models.Model):
     is_repeat_payment = models.BooleanField(
         default=False, verbose_name="апелляцию на второй платеж по старым реквизитам", help_text="апелляцию на второй платеж по старым реквизитам."
     )
-    service_id = models.CharField(max_length=255, null=True, verbose_name="айди апелляции на интегрированном сервисе", help_text="айди апелляции на интегрированном сервисе")
+    service_id = models.CharField(
+        max_length=255, null=True, verbose_name="айди апелляции на интегрированном сервисе", help_text="айди апелляции на интегрированном сервисе"
+    )
 
     class Meta:
         verbose_name = "Аппеляция"
