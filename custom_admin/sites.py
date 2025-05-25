@@ -1,10 +1,10 @@
-from django.contrib import admin
-from django.urls import path, reverse
-from django.contrib.auth import REDIRECT_FIELD_NAME
-
-from UsersApp.views import AdminSetupTwoFactorAuthView, AdminConfirmTwoFactorAuthView
-from UsersApp.models import UserTwoFactorAuthData
 from django.conf import settings
+from django.contrib import admin
+from django.contrib.auth import REDIRECT_FIELD_NAME
+from django.urls import path, reverse
+
+from UsersApp.models import UserTwoFactorAuthData
+from UsersApp.views import AdminConfirmTwoFactorAuthView, AdminSetupTwoFactorAuthView
 
 
 class AdminSite(admin.AdminSite):

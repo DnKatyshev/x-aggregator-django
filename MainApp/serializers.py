@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from MainApp.models import Currencies, Assets, Banks
+from MainApp.models import Assets, Banks, Currencies
 
 
 class AssetSerializer(serializers.ModelSerializer):

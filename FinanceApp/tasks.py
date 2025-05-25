@@ -1,15 +1,15 @@
 import logging
-import httpx
 import re
-
 from datetime import timedelta
+
+import httpx
 from celery import shared_task
 from django.utils import timezone
 
 from FinanceApp.models import Orders
-from .models import Deposit
 from utils.tron_service import check_wallet_deposit
 
+from .models import Deposit
 
 logger = logging.getLogger(__name__)
 

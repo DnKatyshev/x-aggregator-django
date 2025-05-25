@@ -1,18 +1,19 @@
+import uuid
 from collections import OrderedDict
-from django.contrib import admin
-from django.http import HttpRequest
-from AppealsApp.models import Appeal, File
-from django.contrib import messages
-from django.shortcuts import redirect, render
+
 from django import forms
+from django.contrib import admin, messages
 from django.contrib.admin import helpers
+from django.http import HttpRequest
+from django.shortcuts import redirect, render
 from django.utils import timezone
+
+from AppealsApp.models import Appeal, File
+from custom_admin.sites import custom_admin_site
+from FinanceApp.models import Orders
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
-from custom_admin.sites import custom_admin_site
-import uuid
-from FinanceApp.models import Orders
 
 
 @admin.register(File, site=custom_admin_site)

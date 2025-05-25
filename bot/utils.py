@@ -1,5 +1,11 @@
+import mimetypes
+import os
+
 from asgiref.sync import sync_to_async
-from .models import TelegramUser, TelegramGroup
+
+from AppealsApp.models import File
+
+from .models import TelegramGroup, TelegramUser
 
 
 @sync_to_async
@@ -26,3 +32,27 @@ async def save_user_and_group(message):
     tg_group, _ = await get_or_create_telegram_group(chat)
 
     await add_user_to_group(tg_user, tg_group)
+
+
+def detect_file_type(file_path):
+    mime_type, _ = mimetypes.guess_type(file_path)
+    if not mime_type:
+        file_ext = os.path.splitext(file_path)[1].lower()
+        file_type = None
+        if file_ext in (".jpg", ".jpeg", ".png", ".gif", ".webp"):
+            file_type = File.Type.IMAGE
+        elif file_ext in (".mp4", ".mov", ".avi", ".mkv"):
+            file_type = File.Type.VIDEO
+        elif file_ext in (".pdf", ".doc", ".docx", ".txt"):
+            file_type = File.Type.DOCUMENT
+        else:
+            file_type = File.Type.DOCUMENT
+
+        return file_type
+
+    if mime_type.startswith("image/"):
+        return File.Type.IMAGE
+    elif mime_type.startswith("video/"):
+        return File.Type.VIDEO
+    else:
+        return File.Type.DOCUMENT

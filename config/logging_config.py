@@ -1,6 +1,6 @@
 import os
-from pathlib import Path
 from logging import Filter, LogRecord
+from pathlib import Path
 
 from django.utils import timezone
 from uvicorn.logging import DefaultFormatter

@@ -1,9 +1,10 @@
-from django.core.exceptions import ValidationError
-from django.views.generic import TemplateView, FormView
 from django import forms
+from django.core.exceptions import ValidationError
 from django.urls import reverse_lazy
-from .otp import user_two_factor_auth_data_create
+from django.views.generic import FormView, TemplateView
+
 from .models import UserTwoFactorAuthData
+from .otp import user_two_factor_auth_data_create
 
 
 class AdminSetupTwoFactorAuthView(TemplateView):

@@ -1,17 +1,19 @@
+from django.core.files.uploadedfile import InMemoryUploadedFile
+from django.db.models import Q
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import status, permissions, viewsets
 from rest_framework.validators import ValidationError
-from .models import Appeal, File
-from .serializers import AppealSerializer, AppealStatusSerializer, FileSerializer
-from django.core.files.uploadedfile import InMemoryUploadedFile
+
 from FinanceApp.models import Orders
-from .signatures import get_create_appeal_signature, get_check_status_signature, get_receive_status_signature, get_add_file_signature
-from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
 from MerchantApp.models import Merchant
 from TraderApp.models import Trader
-from django.db.models import Q
+
+from .models import Appeal, File
+from .serializers import AppealSerializer, AppealStatusSerializer, FileSerializer
+from .signatures import get_add_file_signature, get_check_status_signature, get_create_appeal_signature, get_receive_status_signature
 
 
 class AppealsViewset(viewsets.ViewSet):
@@ -218,4 +220,3 @@ class AppealsViewset(viewsets.ViewSet):
         file_serializer.save(file=request.FILES["file"], order=order)
 
         return Response({"message": "Файл успешно добавлен", "file": file_serializer.data}, status=status.HTTP_201_CREATED)
-

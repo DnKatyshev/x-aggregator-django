@@ -1,6 +1,6 @@
 import asyncio
+
 from aiogram import Bot, Dispatcher
-from aiogram.enums import ParseMode
 from django.conf import settings
 
 from .handlers import router
