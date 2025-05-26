@@ -147,7 +147,7 @@ services:
     image: grafana/promtail:2.8.0
     volumes:
       - ./var/logs/:/var/log/
-      - ./promtail-config-prod.yml:/etc/promtail/config.yml
+      - ./promtail-config.yml:/etc/promtail/config.yml
     command: -config.file=/etc/promtail/config.yml
     networks:
       - app-network
