@@ -178,7 +178,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 "endpoint": r.contract.trader.address_received,
                 "payload": payload,
                 "title": r.contract.trader.title,
-                "headers": headers
+                "headers": headers,
             }
         )
     responses = async_to_sync(query_trader_requisites)(tasks)
@@ -194,8 +194,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             fio = card_data.get("fio") or None
             bank_requisite = data.get("bank")
         elif deals_data := data.get("deals"):  # TODO временное решение только по Cryptopoly
-            card = deals_data.get("requisites").get("requisites") or None if 'TO_CARD' == data.get('paymentOption') else None
-            phone = deals_data.get("requisites").get("requisites") or None if 'SBP' == data.get('paymentOption') else None
+            card = deals_data.get("requisites").get("requisites") or None if "TO_CARD" == data.get("paymentOption") else None
+            phone = deals_data.get("requisites").get("requisites") or None if "SBP" == data.get("paymentOption") else None
             account = deals_data.get("account_number") or None
             bank_id_code = deals_data.get("bank_id_code") or None
             fio = deals_data.get("requisites").get("holder") or None
@@ -213,11 +213,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         if not tc.trader.is_active:
             continue
         currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)
-        existing = (
-            TraderDetails.objects.filter(trader=tc.trader, currency=currency)
-            .filter(Q(card_number=card) | Q(phone_number=phone))
-            .first()
-        )
+        existing = TraderDetails.objects.filter(trader=tc.trader, currency=currency).filter(Q(card_number=card) | Q(phone_number=phone)).first()
         if existing:
             if not existing.is_details_active:
                 continue
