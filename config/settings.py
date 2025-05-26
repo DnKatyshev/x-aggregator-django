@@ -156,4 +156,6 @@ URL_SMI = os.getenv("URL_SMI", "http://localhost:9000/")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", None)
 
+XPAYMENTS_API_KEY = os.getenv("XPAYMENTS_API_KEY", None)
+
 CRYPYOPOLY_SECRET = os.getenv("CRYPYOPOLY_SECRET", None)
