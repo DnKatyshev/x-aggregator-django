@@ -10,12 +10,17 @@ from FinanceApp.models import Orders
 from TraderApp.models import Trader
 from config.settings import ENV_TYPE
 
+def get_xpayments_client():
+    api_key = Trader.objects.get(title="XPayments").api_platform
+    return XPayments(api_key=api_key)
+
+xp_api_key = get_xpayments_client
 
 class XPayments:
-    def __init__(self):
+    def __init__(self, api_key = xp_api_key):
         self.id_xp = "512" if ENV_TYPE != "development" else "44"
         self.login = "GOATX" if ENV_TYPE != "development" else "Goat"
-        self.api_key = Trader.objects.get(title="XPayments").api_platform
+        self.api_key = api_key
 
     def create_order(self, order: Orders) -> dict:
         data = {
