@@ -8,7 +8,11 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
+from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
+from TraderApp.models import TraderDetails, TraderContractRange, Trader
+from TraderApp.utils import XPayments, Cryptopoly
+from config.settings import CRYPYOPOLY_SECRET
 from TraderApp.models import Trader, TraderContractRange, TraderDetails
 from TraderApp.utils import XPayments
 from utils.calculate import CalcCourse
@@ -131,6 +135,7 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
     try:
         response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
         response.raise_for_status()
+        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}")
     except httpx.RequestError as e:
         logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}")
         return None
@@ -150,7 +155,7 @@ async def query_trader_requisites(tasks):
         for t in tasks:
             coros.append(
                 asyncio.wait_for(
-                    fetch(client, t["endpoint"], t["payload"], t.get("title", "")),
+                    fetch(client, t["endpoint"], t["payload"], t.get("title", ""), t.get("headers", "")),
                     timeout=2,
                 )
             )
@@ -165,15 +170,18 @@ async def query_trader_requisites(tasks):
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0):
     fake_order = Orders(id=uuid.uuid4(), direction=m_contract.direction, incoming_amount=incoming_amount, og_amount=og_amount)
-    tasks = [
-        {
-            "range_id": str(r.id),
-            "endpoint": r.contract.trader.address_received,
-            "payload": gen_payload(r.contract.trader, fake_order),
-            "title": r.contract.trader.title,
-        }
-        for r in ranges
-    ]
+    tasks = []
+    for r in ranges:
+        headers, payload = gen_payload(r.contract.trader, fake_order)
+        tasks.append(
+            {
+                "range_id": str(r.id),
+                "endpoint": r.contract.trader.address_received,
+                "payload": payload,
+                "title": r.contract.trader.title,
+                "headers": headers,
+            }
+        )
     responses = async_to_sync(query_trader_requisites)(tasks)
     results = []
     for range_id, data in responses:
@@ -185,21 +193,28 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             account = card_data.get("account_number") or None
             bank_id_code = card_data.get("bank_id_code") or None
             fio = card_data.get("fio") or None
+            bank_requisite = data.get("bank")
+        elif deals_data := data.get("deals"):  # TODO временное решение только по Cryptopoly
+            card = deals_data.get("requisites").get("requisites") or None if "TO_CARD" == data.get("paymentOption") else None
+            phone = deals_data.get("requisites").get("requisites") or None if "SBP" == data.get("paymentOption") else None
+            account = deals_data.get("account_number") or None
+            bank_id_code = deals_data.get("bank_id_code") or None
+            fio = deals_data.get("requisites").get("holder") or None
+            bank_requisite = deals_data.get("paymentMethod")
+            option_requisite = deals_data.get("paymentOption")
         else:
             card = data.get("card_number") or None
             phone = data.get("phone_number") or None
             account = data.get("account") or None
             bank_id_code = data.get("bank_id_code") or None
-            fio = card_data.get("fio") or None
+            fio = data.get("fio") or None
+            bank_requisite = data.get("bank")
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
         if not tc.trader.is_active:
             continue
-        existing = (
-            TraderDetails.objects.filter(trader=tc.trader, currency=tc.direction.give_away)
-            .filter(Q(card_number=card) | Q(phone_number=phone))
-            .first()
-        )
+        currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)
+        existing = TraderDetails.objects.filter(trader=tc.trader, currency=currency).filter(Q(card_number=card) | Q(phone_number=phone)).first()
         if existing:
             if not existing.is_details_active:
                 continue
@@ -207,7 +222,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         else:
             td = TraderDetails.objects.create(
                 trader=tc.trader,
-                currency=tc.direction.give_away,
+                currency=currency,
                 card_number=card,
                 fio=fio,
                 phone_number=phone,
@@ -230,12 +245,14 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     return best_td, best_range.fee, fake_order
 
 
-def gen_payload(trader: Trader, order: Orders) -> dict:
+def gen_payload(trader: Trader, order: Orders):
     match trader.title:
         case "XPayments":
-            return XPayments().create_order(order)
+            return {}, XPayments().create_order(order)
+        case "Cryptopoly":
+            return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPYOPOLY_SECRET).create_order(order, trader)
         case _:
-            return {"currency": order.direction.give_away.code}
+            return {}, {"currency": order.direction.give_away.code}
 
 
 class BasicOrdersSerializer(serializers.Serializer):
@@ -277,7 +294,6 @@ class BasicOrdersSerializer(serializers.Serializer):
             txn_logger.info("Create order failed: Нет доступных платежек по лимитам, попробуйте с другой суммой", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
         requisite, fee, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
-        # requisite, fee = get_best_requisite(responses, ranges, start)
         agent_commission = 0.0
         calc_data_fee = CalcCourse().get_all_fee(
             merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission

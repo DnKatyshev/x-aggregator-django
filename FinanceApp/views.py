@@ -210,10 +210,10 @@ class CreateOrderView(APIView):
             data_ser["operation"] = "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
             data_ser["card"] = {}
             data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
-            data_ser["card"]["telefon"] = x.requisite.phone_number if x.requisite.phone_number else None
+            data_ser["card"]["phone_number"] = x.requisite.phone_number if x.requisite.phone_number else None
             # data_ser['card']['account_number'] = x.requisite.account_number
-            data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk
-            data_ser["currency"] = x.direction.give_away.code
+            # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
+            data_ser["currency"] = x.requisite.currency.code
             data_ser["sum"] = x.incoming_amount
             data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
@@ -306,7 +306,7 @@ class BasicCreateOrderView(APIView):
                     "created_at",
                 ],
             )
-            data_ser["currency"] = x.direction.give_away.code
+            data_ser["currency"] = x.requisite.currency.code
             data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
@@ -436,7 +436,7 @@ class CheckOrderView(APIView):
                 "created_at",
             ],
         )
-        order_ser["currency"] = order.direction.give_away.code
+        order_ser["currency"] = order.requisite.currency.code
         order_ser["requisite"] = model_to_dict(order.requisite, fields=["card_number", "phone_number", "fio"])
         order_ser["country"] = order.country.code
         order_ser["stock_market"] = order.stock_market.name
