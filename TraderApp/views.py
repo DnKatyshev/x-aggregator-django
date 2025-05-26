@@ -83,6 +83,7 @@ def test_trader_details(request):  # TODO времено
             "card_number": "1234 5678 9012 3456",
             "fio": "Иванов Иван Иванович",
             "phone_number": "+79001234567",
+            "bank": "1234567890",
         }
     )
 
