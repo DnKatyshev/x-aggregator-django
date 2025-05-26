@@ -190,83 +190,60 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
 }
 
 
-function CardForm({ onPaid, selectedBank, banks, setOrderId }) {
+function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [showConfirm, setShowConfirm] = useState(false);
   const [requisites, setRequisites] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const merchant_id = "22fa0a7c-5fb3-4be7-9c11-3d6ad5a67051";
-  const login = "admin1";
-
   useEffect(() => {
     const timer = setInterval(() => setTimeLeft(t => (t > 0 ? t - 1 : 0)), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const generateSignature = (sum, invid, apiKey) => {
-    const raw = `${login}:${sum}:${invid}:${apiKey}`;
-    console.log("raw signture ", raw);
-    return sha256(raw).toString();
-  };
-
   useEffect(() => {
-    if (!selectedBank) return;
+    if (!selectedBank || !paymentParams) return;
 
-    async function createOrderForBank() {
+    async function submitOrder() {
+      setLoading(true);
+      setError(null);
       try {
         const direction = banks.find(d => d.give_away.bank.name === selectedBank);
         if (!direction || !direction.contracts.length) {
           throw new Error('Контракт не найден');
         }
-
-        const invid = "test";
-        const sum = "1000.00";
-        const apiKey = "463829d5c389de0b66c1534c75332661d58fe0fb5f924af7ba777466b5979e47";
-
         const contract = direction.contracts[0].contract_id;
-        const body = {
-          contract,
-          invid,
-          sum,
-          signature: generateSignature(sum, invid, apiKey),
-        };
+        const { invid, sum } = paymentParams;
 
-        console.log("📤 Sending order:", JSON.stringify(body));
-
-        const res = await fetch('/api/order/', {
+        const body = { contract_id: contract, invid, sum };
+        const res = await fetch('/merchant/submit-order/', {
           method: 'POST',
-          credentials: 'include',             // передаём куки
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken'),  // токен из куки
+            'X-CSRFToken': getCookie('csrftoken'),
           },
           body: JSON.stringify(body),
         });
-        
-        console.log("📥 Response:", res);
-
         if (!res.ok) {
           const err = await res.json();
-          console.log(res.text, ". Line 205")
-          throw new Error(err.signature || res.statusText);
+          throw new Error(err.detail || 'Ошибка создания заявки');
         }
-
         const data = await res.json();
-        console.log("✅ Order created:", data);
         setOrderId(data.id);
         setRequisites(data.requisite);
-      } catch (err) {
-        console.error("❌ Ошибка при создании ордера:", err);
-        setError('Не удалось создать ордер');
+      } catch (e) {
+        console.error(e);
+        setError(e.message);
       } finally {
         setLoading(false);
       }
     }
 
-    createOrderForBank();
-  }, [selectedBank, banks]); // Make sure banks is included in the dependency array
+    submitOrder();
+  }, [selectedBank, banks, paymentParams]);
+
 
   const formatTime = sec => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
