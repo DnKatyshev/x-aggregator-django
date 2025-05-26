@@ -44,10 +44,9 @@ def send_callback(sender, instance, created, **kwargs):
     elif order.merchant and order.merchant.callback_appeal and instance.status == Appeal.Status.CANCELLED:
         # xpayments appeal creation
         if "x-payments" in order.merchant.callback_appeal:
-            cancel_appeal_signature = xcreads._signature(f"{xcreads.login}:{order.invid}:{xcreads.api_key}")
-            print(f"{xcreads.login}:{order.invid}:{xcreads.api_key}")
+            cancel_appeal_signature = xcreads._signature(f"X-payments.me:{order.invid}:3iAHPyboIM0r8QPwCAfxrtKOODOfcN3R")
             cancel_appeal_request = xp_cancel_appeal_request(appeal.service_id, cancel_appeal_signature)
-            if cancel_appeal_request.status_code == 201:
+            if cancel_appeal_request.status_code == 200:
                 logger.info("Успешно отменена апелляция на стороне X-payments", extra={"start_time": start})
             else:
                 logger.warning(
