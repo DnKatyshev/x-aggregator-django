@@ -223,7 +223,7 @@ class CreateOrderView(APIView):
             data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
-            data_ser["rate"] = x.rate
+            data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -310,7 +310,7 @@ class BasicCreateOrderView(APIView):
             data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
-            data_ser["rate"] = x.rate
+            data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
 
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -436,6 +436,7 @@ class CheckOrderView(APIView):
                 "created_at",
             ],
         )
+        order_ser["rate"] = order.rate if order.rate > 1 else 1 / order.rate
         order_ser["currency"] = order.requisite.currency.code
         order_ser["requisite"] = model_to_dict(order.requisite, fields=["card_number", "phone_number", "fio"])
         order_ser["country"] = order.country.code
