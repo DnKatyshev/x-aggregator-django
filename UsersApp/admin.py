@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
+
 from custom_admin.sites import custom_admin_site
 from UsersApp.models import UserAccounts, UserGroup
 

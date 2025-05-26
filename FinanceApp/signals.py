@@ -2,8 +2,9 @@ import logging
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from .models import Orders, Deposit
-from .tasks import send_order_task, check_deposit_payment_for_deposit
+
+from .models import Deposit, Orders
+from .tasks import check_deposit_payment_for_deposit, send_order_task
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -11,7 +12,7 @@ txn_logger = logging.getLogger("transactions")
 
 @receiver(post_save, sender=Orders)
 def order_created_handler(sender, instance, created, **kwargs):
-    txn_logger.info(f"Update order: {instance.id} - {instance.status}")
+    txn_logger.info(f"Update order: {instance.id} - {instance.status}", extra={"merchant": instance.merchant.id})
     # Проверяем, что заявка новая, статус "pending", есть URL
     if created and instance.status == Orders.Status.PENDING:
         trader = instance.trader

@@ -1,7 +1,9 @@
-from django.core.management.base import BaseCommand
-from bot.main import main
 import asyncio
+
 from django.conf import settings
+from django.core.management.base import BaseCommand
+
+from bot.main import main
 
 
 class Command(BaseCommand):

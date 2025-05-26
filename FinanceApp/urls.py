@@ -1,5 +1,6 @@
 from django.urls import path
-from .views import CreateOrderView, OrderHistoryView, BasicCreateOrderView, receive_order_status, CheckOrderView
+
+from .views import BasicCreateOrderView, CheckOrderView, CreateOrderView, OrderHistoryView, receive_order_status
 
 urlpatterns = [
     path("raw/", CreateOrderView.as_view(), name="create_order_raw"),

@@ -1,7 +1,8 @@
+from datetime import UTC, datetime, timezone
+
 import httpx
 from tronpy import Tron
 from tronpy.providers import HTTPProvider
-from datetime import datetime, timezone
 
 
 def check_wallet_deposit(wallet_address, expected_amount, deposit_created_at, min_confirmations=3):
@@ -83,7 +84,7 @@ def check_wallet_deposit(wallet_address, expected_amount, deposit_created_at, mi
         # 1) Фильтрация по таймштампу
         ts_ms = tx.get("block_timestamp") or tx.get("timestamp")
         if ts_ms:
-            tx_time = datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
+            tx_time = datetime.fromtimestamp(ts_ms / 1000, tz=UTC)
             print("Время TX:", tx_time.isoformat())
             if tx_time < deposit_created_at:
                 print("— пропускаем, до создания депозита")

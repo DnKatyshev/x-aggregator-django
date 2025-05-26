@@ -1,14 +1,14 @@
 import asyncio
 import json
 import logging
-import httpx
 from datetime import timedelta
 
+import httpx
 from asgiref.sync import sync_to_async
 from celery.worker.control import revoke
 from django.utils import timezone
 
-from FinanceApp.models import Orders, Deposit
+from FinanceApp.models import Deposit, Orders
 from FinanceApp.tasks import handle_merchant_timeout, handle_trader_timeout
 from utils.tron_service import check_wallet_deposit
 

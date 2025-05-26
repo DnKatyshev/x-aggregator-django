@@ -1,28 +1,28 @@
+import base64
+import hashlib
+import io
 import json
 import logging
 import random
-import base64
-import io
-import qrcode
-import hashlib
-from django.utils import timezone
 
+import qrcode
 from django.forms import model_to_dict
-from django.views import View
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from drf_yasg.utils import swagger_auto_schema
+from django.utils import timezone
+from django.views import View
 from drf_yasg import openapi
-from MerchantApp.models import Merchant, MerchantContracts
-from .models import Orders
-from .serializers import OrdersSerializer, BasicOrdersSerializer
-from .models import Deposit, Trader
-from .tasks import check_deposit_task
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from MerchantApp.models import Merchant, MerchantContracts
+
+from .models import Deposit, Orders, Trader
+from .serializers import BasicOrdersSerializer, OrdersSerializer
+from .tasks import check_deposit_task
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -387,9 +387,7 @@ class CheckOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Состояние заявки",
         operation_description=(
-            "Проверка статуса заявки\n"
-            "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), "
-            "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
+            "Проверка статуса заявки\nПоля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,

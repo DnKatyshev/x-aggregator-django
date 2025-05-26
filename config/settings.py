@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 from .logging_config import LOGGING
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -10,7 +11,7 @@ load_dotenv(BASE_DIR / "important/.env")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
-ENV_TYPE = os.getenv("ENV_TYPE", "production")
+ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 
 ALLOWED_HOSTS = ["*"]
 
@@ -33,6 +34,7 @@ INSTALLED_APPS = [
     "utils",
     "drf_yasg",
     "bot",
+    "metrics",
 ]
 
 MIDDLEWARE = [

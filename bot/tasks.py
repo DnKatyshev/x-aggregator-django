@@ -1,8 +1,10 @@
-from celery import shared_task
-from bot.main import bot
-from AppealsApp.models import Appeal
-from asgiref.sync import sync_to_async
 import asyncio
+
+from asgiref.sync import sync_to_async
+from celery import shared_task
+
+from AppealsApp.models import Appeal
+from bot.main import bot
 
 
 @shared_task(bind=True)

@@ -1,12 +1,13 @@
 import logging
+
+from asgiref.sync import sync_to_async
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework import viewsets, status
-from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
-from asgiref.sync import sync_to_async
+from rest_framework import status, viewsets
+from rest_framework.response import Response
 
 from .models import TraderDetails
 from .serializer import TraderDetailsSerializer

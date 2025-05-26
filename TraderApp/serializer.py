@@ -1,19 +1,19 @@
 import logging
 
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.fields import SerializerMethodField
 from rest_framework.serializers import (
-    ModelSerializer,
-    DecimalField,
     BooleanField,
-    DateTimeField,
-    UUIDField,
     CharField,
+    DateTimeField,
+    DecimalField,
+    ModelSerializer,
+    UUIDField,
 )
-from .models import Trader, TraderDetails
-from rest_framework import serializers
 
 from MainApp.models import Currencies
+
 from .models import Trader, TraderDetails
 
 logger = logging.getLogger(__name__)

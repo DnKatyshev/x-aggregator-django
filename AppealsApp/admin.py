@@ -1,25 +1,26 @@
+import uuid
 from collections import OrderedDict
-from django.contrib import admin
-from django.http import HttpRequest
-from AppealsApp.models import Appeal, File
-from django.contrib import messages
-from django.shortcuts import redirect, render
+
 from django import forms
+from django.contrib import admin, messages
 from django.contrib.admin import helpers
+from django.http import HttpRequest
+from django.shortcuts import redirect, render
 from django.utils import timezone
+
+from AppealsApp.models import Appeal, File
+from custom_admin.sites import custom_admin_site
+from FinanceApp.models import Orders
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
-from custom_admin.sites import custom_admin_site
-import uuid
-from FinanceApp.models import Orders
 
 
 @admin.register(File, site=custom_admin_site)
 class FileAdmin(admin.ModelAdmin):
-    list_display = ["file", "type", "category", "side", "user"]
-    list_filter = ["type", "category", "side", "user"]
-    search_fields = ["file", "type", "category", "side", "user__login"]
+    list_display = ["file", "type", "side", "user", "upload_url"]
+    list_filter = ["type", "side", "user"]
+    search_fields = ["file", "type", "side", "user__login"]
 
     def get_readonly_fields(self, request, obj=None):
         readonly_fields = list(super().get_readonly_fields(request, obj))

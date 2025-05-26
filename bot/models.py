@@ -1,4 +1,5 @@
 from django.db import models
+
 from MerchantApp.models import Merchant
 
 
@@ -22,7 +23,18 @@ class TelegramGroup(models.Model):
     login = models.CharField(max_length=255, null=True, blank=True)
     api_key = models.CharField(max_length=255, null=True, blank=True)
     is_support = models.BooleanField(default=False)
-    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, related_name="telegram_groups", verbose_name="Мерчант", null=True)
+    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, related_name="telegram_groups", verbose_name="Мерчант", null=True, blank=True)
 
     def __str__(self):
         return self.title
+
+
+class MessageTemplate(models.Model):
+    group = models.ForeignKey(TelegramGroup, on_delete=models.CASCADE, related_name="templates")
+    template_name = models.CharField(max_length=255)
+    template_content = models.TextField()
+    start_exp = models.CharField(max_length=255, blank=True, null=True)
+    end_exp = models.CharField(max_length=255, blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.template_name} ({self.group.chat_id})"

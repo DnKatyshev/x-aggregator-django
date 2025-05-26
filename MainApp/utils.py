@@ -1,4 +1,4 @@
-from MainApp.models import Countries, Banks, Currencies, Symbols, Directions
+from MainApp.models import Banks, Countries, Currencies, Directions, Symbols
 from TraderApp.utils import XPayments
 
 
@@ -57,4 +57,3 @@ def update_banks():
             "Не удалось создать валюты для банков (нет default_asset у страны): %s",
             ", ".join(not_created_currencies),
         )
-    return

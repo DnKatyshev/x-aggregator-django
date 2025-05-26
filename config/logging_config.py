@@ -1,6 +1,6 @@
 import os
-from pathlib import Path
 from logging import Filter, LogRecord
+from pathlib import Path
 
 from django.utils import timezone
 from uvicorn.logging import DefaultFormatter
@@ -17,6 +17,8 @@ class TransactionTimingFilter(Filter):
             record.duration = f"{delta.total_seconds():.3f}"
         else:
             record.duration = "n/a"
+        if not hasattr(record, "merchant"):
+            record.merchant = "-"
         return True
 
 
@@ -43,7 +45,7 @@ LOGGING = {
         #     "datefmt": "%Y-%m-%d %H:%M:%S",
         # },
         "txn": {
-            "format": ("{timestamp}  TXN {levelname}  {message}  (duration={duration}s)"),
+            "format": ("{timestamp}  TXN {levelname}  {message}  merchant={merchant}  (duration={duration}s)"),
             "style": "{",
         },
     },
@@ -88,6 +90,11 @@ LOGGING = {
             "propagate": False,
         },
         "FinanceApp": {
+            "handlers": ["file", "console"],
+            "level": "DEBUG",
+            "propagate": True,
+        },
+        "AppealsApp": {
             "handlers": ["file", "console"],
             "level": "DEBUG",
             "propagate": True,
