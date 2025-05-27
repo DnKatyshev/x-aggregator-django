@@ -6,15 +6,20 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0004_alter_deposit_options_alter_deposit_trader_and_more'),
+        ("FinanceApp", "0004_alter_deposit_options_alter_deposit_trader_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='orders',
-            name='screenshot',
-            field=models.ImageField(blank=True, help_text='Загрузите скриншот подтверждения оплаты', null=True, upload_to=functools.partial(FinanceApp.models.upload_path, *(), **{'folder': 'screenshots'}), verbose_name='Путь к скриншоту оплаты'),
+            model_name="orders",
+            name="screenshot",
+            field=models.ImageField(
+                blank=True,
+                help_text="Загрузите скриншот подтверждения оплаты",
+                null=True,
+                upload_to=functools.partial(FinanceApp.models.upload_path, *(), **{"folder": "screenshots"}),
+                verbose_name="Путь к скриншоту оплаты",
+            ),
         ),
     ]

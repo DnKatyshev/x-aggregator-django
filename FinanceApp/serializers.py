@@ -262,7 +262,7 @@ class BasicOrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
-    screenshot  = serializers.ImageField(required=False, write_only=True)
+    screenshot = serializers.ImageField(required=False, write_only=True)
 
     id = serializers.IntegerField(read_only=True)
 
@@ -272,7 +272,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
 
-        screenshot_file = validated_data.pop('screenshot', None)
+        screenshot_file = validated_data.pop("screenshot", None)
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
@@ -330,7 +330,7 @@ class BasicOrdersSerializer(serializers.Serializer):
 
         if screenshot_file:
             order.screenshot = screenshot_file
-            order.save(update_fields=['screenshot'])
+            order.save(update_fields=["screenshot"])
 
         order.pending()
         order_deadlines(order)
@@ -339,7 +339,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},
         )
         return order
-    
+
     def to_representation(self, instance: Orders):
         """
         Этот метод отвечает за то, что вернётся клиенту в serializer.data.
@@ -349,25 +349,23 @@ class BasicOrdersSerializer(serializers.Serializer):
         data = model_to_dict(
             instance,
             fields=[
-                'id',
-                'incoming_amount',
-                'status',
-                'rate',
-                'invid',
-                'card',
-                'created_at',
-            ]
+                "id",
+                "incoming_amount",
+                "status",
+                "rate",
+                "invid",
+                "card",
+                "created_at",
+            ],
         )
-        data['currency']     = instance.direction.give_away.code
-        data['requisite']    = model_to_dict(
-            instance.requisite,
-            fields=['card_number', 'phone_number', 'fio']
-        )
-        data['country']      = instance.country.code
-        data['stock_market'] = instance.stock_market.name
+        data["currency"] = instance.direction.give_away.code
+        data["requisite"] = model_to_dict(instance.requisite, fields=["card_number", "phone_number", "fio"])
+        data["country"] = instance.country.code
+        data["stock_market"] = instance.stock_market.name
         return data
+
 
 class OrderScreenshotSerializer(serializers.ModelSerializer):
     class Meta:
         model = Orders
-        fields = ['screenshot']
+        fields = ["screenshot"]

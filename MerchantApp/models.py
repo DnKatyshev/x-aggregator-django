@@ -42,7 +42,7 @@ class MerchantContracts(models.Model):
     )
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа")
 
-    #bank ,  direction give_away, currency, bank
+    # bank ,  direction give_away, currency, bank
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     fee = models.FloatField(default=0.00, verbose_name="Комиссия")
     min_amount = models.FloatField(default=0.00, verbose_name="Минимальная сумма")

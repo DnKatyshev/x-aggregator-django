@@ -7,11 +7,7 @@ urlpatterns = [
     path("raw/", CreateOrderView.as_view(), name="create_order_raw"),
     path("receive-status/", receive_order_status, name="receive_order_status"),
     path("", csrf_exempt(BasicCreateOrderView.as_view()), name="create_order"),
-    path(
-        '<uuid:pk>/upload_screenshot/',
-        OrderUploadScreenshotView.as_view(),
-        name='upload-screenshot'
-    ),
+    path("<uuid:pk>/upload_screenshot/", OrderUploadScreenshotView.as_view(), name="upload-screenshot"),
     # path('orders/', OrderHistoryView.as_view(), name='order_history'),
     path("check/", CheckOrderView.as_view(), name="receive_order_status"),
 ]

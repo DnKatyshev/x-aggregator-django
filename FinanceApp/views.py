@@ -125,7 +125,7 @@ class DepositCreateView(View):
 
 
 # Эндпоинт для создания заявки
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator(csrf_exempt, name="dispatch")
 class CreateOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Создание заявки",
@@ -216,7 +216,7 @@ class CreateOrderView(APIView):
             data_ser["card"] = {}
             data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
             data_ser["card"]["phone_number"] = x.requisite.phone_number if x.requisite.phone_number else None
-            data_ser['card']['fio'] = x.requisite.fio
+            data_ser["card"]["fio"] = x.requisite.fio
             # data_ser['card']['account_number'] = x.requisite.account_number
             # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
             data_ser["currency"] = x.requisite.currency.code
@@ -263,10 +263,7 @@ class BasicCreateOrderView(APIView):
                     description="Номер карты получателя (при Выводе)",
                     default="",
                 ),
-                "screenshot": openapi.Schema(
-                    type=openapi.TYPE_FILE,
-                    description="Скриншот подтверждения (image/png, image/jpeg)"
-                ),
+                "screenshot": openapi.Schema(type=openapi.TYPE_FILE, description="Скриншот подтверждения (image/png, image/jpeg)"),
             },
         ),
         responses={
@@ -299,27 +296,27 @@ class BasicCreateOrderView(APIView):
             f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
         if signature_calculated != data["signature"]:
-            return Response({"signature": f"Неверная сигнатура signature_calculated: {signature_calculated} data['signature']: {data['signature']}"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"signature": f"Неверная сигнатура signature_calculated: {signature_calculated} data['signature']: {data['signature']}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(
-                x,
-                fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at']
-            )
+            data_ser = model_to_dict(x, fields=["id", "incoming_amount", "status", "rate", "invid", "card", "created_at"])
 
             data_ser["currency"] = x.requisite.currency.code
             data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
-            data_ser['id'] = x.id
-            data_ser['created_at'] = x.created_at.isoformat()  # или str(x.created_at)
+            data_ser["id"] = x.id
+            data_ser["created_at"] = x.created_at.isoformat()  # или str(x.created_at)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    
+
 class OrderUploadScreenshotView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
@@ -338,7 +335,8 @@ class OrderUploadScreenshotView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
-    
+
+
 # Эндпоинт для просмотра истории заявок
 class OrderHistoryView(APIView):
     @swagger_auto_schema(

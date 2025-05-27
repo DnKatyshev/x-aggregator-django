@@ -17,11 +17,12 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 def main_view(request):
     """
     Рендерит шаблон main_site.html с React.
     """
-    return render(request, 'main/main_site.html', {'title': 'Главная'})
+    return render(request, "main/main_site.html", {"title": "Главная"})
 
 
 class VerifyPaymentView(APIView):
@@ -37,12 +38,13 @@ class VerifyPaymentView(APIView):
       sha256(f"{sum}:{invid}:{api_key}:{merchant_id}")
     и сравнивает.
     """
+
     def post(self, request):
         data = request.data
-        invid       = data.get('invid')
-        sum_        = data.get('sum')
-        merchant_id = data.get('merchant_id')
-        sig         = data.get('signature')
+        invid = data.get("invid")
+        sum_ = data.get("sum")
+        merchant_id = data.get("merchant_id")
+        sig = data.get("signature")
 
         # 1) Проверяем, что всё есть
         if not all([invid, sum_, merchant_id, sig]):
@@ -50,7 +52,7 @@ class VerifyPaymentView(APIView):
 
         # 2) Достаём merchant и api_key
         merchant = get_object_or_404(Merchant, pk=merchant_id)
-        api_key  = merchant.user_account.api_key
+        api_key = merchant.user_account.api_key
 
         # 3) Пересчитываем sha256
         raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
@@ -61,12 +63,7 @@ class VerifyPaymentView(APIView):
 
         # 5) Если всё ок — редиректим браузер на React-флоу с нужными GET-параметрами
         redirect_url = f"http://127.0.0.1:8000/merchant/?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
-        return Response({
-                "invid": invid,
-                "sum": sum_,
-                "merchant_id": merchant_id,
-                "redirect_url": redirect_url
-            }, status=200)
+        return Response({"invid": invid, "sum": sum_, "merchant_id": merchant_id, "redirect_url": redirect_url}, status=200)
 
 
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
@@ -74,20 +71,15 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     Остальной ваш ViewSet без изменений:
     GET /merchant/, GET /merchant/{pk}/, GET /merchant/{pk}/contracts/
     """
+
     queryset = Merchant.objects.filter(is_active=True)
     serializer_class = MerchantSerializer
 
-    @action(detail=True, methods=['get'], url_path='contracts')
+    @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):
         merchant = get_object_or_404(Merchant, pk=pk)
-        contracts_qs = (
-            MerchantContracts.objects
-            .filter(merchant=merchant)
-            .select_related(
-                'direction',
-                'direction__give_away',
-                'direction__give_away__bank'
-            )
+        contracts_qs = MerchantContracts.objects.filter(merchant=merchant).select_related(
+            "direction", "direction__give_away", "direction__give_away__bank"
         )
         grouped = OrderedDict()
         for c in contracts_qs:
@@ -95,30 +87,33 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
             key = str(d.id)
             if key not in grouped:
                 grouped[key] = {
-                    'direction_id': key,
-                    'symbol': d.symbol.code,
-                    'give_away': {
-                        'id': d.give_away.id,
-                        'name': d.give_away.name,
-                        'code': d.give_away.code,
-                        'bank': {
-                            'id': d.give_away.bank.id if d.give_away.bank else None,
-                            'name': d.give_away.bank.name if d.give_away.bank else None,
-                            'logo': d.give_away.bank.logo.url if d.give_away.bank.logo else None,
-                        }
+                    "direction_id": key,
+                    "symbol": d.symbol.code,
+                    "give_away": {
+                        "id": d.give_away.id,
+                        "name": d.give_away.name,
+                        "code": d.give_away.code,
+                        "bank": {
+                            "id": d.give_away.bank.id if d.give_away.bank else None,
+                            "name": d.give_away.bank.name if d.give_away.bank else None,
+                            "logo": d.give_away.bank.logo.url if d.give_away.bank.logo else None,
+                        },
                     },
-                    'contracts': []
+                    "contracts": [],
                 }
-            grouped[key]['contracts'].append({
-                'contract_id': str(c.id),
-                'fee': c.fee,
-                'min_amount': c.min_amount,
-                'max_amount': c.max_amount,
-                'sla': c.sla,
-                'lifetime_order': c.lifetime_order,
-            })
+            grouped[key]["contracts"].append(
+                {
+                    "contract_id": str(c.id),
+                    "fee": c.fee,
+                    "min_amount": c.min_amount,
+                    "max_amount": c.max_amount,
+                    "sla": c.sla,
+                    "lifetime_order": c.lifetime_order,
+                }
+            )
 
-        return Response({'directions': list(grouped.values())})
+        return Response({"directions": list(grouped.values())})
+
 
 class SubmitCreateOrderView(APIView):
     """
@@ -134,31 +129,26 @@ class SubmitCreateOrderView(APIView):
       3) Собираем payload для внутреннего /api/order/
       4) POST /api/order/ и возвращаем клиенту его ответ
     """
+
     def post(self, request):
         data = request.data
-        contract_id = data.get('contract_id')
-        invid       = data.get('invid')
-        sum_        = data.get('sum')
+        contract_id = data.get("contract_id")
+        invid = data.get("invid")
+        sum_ = data.get("sum")
 
         logger.info(f"Получен запрос на создание заказа с contract_id={contract_id}, invid={invid}, sum={sum_}")
 
         # 1) Проверяем, что все поля есть
         if not all([contract_id, invid, sum_]):
             logger.warning("Отсутствуют обязательные поля contract_id, invid или sum")
-            return Response(
-                {"detail": "Отсутствуют обязательные поля contract_id, invid или sum"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"detail": "Отсутствуют обязательные поля contract_id, invid или sum"}, status=status.HTTP_400_BAD_REQUEST)
 
         # 2) Находим контракт и merchant
         try:
             contract = MerchantContracts.objects.get(pk=contract_id)
         except MerchantContracts.DoesNotExist:
             logger.error(f"Контракт с id={contract_id} не найден")
-            return Response(
-                {"detail": "Контракт не найден"},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"detail": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         merchant = contract.merchant
         login = merchant.user_account.username
@@ -188,27 +178,18 @@ class SubmitCreateOrderView(APIView):
             logger.info(f"Ответ внутреннего API /api/order/: статус {resp.status_code}, тело: {resp.text}")
         except Exception as e:
             logger.error(f"Ошибка при запросе к внутреннему API /api/order/: {e}")
-            return Response(
-                {"detail": "Ошибка при обращении к внутреннему API"},
-                status=status.HTTP_502_BAD_GATEWAY
-            )
+            return Response({"detail": "Ошибка при обращении к внутреннему API"}, status=status.HTTP_502_BAD_GATEWAY)
 
         if resp.status_code not in (200, 201):
             logger.error(f"Внутренний API вернул ошибку: {resp.status_code} {resp.text}")
-            return Response(
-                {"detail": "Ошибка при создании заказа", "errors": resp.json()},
-                status=status.HTTP_502_BAD_GATEWAY
-            )
+            return Response({"detail": "Ошибка при создании заказа", "errors": resp.json()}, status=status.HTTP_502_BAD_GATEWAY)
 
         # 6) Возвращаем клиенту JSON с данными из внутреннего API
         try:
             resp_json = resp.json()
         except Exception as e:
             logger.error(f"Ошибка парсинга JSON из ответа внутреннего API: {e}")
-            return Response(
-                {"detail": "Ошибка обработки ответа внутреннего API"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return Response({"detail": "Ошибка обработки ответа внутреннего API"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         logger.info(f"Успешно создан заказ с данными: {resp_json}")
 

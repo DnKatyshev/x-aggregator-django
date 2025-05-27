@@ -51,7 +51,7 @@ class OrdersAdmin(admin.ModelAdmin):
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
 
     def get_list_filter(self, request):
-        group_names = set(request.user.groups.values_list('name', flat=True))
+        group_names = set(request.user.groups.values_list("name", flat=True))
         if UserGroup.Groups.ADMIN in group_names or UserGroup.Groups.SUPPORT in group_names or request.user.is_superuser:
             return super().get_list_filter(request)
         elif UserGroup.Groups.MERCHANT in group_names or UserGroup.Groups.MERCHANT in group_names:
@@ -66,8 +66,7 @@ class OrdersAdmin(admin.ModelAdmin):
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "updated_at", "merch_percent", "trader_percent", "agent_percent",
-                       "owner_percent", "rev_rate")
+    readonly_fields = ("id", "created_at", "updated_at", "merch_percent", "trader_percent", "agent_percent", "owner_percent", "rev_rate")
     fieldsets = (
         (
             "Основная информация",

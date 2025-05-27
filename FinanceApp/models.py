@@ -9,12 +9,15 @@ from TraderApp.models import Trader, TraderDetails
 import os
 from functools import partial
 
+
 def upload_path(instance, filename, folder=None):
-        filename_base, ext = os.path.splitext(filename)
-        code = instance.name if hasattr(instance, "name") else instance.code if hasattr(instance, "code") else instance.id
-        return os.path.join(folder, f"{code}{ext}")
+    filename_base, ext = os.path.splitext(filename)
+    code = instance.name if hasattr(instance, "name") else instance.code if hasattr(instance, "code") else instance.id
+    return os.path.join(folder, f"{code}{ext}")
+
 
 upload_path_screenshots = partial(upload_path, folder="screenshots")
+
 
 class Orders(models.Model):
     class Status(models.TextChoices):
@@ -90,7 +93,7 @@ class Orders(models.Model):
         blank=True,
         null=True,
         verbose_name="Путь к скриншоту оплаты",
-        help_text="Загрузите скриншот подтверждения оплаты"
+        help_text="Загрузите скриншот подтверждения оплаты",
     )
 
     class Meta:
