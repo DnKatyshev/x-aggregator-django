@@ -10,14 +10,24 @@ import {
 } from '@/components/ui';
 import { Navbar } from '@/components/Navbar';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import sha256 from 'crypto-js/sha256';
+import { useLocation } from 'react-router-dom';
 
 function getCookie(name) {
-  const matches = document.cookie.match(
-    new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)')
-  );
-  return matches ? decodeURIComponent(matches[1]) : undefined;
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      // Проверяем, начинается ли cookie с нужного имени
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
 }
+
 
 export default function PaymentFlowPage() {
   const [isDark, setIsDark] = useState(false);
@@ -25,9 +35,21 @@ export default function PaymentFlowPage() {
   const [selectedBank, setSelectedBank] = useState(null);
   const [banks, setBanks] = useState([]);
 
+  const location = useLocation();
+  const [paymentParams, setPaymentParams] = useState(null);
+
   useEffect(() => {
     console.log(`🕵️‍♀️ [PaymentFlowPage] Сейчас orderId =`, orderId);
   }, [orderId]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const invid = params.get('invid');
+    const sum   = params.get('sum');
+    if (invid && sum) {
+      setPaymentParams({ invid, sum });
+    }
+  }, [location.search]);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
@@ -72,6 +94,7 @@ export default function PaymentFlowPage() {
             console.log(`✅ [CardForm] Получен orderId =`, id);
             setOrderId(id);
           }}
+          paymentParams={paymentParams}
         />
       ),
     },
@@ -231,6 +254,7 @@ function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
           throw new Error(err.detail || 'Ошибка создания заявки');
         }
         const data = await res.json();
+        console.log(`✅ [CardForm] Получен ответ submit-order:`, data);
         setOrderId(data.id);
         setRequisites(data.requisite);
       } catch (e) {

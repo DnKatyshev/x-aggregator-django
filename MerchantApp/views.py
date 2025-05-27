@@ -13,6 +13,9 @@ import requests
 from .models import Merchant, MerchantContracts
 from .serializer import MerchantSerializer
 
+import logging
+
+logger = logging.getLogger(__name__)
 
 def main_view(request):
     """
@@ -52,14 +55,18 @@ class VerifyPaymentView(APIView):
         # 3) Пересчитываем sha256
         raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
         signature_calculated = hashlib.sha256(raw.encode()).hexdigest()
-
         # 4) Сравниваем
         if signature_calculated != sig:
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         # 5) Если всё ок — редиректим браузер на React-флоу с нужными GET-параметрами
-        redirect_url = f"https://your-domain.com/merchant/?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
-        return redirect(redirect_url)  # это отдаст HTTP 302 с Location
+        redirect_url = f"http://127.0.0.1:8000/merchant/?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
+        return Response({
+                "invid": invid,
+                "sum": sum_,
+                "merchant_id": merchant_id,
+                "redirect_url": redirect_url
+            }, status=200)
 
 
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
@@ -123,7 +130,7 @@ class SubmitCreateOrderView(APIView):
       }
     На сервере:
       1) Достаём contract -> merchant -> api_key
-      2) Считаем signature = sha256(f"{sum}:{invid}:{api_key}:{merchant_id}")
+      2) Считаем signature = sha256(f"{login}:{sum}:{invid}:{api_key}")
       3) Собираем payload для внутреннего /api/order/
       4) POST /api/order/ и возвращаем клиенту его ответ
     """
@@ -133,48 +140,76 @@ class SubmitCreateOrderView(APIView):
         invid       = data.get('invid')
         sum_        = data.get('sum')
 
+        logger.info(f"Получен запрос на создание заказа с contract_id={contract_id}, invid={invid}, sum={sum_}")
+
         # 1) Проверяем, что все поля есть
         if not all([contract_id, invid, sum_]):
+            logger.warning("Отсутствуют обязательные поля contract_id, invid или sum")
             return Response(
-                {"detail": "Missing contract_id, invid or sum"},
+                {"detail": "Отсутствуют обязательные поля contract_id, invid или sum"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         # 2) Находим контракт и merchant
-        contract = get_object_or_404(MerchantContracts, pk=contract_id)
+        try:
+            contract = MerchantContracts.objects.get(pk=contract_id)
+        except MerchantContracts.DoesNotExist:
+            logger.error(f"Контракт с id={contract_id} не найден")
+            return Response(
+                {"detail": "Контракт не найден"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
         merchant = contract.merchant
-        merchant_id = str(merchant.id)
-        api_key = merchant.user_account.api_key 
-        login  = merchant.user_account.username
+        login = merchant.user_account.username
+        api_key = merchant.user_account.api_key
 
         # 3) Генерируем подпись
         raw = f"{login}:{sum_}:{invid}:{api_key}"
-
         signature = hashlib.sha256(raw.encode()).hexdigest()
+        logger.info(f"Сгенерирована подпись: {signature}")
 
         # 4) Формируем тело запроса к внутреннему API
         internal_payload = {
-            "contract":  contract_id,
-            "invid":     invid,
-            "sum":       sum_,
-            "signature": signature
+            "contract": contract_id,
+            "invid": invid,
+            "sum": sum_,
+            "signature": signature,
         }
-
+        logger.info(f"Формируем внутренний запрос с payload: {internal_payload}")
+        print(f"Формируем внутренний запрос с payload: {internal_payload}")
         # 5) Отправляем запрос во внутренний /api/order/
-        #    Предполагается, что DRF-приложение доступно по тому же домену
-        url = request.build_absolute_uri("/api/order/")
+        url = "http://localhost:8000/api/order/"
         headers = {
             "Content-Type": "application/json",
-            # если есть внутренняя авторизация, добавьте её, например:
-            # "Authorization": f"Bearer {settings.INTERNAL_API_TOKEN}"
         }
-        resp = requests.post(url, json=internal_payload, headers=headers)
-
-        # 6) Пробрасываем результат клиенту
-        if resp.status_code not in (200, 201):
+        try:
+            resp = requests.post(url, json=internal_payload, headers=headers)
+            logger.info(f"Ответ внутреннего API /api/order/: статус {resp.status_code}, тело: {resp.text}")
+        except Exception as e:
+            logger.error(f"Ошибка при запросе к внутреннему API /api/order/: {e}")
             return Response(
-                {"detail": "Error creating order", "errors": resp.json()},
+                {"detail": "Ошибка при обращении к внутреннему API"},
                 status=status.HTTP_502_BAD_GATEWAY
             )
 
-        return Response(resp, status=resp.status_code)
+        if resp.status_code not in (200, 201):
+            logger.error(f"Внутренний API вернул ошибку: {resp.status_code} {resp.text}")
+            return Response(
+                {"detail": "Ошибка при создании заказа", "errors": resp.json()},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+
+        # 6) Возвращаем клиенту JSON с данными из внутреннего API
+        try:
+            resp_json = resp.json()
+        except Exception as e:
+            logger.error(f"Ошибка парсинга JSON из ответа внутреннего API: {e}")
+            return Response(
+                {"detail": "Ошибка обработки ответа внутреннего API"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        logger.info(f"Успешно создан заказ с данными: {resp_json}")
+
+        return Response(resp_json, status=resp.status_code)

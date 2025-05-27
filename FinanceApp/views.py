@@ -276,7 +276,7 @@ class BasicCreateOrderView(APIView):
     )
     def post(self, request):
         data = request.data
-
+        print(f"Received data inside basic create order view: {data}")
         # Проверяем наличие необходимых полей
         required_fields = ["contract", "invid", "sum", "signature"]
         for field in required_fields:
@@ -313,7 +313,6 @@ class BasicCreateOrderView(APIView):
 
             data_ser['id']         = x.id
             data_ser['created_at'] = x.created_at.isoformat()  # или str(x.created_at)
-
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
 /* === Base variables and color schemes === */
 :root {
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
