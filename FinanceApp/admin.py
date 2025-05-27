@@ -4,8 +4,7 @@ import io
 
 import qrcode
 from django.contrib import admin
-from django.contrib.admin.views.main import ChangeList
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.urls import path, reverse
 from django.utils import timezone
@@ -67,7 +66,8 @@ class OrdersAdmin(admin.ModelAdmin):
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "updated_at")
+    readonly_fields = ("id", "created_at", "updated_at", "merch_percent", "trader_percent", "agent_percent",
+                       "owner_percent", "rev_rate")
     fieldsets = (
         (
             "Основная информация",
@@ -81,6 +81,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "status",
                     "stock_market",
                     "rate",
+                    "rev_rate",
                     "requisite",
                 )
             },
@@ -92,9 +93,13 @@ class OrdersAdmin(admin.ModelAdmin):
                     "incoming_amount",
                     "outgoing_amount",
                     "commission",
+                    "merch_percent",
                     "commission_trader",
+                    "trader_percent",
                     "commission_agent",
+                    "agent_percent",
                     "commission_owner",
+                    "owner_percent",
                     "og_amount",
                 ),
                 "classes": ("collapse",),
@@ -126,8 +131,10 @@ class OrdersAdmin(admin.ModelAdmin):
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
+                    "merch_percent",
                     "stock_market__name",
                     "rate",
+                    "rev_rate",
                 )
             },
         ),
@@ -145,9 +152,11 @@ class OrdersAdmin(admin.ModelAdmin):
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
+                    "trader_percent",
                     "commission_trader",
                     "stock_market__name",
                     "rate",
+                    "rev_rate",
                 )
             },
         ),
@@ -158,7 +167,6 @@ class OrdersAdmin(admin.ModelAdmin):
         return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
 
     timestamps.short_description = "Создано / Обновлено"
-    # если хотим, чтобы по клику на заголовок сортировалось по created_at:
     timestamps.admin_order_field = "created_at"
 
     def incoming_sum(self, obj):
@@ -361,25 +369,38 @@ class OrdersAdmin(admin.ModelAdmin):
         else:
             return ("id", "invid", "direction__give_away", "status", "created_at", "country", "stock_market", "rate", "incoming_amount", "og_amount")
 
+    def _percent(self, commission, obj):
+        try:
+            base = obj.incoming_amount
+            value = commission / obj.rate if obj.rate else 0
+            pct = (1 - (base - value) / base) * 100
+        except (TypeError, ZeroDivisionError):
+            return None
+        return round(pct, 4)
+
+    @admin.display(description="% комиссии мерчанта", ordering=None)
     def merch_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission, obj) or "—"
 
-    merch_percent.short_description = "% комиссии мерчанта"
-
+    @admin.display(description="% комиссии платежки/провайдера")
     def trader_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission_trader / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission_trader, obj) or "—"
 
-    trader_percent.short_description = "% комиссии платежки/провайдера"
-
+    @admin.display(description="% комиссии агента")
     def agent_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission_agent / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission_agent, obj) or "—"
 
-    agent_percent.short_description = "% комиссии агента"
-
+    @admin.display(description="% комиссии владельца")
     def owner_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission_owner / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission_owner, obj) or "—"
 
-    owner_percent.short_description = "% комиссии агента"
+    @admin.display(description="Курс перевернутый")
+    def rev_rate(self, obj):
+        try:
+            rate = obj.rate if obj.rate > 1 else 1 / obj.rate
+        except (TypeError, ZeroDivisionError):
+            return "—"
+        return round(rate, 4)
 
     def get_urls(self):
         urls = super().get_urls()
