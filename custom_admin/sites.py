@@ -7,7 +7,7 @@ from UsersApp.models import UserTwoFactorAuthData
 from UsersApp.views import AdminConfirmTwoFactorAuthView, AdminSetupTwoFactorAuthView
 
 
-class AdminSite(admin.AdminSite):
+class CustomAdminSite(admin.AdminSite):
     site_header = "GOATX"
     site_title = "GOATX"
     index_title = "Главная"
@@ -59,4 +59,4 @@ class AdminSite(admin.AdminSite):
         return has_perm
 
 
-custom_admin_site = AdminSite(name="custom_admin")
+custom_admin_site = CustomAdminSite(name="custom_admin")

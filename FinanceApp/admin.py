@@ -50,6 +50,16 @@ class OrdersAdmin(admin.ModelAdmin):
         "timestamps",
     )
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
+
+    def get_list_filter(self, request):
+        group_names = set(request.user.groups.values_list('name', flat=True))
+        if UserGroup.Groups.ADMIN in group_names or UserGroup.Groups.SUPPORT in group_names or request.user.is_superuser:
+            return super().get_list_filter(request)
+        elif UserGroup.Groups.MERCHANT in group_names or UserGroup.Groups.MERCHANT in group_names:
+            return ("status", "created_at")
+        else:
+            return ("status", "stock_market", "created_at")
+
     search_fields = (
         "id",
         "merchant__user_account__username",
