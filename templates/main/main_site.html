@@ -1,0 +1,18 @@
+<!-- templates/main/main_site.html. get params signature(invid, sum, api, merchant_id) check by signature, sum, invid in get params -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Платежный Flow</title>
+  {% load static %}
+  <!-- Подключаем стили из React build -->
+  <link href="{% static 'flow/dist/assets/index-BZ5SJUho.css' %}" rel="stylesheet">
+</head>
+<body>
+  <!-- Корневая дивка, в которую React «вмонтируется» -->
+  <div id="root"></div>
+
+  <!-- Скрипты из React build -->
+  <script src="{% static 'flow/dist/assets/index-hz50bD65.js' %}"></script>
+</body>
+</html>
