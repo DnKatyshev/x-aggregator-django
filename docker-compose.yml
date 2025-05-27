@@ -21,12 +21,14 @@ services:
   redis:
     image: redis:alpine
     restart: unless-stopped
+    command: ["redis-server", "/etc/redis/redis.conf"]
     env_file:
       - important/.env
     ports:
       - "${REDIS_PORT}:6379"
     volumes:
-      - redis_data:/data
+      - ./redis.conf:/etc/redis/redis.conf:ro
+      - ./var/redis/data:/data
     networks:
       - app-network
     healthcheck:
@@ -118,7 +120,7 @@ services:
   celery-beat:
     build: .
     restart: unless-stopped
-    command: celery -A config beat -l info --logfile=/var/logs/celery/beat.log
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=/var/logs/celery/beat.log
     env_file:
       - important/.env
     depends_on:

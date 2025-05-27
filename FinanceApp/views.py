@@ -211,6 +211,7 @@ class CreateOrderView(APIView):
             data_ser["card"] = {}
             data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
             data_ser["card"]["phone_number"] = x.requisite.phone_number if x.requisite.phone_number else None
+            data_ser['card']['fio'] = x.requisite.fio
             # data_ser['card']['account_number'] = x.requisite.account_number
             # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
             data_ser["currency"] = x.requisite.currency.code
