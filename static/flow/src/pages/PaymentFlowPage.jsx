@@ -186,27 +186,28 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
       {methods.map(({ id, name, logo }) => (
         <button
-          key={id}
-          onClick={() => {
-            setSelectedBank(name);
-            onNext();
-          }}
-          className={`
-            flex flex-col items-center p-4 border rounded-lg shadow-sm transition
-            ${selectedBank === name 
-              ? 'border-blue-500 bg-blue-50' 
-              : 'border-gray-200 hover:border-blue-400 hover:bg-gray-50'}
-          `}
-        >
-          {logo && (
-            <img
-              src={logo}
-              alt={`${name} logo`}
-              className="h-12 mb-2 object-contain"
-            />
-          )}
-          <span className="mt-1 text-sm font-medium">{name}</span>
-        </button>
+        key={id}
+        onClick={() => {
+          setSelectedBank(name);
+          onNext();
+        }}
+        className={`
+          inline-flex items-center gap-2 px-2 py-1.5 border rounded-md shadow-sm transition
+          ${selectedBank === name 
+            ? 'border-blue-500 bg-blue-50' 
+            : 'border-gray-200 hover:border-blue-400 hover:bg-gray-50'}
+        `}
+      >
+        {logo && (
+          <img
+            src={logo}
+            alt={`${name} logo`}
+            className="h-5 w-5 object-contain"
+          />
+        )}
+        <span className="text-sm font-medium whitespace-nowrap">{name}</span>
+      </button>
+      
       ))}
     </div>
   );

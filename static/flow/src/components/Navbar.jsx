@@ -11,7 +11,7 @@ export function Navbar({ isDark, toggleTheme }) {
           <Button variant="ghost" as="a" href="#">
             <Menu className="text-current" />
           </Button>
-          <h1 className="text-xl font-semibold">Payments</h1>
+          <h1 className="text-xl font-semibold">GOATX</h1>
         </div>
         <div className="flex items-center space-x-4">
           <Button variant="ghost" onClick={toggleTheme} aria-label="Toggle Theme">
