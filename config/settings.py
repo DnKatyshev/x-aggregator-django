@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 from .logging_config import LOGGING
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -10,9 +11,7 @@ load_dotenv(BASE_DIR / "important/.env")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
-#DEBUG = True
-
-ENV_TYPE = os.getenv("ENV_TYPE", "production")
+ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 
 ALLOWED_HOSTS = ["*"]
 
@@ -24,6 +23,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "django_celery_beat",
     "config",
     "MainApp",
     "UsersApp",
@@ -37,7 +37,8 @@ INSTALLED_APPS = [
     "bot",
     'django_extensions',
     "corsheaders",
-    ]
+    "metrics",
+]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -161,4 +162,8 @@ CELERY_TIMEZONE = TIME_ZONE
 
 URL_SMI = os.getenv("URL_SMI", "http://localhost:9000/")
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "367051931:AAG4x00CvpFUWipKGnRJ7kelAdfHxA8YzJQ2")
+BOT_TOKEN = os.getenv("BOT_TOKEN", None)
+
+XPAYMENTS_API_KEY = os.getenv("XPAYMENTS_API_KEY", None)
+
+CRYPYOPOLY_SECRET = os.getenv("CRYPYOPOLY_SECRET", None)

@@ -1,26 +1,26 @@
+import base64
+import hashlib
+import io
 import json
 import logging
 import random
-import base64
-import io
-import qrcode
-import hashlib
-from django.utils import timezone
 
+import qrcode
 from django.forms import model_to_dict
-from django.views import View
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from drf_yasg.utils import swagger_auto_schema
+from django.utils import timezone
+from django.views import View
 from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
 from MerchantApp.models import Merchant, MerchantContracts
-from .models import Orders
+from .models import Deposit, Orders, Trader
 from .serializers import OrdersSerializer, BasicOrdersSerializer, OrderScreenshotSerializer
-from .models import Deposit, Trader
 from .tasks import check_deposit_task
 from rest_framework.decorators import api_view
 from django.views.decorators.csrf import csrf_exempt
@@ -215,9 +215,11 @@ class CreateOrderView(APIView):
             data_ser["operation"] = "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
             data_ser["card"] = {}
             data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
-            data_ser["card"]["telefon"] = x.requisite.phone_number if x.requisite.phone_number else None
+            data_ser["card"]["phone_number"] = x.requisite.phone_number if x.requisite.phone_number else None
+            data_ser['card']['fio'] = x.requisite.fio
             # data_ser['card']['account_number'] = x.requisite.account_number
-            data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk
+            # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
+            data_ser["currency"] = x.requisite.currency.code
             data_ser["sum"] = x.incoming_amount
             data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
@@ -227,7 +229,7 @@ class CreateOrderView(APIView):
             data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
-            data_ser["rate"] = x.rate
+            data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -306,12 +308,13 @@ class BasicCreateOrderView(APIView):
                 x,
                 fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at']
             )
-            data_ser['currency']     = x.direction.give_away.code
-            data_ser['requisite']    = model_to_dict(x.requisite, fields=['card_number', 'phone_number', 'fio'])
-            data_ser['country']      = x.country.code
-            data_ser['stock_market'] = x.stock_market.name
 
-            data_ser['id']         = x.id
+            data_ser["currency"] = x.requisite.currency.code
+            data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
+            data_ser["country"] = x.country.code
+            data_ser["stock_market"] = x.stock_market.name
+            data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
+            data_ser['id'] = x.id
             data_ser['created_at'] = x.created_at.isoformat()  # или str(x.created_at)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -407,9 +410,7 @@ class CheckOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Состояние заявки",
         operation_description=(
-            "Проверка статуса заявки\n"
-            "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), "
-            "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
+            "Проверка статуса заявки\nПоля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{invid}:{api_key}')). "
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -458,7 +459,8 @@ class CheckOrderView(APIView):
                 "created_at",
             ],
         )
-        order_ser["currency"] = order.direction.give_away.code
+        order_ser["rate"] = order.rate if order.rate > 1 else 1 / order.rate
+        order_ser["currency"] = order.requisite.currency.code
         order_ser["requisite"] = model_to_dict(order.requisite, fields=["card_number", "phone_number", "fio"])
         order_ser["country"] = order.country.code
         order_ser["stock_market"] = order.stock_market.name

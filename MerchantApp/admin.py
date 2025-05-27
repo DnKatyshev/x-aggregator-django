@@ -1,9 +1,9 @@
 from django.contrib import admin, messages
 
+from custom_admin.sites import custom_admin_site
 from MerchantApp.models import Merchant, MerchantContracts
 from UsersApp.models import UserAccounts, UserGroup
 from utils.calculate import CalcCourse
-from custom_admin.sites import custom_admin_site
 
 
 @admin.register(Merchant, site=custom_admin_site)

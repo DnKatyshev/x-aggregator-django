@@ -1,10 +1,11 @@
 from django.conf.urls.static import static
-from django.urls import path, include
+from django.urls import include, path
 from django.views.generic import RedirectView
-from config import settings
-from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
+from drf_yasg.views import get_schema_view
 from rest_framework import permissions
+
+from config import settings
 from custom_admin.sites import custom_admin_site
 from TraderApp.views import test_trader_details, test_trader_order
 import os

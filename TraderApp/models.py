@@ -1,9 +1,9 @@
 import uuid
 
-from django.db import models, transaction
 from django.core.exceptions import ValidationError
+from django.db import models, transaction
 
-from MainApp.models import Directions, Currencies
+from MainApp.models import Currencies, Directions
 from UsersApp.models import UserAccounts
 
 
@@ -192,13 +192,12 @@ class TraderContractRange(models.Model):
                 elif authoritative_pk is not None and right.pk == authoritative_pk:
                     left.max_limit = right.min_limit - delta
                     updates.append(left)
+                elif left.fee >= right.fee:
+                    left.max_limit = right.min_limit - delta
+                    updates.append(left)
                 else:
-                    if left.fee >= right.fee:
-                        left.max_limit = right.min_limit - delta
-                        updates.append(left)
-                    else:
-                        right.min_limit = left.max_limit + delta
-                        updates.append(right)
+                    right.min_limit = left.max_limit + delta
+                    updates.append(right)
         if updates:
             TraderContractRange.objects.bulk_update(updates, ["min_limit", "max_limit"])
 
