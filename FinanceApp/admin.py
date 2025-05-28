@@ -209,8 +209,10 @@ class OrdersAdmin(admin.ModelAdmin):
         """
         Если объект уже существует и его статус "завершено" (confirmed), делаем все поля только для чтения.
         """
+        base = ["merch_percent", "trader_percent", "agent_percent", "owner_percent", "rev_rate"]
         if obj and obj.status == Orders.Status.COMPLETED:
-            return [field.name for field in self.model._meta.fields]
+            model_fields = [field.name for field in self.model._meta.fields]
+            return base + model_fields
         return super().get_readonly_fields(request, obj=obj)
 
     def has_delete_permission(self, request, obj=None):
