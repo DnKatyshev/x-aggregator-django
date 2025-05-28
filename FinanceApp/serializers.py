@@ -11,11 +11,10 @@ from django.forms.models import model_to_dict
 
 from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
-from TraderApp.models import TraderDetails, TraderContractRange, Trader
-from TraderApp.utils import XPayments, Cryptopoly
+from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.xpayments import XPayments
 from config.settings import CRYPYOPOLY_SECRET
 from TraderApp.models import Trader, TraderContractRange, TraderDetails
-from TraderApp.utils import XPayments
 from utils.calculate import CalcCourse
 
 from .models import Orders

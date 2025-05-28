@@ -3,7 +3,7 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
-from MainApp.models import Currencies, Directions
+from MainApp.models import Currencies, Directions, Banks
 from UsersApp.models import UserAccounts
 
 
@@ -210,3 +210,19 @@ class TraderContractRange(models.Model):
         result = super().delete(*args, **kwargs)
         self._stitch_ranges(self.contract.direction.give_away.asset.accuracy)
         return result
+
+
+class TraderBanks(models.Model):
+    trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Платежка/Провайдер")
+    name = models.CharField(max_length=32, verbose_name="Название")
+    code = models.CharField(max_length=16, unique=True, verbose_name="Код банка")
+    code_nspk = models.CharField(max_length=12, verbose_name="Код НСПК", blank=True, null=True)
+    bik = models.CharField(max_length=12, verbose_name="БИК", blank=True, null=True)
+    goatx_bank = models.ForeignKey(Banks, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Банк GOATX")
+
+    class Meta:
+        verbose_name = "Банк платежки/провайдера"
+        verbose_name_plural = "Банки платежек/провайдеров"
+
+    def __str__(self):
+        return f"{self.trader.title} - {self.name}"

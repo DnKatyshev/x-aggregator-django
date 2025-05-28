@@ -5,8 +5,8 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from AppealsApp.models import Appeal
+from TraderApp.integrations.xpayments import XPayments
 from bot.tasks import send_appeal_created_message, send_appeal_status_changed_message
-from TraderApp.utils import XPayments
 
 from .integrations.callbacks import send_xpayments_create_appeal_callback
 from .integrations.utils import xp_cancel_appeal_request
