@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+
 import config.celery
 
 
@@ -8,5 +9,5 @@ class FinanceappConfig(AppConfig):
     verbose_name = "💰 Ордера и финансы"
 
     def ready(self):
-        import FinanceApp.tasks
         import FinanceApp.signals
+        import FinanceApp.tasks

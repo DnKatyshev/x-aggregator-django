@@ -1,15 +1,14 @@
 import hashlib
 import uuid
 
-from django.contrib.auth.base_user import BaseUserManager, AbstractBaseUser
-from django.contrib.auth.models import PermissionsMixin, Group, Permission
-from django.db import models
-
-from config import settings
-
 import pyotp
 import qrcode
 import qrcode.image.svg
+from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+from django.contrib.auth.models import Group, Permission, PermissionsMixin
+from django.db import models
+
+from config import settings
 
 
 class UserGroup(Group):
@@ -96,7 +95,7 @@ class UserAccounts(AbstractBaseUser, PermissionsMixin):
 
     def save(self, *args, **kwargs):
         if not self.api_key:
-            data = f"{self.id}:{settings.SECRET_KEY}".encode("utf-8")
+            data = f"{self.id}:{settings.SECRET_KEY}".encode()
             self.api_key = hashlib.sha256(data).hexdigest()
         super().save(*args, **kwargs)
 

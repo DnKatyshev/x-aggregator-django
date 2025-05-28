@@ -2,7 +2,7 @@ import uuid
 
 from django.db import models
 
-from MainApp.models import Directions, Countries, StockMarkets
+from MainApp.models import Countries, Directions, StockMarkets
 from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
@@ -117,7 +117,6 @@ class Orders(models.Model):
         if owner := Owner.objects.filter().first():
             owner.balance += self.commission_owner
             owner.save()
-        return
 
     def canceled(self):
         """
@@ -129,7 +128,6 @@ class Orders(models.Model):
         self.trader.frozen_balance -= self.outgoing_amount + self.commission
         self.trader.balance += self.outgoing_amount + self.commission
         self.trader.save()
-        return
 
     def pending(self):
         """
@@ -141,7 +139,6 @@ class Orders(models.Model):
         self.trader.balance -= self.outgoing_amount + self.commission
         self.trader.frozen_balance += self.outgoing_amount + self.commission
         self.trader.save()
-        return
 
     def dispute(self):
         """
@@ -153,7 +150,6 @@ class Orders(models.Model):
         self.trader.balance -= self.outgoing_amount + self.commission
         self.trader.frozen_balance += self.outgoing_amount + self.commission
         self.trader.save()
-        return
 
     def save(self, *args, **kwargs):
         if not self.og_amount:

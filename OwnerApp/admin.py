@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from OwnerApp.models import Owner
 from custom_admin.sites import custom_admin_site
+from OwnerApp.models import Owner
 
 
 @admin.register(Owner, site=custom_admin_site)

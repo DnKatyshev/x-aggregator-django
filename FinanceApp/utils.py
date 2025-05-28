@@ -1,13 +1,14 @@
 import asyncio
+import json
 import logging
-import httpx
 from datetime import timedelta
 
+import httpx
 from asgiref.sync import sync_to_async
 from celery.worker.control import revoke
 from django.utils import timezone
 
-from FinanceApp.models import Orders, Deposit
+from FinanceApp.models import Deposit, Orders
 from FinanceApp.tasks import handle_merchant_timeout, handle_trader_timeout
 from utils.tron_service import check_wallet_deposit
 
@@ -40,7 +41,7 @@ async def send_order_callback(url: str, data: dict):
     """
     async with httpx.AsyncClient() as client:
         try:
-            resp = await client.post(url, json=data, timeout=10)
+            resp = await client.post(url, json=json.dumps(data), timeout=10)
             resp.raise_for_status()
             logger.info(f"Callback to {url} succeeded, Order ID: {data['id']}")
         except Exception as e:

@@ -1,7 +1,9 @@
 from django.contrib import admin, messages
 from django.utils.safestring import mark_safe
+
 from custom_admin.sites import custom_admin_site
 from utils.calculate import CalcCourse
+
 from .models import *
 
 

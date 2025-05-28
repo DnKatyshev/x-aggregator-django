@@ -1,9 +1,10 @@
 import logging
+
 import httpx
 
-from MainApp.models import Symbols, StockMarkets, Directions
-from MerchantApp.models import MerchantContracts
 from config.settings import URL_SMI
+from MainApp.models import Directions, StockMarkets, Symbols
+from MerchantApp.models import MerchantContracts
 
 logger = logging.getLogger(__name__)
 
