@@ -1,20 +1,13 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
-function Card({
-  className = '',
-  theme = 'light', // 'light' или 'dark'
-  ...props
-}) {
+export function Card({ className = '', theme = 'light', ...props }) {
   return (
     <div
       data-slot="card"
       className={cn(
-        // базовые стили
         "flex flex-col gap-6 rounded-xl border py-6 shadow-sm transition-colors",
-        // светлая тема: используем ваши CSS-переменные
         "bg-card text-card-foreground border-border",
-        // тёмная тема: Tailwind-классы, задающие переменные .dark
         "dark:bg-card dark:text-card-foreground dark:border-border",
         className
       )}
@@ -23,15 +16,12 @@ function Card({
   );
 }
 
-function CardHeader({ className = '', ...props }) {
+export function CardHeader({ className = '', ...props }) {
   return (
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] " +
-          "items-start gap-1.5 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] " +
-          "[.border-b]:pb-6 transition-colors",
-        // Тёмная тема для контраста, если нужно
+        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-1.5 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6 transition-colors",
         "dark:border-border dark:text-card-foreground",
         className
       )}
@@ -40,7 +30,7 @@ function CardHeader({ className = '', ...props }) {
   );
 }
 
-function CardTitle({ className = '', ...props }) {
+export function CardTitle({ className = '', ...props }) {
   return (
     <div
       data-slot="card-title"
@@ -54,7 +44,7 @@ function CardTitle({ className = '', ...props }) {
   );
 }
 
-function CardDescription({ className = '', ...props }) {
+export function CardDescription({ className = '', ...props }) {
   return (
     <div
       data-slot="card-description"
@@ -68,7 +58,7 @@ function CardDescription({ className = '', ...props }) {
   );
 }
 
-function CardAction({ className = '', ...props }) {
+export function CardAction({ className = '', ...props }) {
   return (
     <div
       data-slot="card-action"
@@ -81,7 +71,7 @@ function CardAction({ className = '', ...props }) {
   );
 }
 
-function CardContent({ className = '', ...props }) {
+export function CardContent({ className = '', ...props }) {
   return (
     <div
       data-slot="card-content"
@@ -91,7 +81,7 @@ function CardContent({ className = '', ...props }) {
   );
 }
 
-function CardFooter({ className = '', ...props }) {
+export function CardFooter({ className = '', ...props }) {
   return (
     <div
       data-slot="card-footer"
@@ -103,13 +93,3 @@ function CardFooter({ className = '', ...props }) {
     />
   );
 }
-
-export {
-  Card,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-  CardAction,
-  CardDescription,
-  CardContent,
-};
