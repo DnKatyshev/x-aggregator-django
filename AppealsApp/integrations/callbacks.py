@@ -3,7 +3,7 @@ import logging
 from django.utils import timezone
 
 from AppealsApp.models import Appeal
-from TraderApp.utils import XPayments
+from TraderApp.integrations.xpayments import XPayments
 
 from .utils import xp_cancel_appeal_request, xp_checkstatus_request, xp_create_appeal_request, xp_upload_images
 
