@@ -37,19 +37,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-    
-  frontend:
-    build:
-      context: ./static/flow    
-      dockerfile: Dockerfile
-    image: myapp-frontend:latest
-    ports:
-      - "3000:80"               
-    depends_on:
-      - web                      
-    networks:
-      - app-network
-
 
   web:
     build: .
