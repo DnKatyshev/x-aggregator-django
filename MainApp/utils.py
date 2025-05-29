@@ -1,5 +1,5 @@
 from MainApp.models import Banks, Countries, Currencies, Directions, Symbols
-from TraderApp.utils import XPayments
+from TraderApp.integrations.xpayments import XPayments
 
 
 def update_banks():

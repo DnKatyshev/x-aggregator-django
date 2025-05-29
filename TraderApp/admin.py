@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils import timezone
 
 from custom_admin.sites import custom_admin_site
-from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails
+from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails, TraderBanks
 from UsersApp.models import UserAccounts, UserGroup
 
 
@@ -140,3 +140,18 @@ class TraderDetailsAdmin(admin.ModelAdmin):
         if not obj.is_details_active and not obj.blocked_at:
             obj.blocked_at = timezone.now()
         super().save_model(request, obj, form, change)
+
+
+@admin.register(TraderBanks, site=custom_admin_site)
+class TraderBanksAdmin(admin.ModelAdmin):
+    list_display = ["id", "trader", "name", "code", "code_nspk", "bik", "goatx_bank"]
+    list_filter = ["trader__title"]
+    search_fields = [
+        "trader__title",
+        "name",
+        "code",
+        "code_nspk",
+        "bik",
+        "goatx_bank__code",
+        "goatx_bank__name",
+    ]

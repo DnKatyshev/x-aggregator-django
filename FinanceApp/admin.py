@@ -4,14 +4,14 @@ import io
 
 import qrcode
 from django.contrib import admin
-from django.contrib.admin.views.main import ChangeList
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
+from django.db import transaction
 
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
@@ -50,6 +50,16 @@ class OrdersAdmin(admin.ModelAdmin):
         "timestamps",
     )
     list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
+
+    def get_list_filter(self, request):
+        group_names = set(request.user.groups.values_list("name", flat=True))
+        if UserGroup.Groups.ADMIN in group_names or UserGroup.Groups.SUPPORT in group_names or request.user.is_superuser:
+            return super().get_list_filter(request)
+        elif UserGroup.Groups.MERCHANT in group_names or UserGroup.Groups.MERCHANT in group_names:
+            return ("status", "created_at")
+        else:
+            return ("status", "stock_market", "created_at")
+
     search_fields = (
         "id",
         "merchant__user_account__username",
@@ -57,7 +67,7 @@ class OrdersAdmin(admin.ModelAdmin):
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "updated_at")
+    readonly_fields = ("id", "created_at", "updated_at", "merch_percent", "trader_percent", "agent_percent", "owner_percent", "rev_rate")
     fieldsets = (
         (
             "Основная информация",
@@ -71,6 +81,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "status",
                     "stock_market",
                     "rate",
+                    "rev_rate",
                     "requisite",
                 )
             },
@@ -82,9 +93,13 @@ class OrdersAdmin(admin.ModelAdmin):
                     "incoming_amount",
                     "outgoing_amount",
                     "commission",
+                    "merch_percent",
                     "commission_trader",
+                    "trader_percent",
                     "commission_agent",
+                    "agent_percent",
                     "commission_owner",
+                    "owner_percent",
                     "og_amount",
                 ),
                 "classes": ("collapse",),
@@ -116,8 +131,10 @@ class OrdersAdmin(admin.ModelAdmin):
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
+                    "merch_percent",
                     "stock_market__name",
                     "rate",
+                    "rev_rate",
                 )
             },
         ),
@@ -135,9 +152,11 @@ class OrdersAdmin(admin.ModelAdmin):
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
+                    "trader_percent",
                     "commission_trader",
                     "stock_market__name",
                     "rate",
+                    "rev_rate",
                 )
             },
         ),
@@ -148,7 +167,6 @@ class OrdersAdmin(admin.ModelAdmin):
         return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
 
     timestamps.short_description = "Создано / Обновлено"
-    # если хотим, чтобы по клику на заголовок сортировалось по created_at:
     timestamps.admin_order_field = "created_at"
 
     def incoming_sum(self, obj):
@@ -228,7 +246,12 @@ class OrdersAdmin(admin.ModelAdmin):
         """
         При сохраненнии учитываем измененные поля и применяем действия
         """
+        old_status = None
+        if change:
+            old_obj = Orders.objects.only("status").get(pk=obj.pk)
+            old_status = old_obj.status
         super().save_model(request, obj, form, change)
+        new_status = obj.status
         if {"merchant_deadline", "trader_deadline"}.intersection(form.changed_data):
             order_deadlines(obj)
         if {"incoming_amount"}.intersection(form.changed_data):
@@ -243,15 +266,25 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            outgoing, abs_fee = CalcCourse._basic_calc(obj.rate, obj.incoming_amount, merchant_contract.fee, obj.rate > 1)
-            obj.outgoing_amount = outgoing
-            obj.commission = abs_fee
-            obj.commission_trader = abs_fee * selected_range.fee * 0.1
+            calc = CalcCourse.get_all_fee(
+                obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
+            )
+            obj.outgoing_amount = calc.get("outgoing")
+            obj.commission = calc.get("abs_fee")
+            obj.commission_trader = calc.get("trader_fee")
+            obj.commission_agent = calc.get("agent_fee")
+            obj.commission_owner = calc.get("owner_fee")
             obj.save()
-        if {"status"}.intersection(form.changed_data) and obj.status == Orders.Status.COMPLETED:
-            obj.completed()
-        if {"status"}.intersection(form.changed_data) and obj.status == Orders.Status.CANCELED:
-            obj.canceled()
+        if "status" in form.changed_data:
+            if old_status == Orders.Status.CANCELED and new_status == Orders.Status.COMPLETED:
+                with transaction.atomic():
+                    obj.pending()
+                    obj.completed()
+                return
+            if new_status == Orders.Status.COMPLETED:
+                obj.completed()
+            elif new_status == Orders.Status.CANCELED:
+                obj.canceled()
 
     inlines = [AppealInline]
 
@@ -351,25 +384,38 @@ class OrdersAdmin(admin.ModelAdmin):
         else:
             return ("id", "invid", "direction__give_away", "status", "created_at", "country", "stock_market", "rate", "incoming_amount", "og_amount")
 
+    def _percent(self, commission, obj):
+        try:
+            base = obj.incoming_amount
+            value = commission / obj.rate if obj.rate else 0
+            pct = (1 - (base - value) / base) * 100
+        except (TypeError, ZeroDivisionError):
+            return None
+        return round(pct, 4)
+
+    @admin.display(description="% комиссии мерчанта", ordering=None)
     def merch_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission, obj) or "—"
 
-    merch_percent.short_description = "% комиссии мерчанта"
-
+    @admin.display(description="% комиссии платежки/провайдера")
     def trader_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission_trader / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission_trader, obj) or "—"
 
-    trader_percent.short_description = "% комиссии платежки/провайдера"
-
+    @admin.display(description="% комиссии агента")
     def agent_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission_agent / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission_agent, obj) or "—"
 
-    agent_percent.short_description = "% комиссии агента"
-
+    @admin.display(description="% комиссии владельца")
     def owner_percent(self, obj):
-        return round((1 - (obj.incoming_amount - (obj.commission_owner / obj.rate)) / obj.incoming_amount) * 100, 4)
+        return self._percent(obj.commission_owner, obj) or "—"
 
-    owner_percent.short_description = "% комиссии агента"
+    @admin.display(description="Курс перевернутый")
+    def rev_rate(self, obj):
+        try:
+            rate = obj.rate if obj.rate > 1 else 1 / obj.rate
+        except (TypeError, ZeroDivisionError):
+            return "—"
+        return round(rate, 4)
 
     def get_urls(self):
         urls = super().get_urls()

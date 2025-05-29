@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "django_celery_beat",
     "config",
     "MainApp",
     "UsersApp",
@@ -158,4 +159,5 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", None)
 
 XPAYMENTS_API_KEY = os.getenv("XPAYMENTS_API_KEY", None)
 
+CRYPTOPOLY_API_KEY = os.getenv("CRYPTOPOLY_API_KEY", None)
 CRYPYOPOLY_SECRET = os.getenv("CRYPYOPOLY_SECRET", None)
