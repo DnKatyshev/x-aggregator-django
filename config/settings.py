@@ -40,15 +40,6 @@ INSTALLED_APPS = [
     "metrics",
 ]
 
-WEBPACK_LOADER = {
-    'DEFAULT': {
-        'CACHE': not DEBUG,
-        'BUNDLE_DIR_NAME': 'flow/dist/',  
-        'STATS_FILE': BASE_DIR / 'static' / 'flow' / 'dist' / 'manifest.json',
-        'POLL_INTERVAL': 0.1,
-        'IGNORE': [r'.+\.hot-update.js', r'.+\.map'],
-    }
-}
 VITE_APP_DIR     = BASE_DIR / 'static' / 'flow'
 VITE_STATIC_URL  = '/static/flow/dist/'
 
