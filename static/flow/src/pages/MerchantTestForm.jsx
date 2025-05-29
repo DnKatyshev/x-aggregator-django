@@ -84,7 +84,16 @@ export default function MerchantTestForm() {
             placeholder="Enter amount"
           />
         </div>
-
+        <div className="mb-3">
+            <label className="form-label">Merchant ID</label>
+            <input
+                type="text"
+                className="form-control"
+                value={merchantId}
+                onChange={e => setMerchantId(e.target.value)}
+                placeholder="Enter merchant ID"
+            />
+        </div>
         <div className="mb-4">
         <div
             className="alert alert-secondary py-2 px-3 mb-2"
