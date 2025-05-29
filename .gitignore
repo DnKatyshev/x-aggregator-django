@@ -259,3 +259,4 @@ logs/
 /celerybeat-schedule-wal
 /staticfiles/
 /loki_data/
+/static/flow/node_modules/
