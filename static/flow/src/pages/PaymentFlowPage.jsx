@@ -46,8 +46,9 @@ export default function PaymentFlowPage() {
     const params = new URLSearchParams(location.search);
     const invid = params.get('invid');
     const sum   = params.get('sum');
-    if (invid && sum) {
-      setPaymentParams({ invid, sum });
+    const merchant_id = params.get('merchant_id'); 
+    if (invid && sum && merchant_id) {
+      setPaymentParams({ invid, sum, merchant_id }); 
     }
   }, [location.search]);
 
@@ -80,6 +81,7 @@ export default function PaymentFlowPage() {
           setSelectedBank={setSelectedBank}
           selectedBank={selectedBank}
           setBanks={setBanks}
+          paymentParams={paymentParams}
         />
       ),
     },
@@ -138,7 +140,7 @@ export default function PaymentFlowPage() {
   );
 }
 
-function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
+function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks, paymentParams }) {
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -146,7 +148,8 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks }) {
   useEffect(() => {
     async function fetchContracts() {
       try {
-        const merchant_id = "22fa0a7c-5fb3-4be7-9c11-3d6ad5a67051";
+        const merchant_id = paymentParams?.merchant_id;
+        if (!merchant_id) return;
         const response = await fetch(`/merchant/${merchant_id}/contracts/`);
         if (!response.ok) throw new Error(response.statusText);
         const json = await response.json();
