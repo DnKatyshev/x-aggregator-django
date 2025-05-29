@@ -85,27 +85,30 @@ export default function MerchantTestForm() {
           />
         </div>
 
-        <div className="mb-3">
-          <label className="form-label">merchant_id</label>
-          <input
-            type="text"
-            className="form-control"
-            value={merchantId}
-            onChange={e => setMerchantId(e.target.value)}
-            placeholder="Enter merchant ID"
-          />
+        <div className="mb-4">
+        <div
+            className="alert alert-secondary py-2 px-3 mb-2"
+            role="alert"
+            style={{ fontSize: '0.875rem' }}
+        >
+            <span className="text-muted">
+            Формат строки для подписи (без пробелов): <code>sum:invid:api_key:merchant_id</code>
+            </span>
         </div>
 
-        <div className="mb-4">
-          <label className="form-label">signature</label>
-          <input
+        <div>
+            <label className="form-label">Signature</label>
+            <input
             type="text"
             className="form-control"
             value={signature}
             onChange={e => setSignature(e.target.value)}
             placeholder="Enter signature"
-          />
+            />
         </div>
+        </div>
+
+
 
         <div className="d-grid mb-4">
         <button
