@@ -16,8 +16,7 @@ async def start_handler(message: Message):
 
 @router.my_chat_member()
 async def on_bot_added_to_group(event: ChatMemberUpdated):
-    print(123, event.new_chat_member.status)
-    if event.new_chat_member.status == "member" or event.new_chat_member.status == "administrator":
+    if event.new_chat_member.status in ("member", "administrator"):
         print("Bot added to group!")
         await save_user_and_group(event)
 
