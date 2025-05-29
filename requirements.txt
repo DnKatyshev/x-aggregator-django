@@ -56,5 +56,3 @@ pyotp==2.9.0
 aiogram==3.19.0
 django-webpack-loader
 django-celery-beat~=2.8.1
-django_extensions==4.1
-django-cors-headers==4.7.0

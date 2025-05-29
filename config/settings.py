@@ -37,7 +37,6 @@ INSTALLED_APPS = [
     "bot",
     "django_extensions",
     "corsheaders",
-    'webpack_loader',
     "metrics",
 ]
 
@@ -50,7 +49,8 @@ WEBPACK_LOADER = {
         'IGNORE': [r'.+\.hot-update.js', r'.+\.map'],
     }
 }
-
+VITE_APP_DIR     = BASE_DIR / 'static' / 'flow'
+VITE_STATIC_URL  = '/static/flow/dist/'
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

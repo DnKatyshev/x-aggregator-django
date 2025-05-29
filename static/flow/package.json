@@ -7,7 +7,7 @@
     "dev": "vite",
     "lint": "eslint .",
     "preview": "vite preview",
-    "build": "webpack --config webpack.config.js"
+    "build": "vite build"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
