@@ -30,7 +30,7 @@ export default defineConfig({
   },
   base: '/static/flow/dist/',
   build: {
-    outDir: 'dist',
+    outDir: 'static/flow/dist',
     manifest: true,
     rollupOptions: {
       input: path.resolve(__dirname, 'static/flow/src/main.jsx'),
