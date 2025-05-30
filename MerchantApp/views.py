@@ -175,12 +175,12 @@ class SubmitCreateOrderView(APIView):
         logger.info(f"Формируем внутренний запрос с payload: {internal_payload}")
         print(f"Формируем внутренний запрос с payload: {internal_payload}")
         # 5) Отправляем запрос во внутренний /api/order/
-        url = "http://localhost:8000/api/order/"
+        internal_url = request.build_absolute_uri("/api/order/")
         headers = {
             "Content-Type": "application/json",
         }
         try:
-            resp = requests.post(url, json=internal_payload, headers=headers)
+            resp = requests.post(internal_url, json=internal_payload, headers=headers)
             logger.info(f"Ответ внутреннего API /api/order/: статус {resp.status_code}")
         except Exception as e:
             logger.error(f"Ошибка при запросе к внутреннему API /api/order/: {e}")

@@ -70,7 +70,6 @@ export default function PaymentFlowPage() {
   });
 
   const [step, setStep] = useState(1);
-  console.log("paymentParams", paymentParams);
   const steps = [
     {
       title: 'Выберите метод оплаты',
@@ -292,7 +291,6 @@ function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
 
   if (loading) return <p>Загрузка реквизитов…</p>;
   if (error) return <p className="text-red-500">{error}</p>;
-  console.log("requisites", requisites);
   const { card_number, phone_number, fio } = requisites || {};
   const sum = paymentParams?.sum || "0.00";
 
@@ -389,12 +387,7 @@ function ScreenshotUpload({ orderId, onNext }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    console.log(`📥 [ScreenshotUpload] Пропс orderId =`, orderId);
-  }, [orderId]);
-
   const handleUpload = async () => {
-    console.log('🚀 [ScreenshotUpload] Начало handleUpload');
     if (!orderId) {
       console.error('❌ [ScreenshotUpload] orderId не задан! Прерываю upload.');
       setError('orderId не задан, невозможно загрузить скриншот');
