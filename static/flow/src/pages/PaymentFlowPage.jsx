@@ -39,7 +39,6 @@ export default function PaymentFlowPage() {
   const [paymentParams, setPaymentParams] = useState(null);
 
   useEffect(() => {
-    console.log(`🕵️‍♀️ [PaymentFlowPage] Сейчас orderId =`, orderId);
   }, [orderId]);
 
   useEffect(() => {
@@ -47,7 +46,6 @@ export default function PaymentFlowPage() {
     const invid = params.get('invid');
     const sum   = params.get('sum');
     const merchant_id = params.get('merchant_id'); 
-    console.log(`🔍 [PaymentFlowPage] Параметры из URL:`, { invid, sum, merchant_id });
     if (invid && sum && merchant_id) {
       setPaymentParams({ invid, sum, merchant_id }); 
     }
@@ -72,7 +70,7 @@ export default function PaymentFlowPage() {
   });
 
   const [step, setStep] = useState(1);
-  console.log(`[PaymentFlowPage] sending paymentParams: `, paymentParams);
+  console.log("paymentParams", paymentParams);
   const steps = [
     {
       title: 'Выберите метод оплаты',
@@ -94,7 +92,6 @@ export default function PaymentFlowPage() {
           selectedBank={selectedBank}
           banks={banks}
           setOrderId={id => {
-            console.log(`✅ [CardForm] Получен orderId =`, id);
             setOrderId(id);
           }}
           paymentParams={paymentParams}
@@ -111,7 +108,7 @@ export default function PaymentFlowPage() {
       ),
     },
     
-    { title: 'Подтверждение', content: <Confirmation /> },
+    { title: 'Подтверждение', content: <Confirmation paymentParams={paymentParams}/> },
   ];
   
   return (
@@ -145,47 +142,51 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks, payme
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
+  
   useEffect(() => {
-    async function fetchContracts() {
-      try {
-        const merchant_id = paymentParams?.merchant_id;
-        console.log('🔍 paymentParams in PaymentMethods:', paymentParams)
-        if (!merchant_id) {
-          console.log("No merhant id"); 
-          return;
+    let isMounted = true;
+    if (paymentParams?.merchant_id) {
+      async function fetchContracts() {
+        try {
+          const merchant_id = paymentParams.merchant_id;
+          const response = await fetch(`/merchant/${merchant_id}/contracts/`);
+          if (!response.ok) throw new Error(response.statusText);
+          const json = await response.json();
+  
+          if (!isMounted) return;
+  
+          setBanks(json.directions);
+  
+          const uniqueBanks = json.directions
+            .map(dir => dir.give_away.bank)
+            .filter(b => b && b.name)
+            .reduce((acc, b) => {
+              if (!acc.find(x => x.id === b.id)) acc.push(b);
+              return acc;
+            }, []);
+  
+          setMethods(uniqueBanks.map(b => ({
+            id: b.id,
+            name: b.name,
+            logo: b.logo 
+          })));
+        } catch (err) {
+          if (isMounted) {
+            console.error(err);
+            setError('Не удалось загрузить методы оплаты');
+          }
+        } finally {
+          if (isMounted) {
+            setLoading(false);
+          }
         }
-        const response = await fetch(`/merchant/${merchant_id}/contracts/`);
-        if (!response.ok) throw new Error(response.statusText);
-        const json = await response.json();
-
-        // Сохраняем directions для следующих шагов
-        setBanks(json.directions);
-
-        // Извлекаем уникальные банки с логотипами
-        const uniqueBanks = json.directions
-          .map(dir => dir.give_away.bank)
-          .filter(b => b && b.name)
-          .reduce((acc, b) => {
-            if (!acc.find(x => x.id === b.id)) acc.push(b);
-            return acc;
-          }, []);
-
-        // Формируем массив с нужными полями
-        setMethods(uniqueBanks.map(b => ({
-          id: b.id,
-          name: b.name,
-          logo: b.logo 
-        })));
-      } catch (err) {
-        console.error(err);
-        setError('Не удалось загрузить методы оплаты');
-      } finally {
-        setLoading(false);
       }
+      fetchContracts();
     }
-    fetchContracts();
-  }, [setBanks]);
+  
+    return () => { isMounted = false };
+  }, [paymentParams]);
+  
 
   if (loading) return <p>Загрузка...</p>;
   if (error)   return <p className="text-red-500">{error}</p>;
@@ -236,7 +237,7 @@ function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
 
   useEffect(() => {
     if (!selectedBank || !paymentParams) return;
-
+    
     async function submitOrder() {
       setLoading(true);
       setError(null);
@@ -263,7 +264,6 @@ function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
           throw new Error(err.detail || 'Ошибка создания заявки');
         }
         const data = await res.json();
-        console.log(`✅ [CardForm] Получен ответ submit-order:`, data);
         setOrderId(data.id);
         setRequisites(data.requisite);
       } catch (e) {
@@ -294,7 +294,8 @@ function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
   if (error) return <p className="text-red-500">{error}</p>;
   console.log("requisites", requisites);
   const { card_number, phone_number, fio } = requisites || {};
-  const sum = "1000.00"
+  const sum = paymentParams?.sum || "0.00";
+
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">Время на оплату: {formatTime(timeLeft)}</p>
@@ -455,12 +456,26 @@ function ScreenshotUpload({ orderId, onNext }) {
   );
 }
 
-
 function Confirmation() {
+  const [paymentParams, setPaymentParams] = useState({
+    invid: null,
+    sum: null,
+    merchant_id: null,
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setPaymentParams({
+      invid: params.get('invid'),
+      sum: params.get('sum'),
+      merchant_id: params.get('merchant_id'),
+    });
+  }, []);
+
   return (
     <div className="text-center space-y-4">
-      <p>Сделка № test105</p>
-      <p className="text-3xl font-semibold">1006 RUB</p>
+      <p>Сделка</p>
+      <p className="text-3xl font-semibold">{paymentParams.sum}</p>
       <p>Платёж успешно выполнен!</p>
     </div>
   );

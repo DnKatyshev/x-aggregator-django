@@ -89,6 +89,12 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                 'direction__give_away__bank'
             )
         )
+
+        if not contracts_qs.exists():
+            return Response(
+                {"detail": "Контракты для данного мерчанта не найдены."},
+                status=status.HTTP_404_NOT_FOUND
+            )
         grouped = OrderedDict()
         for c in contracts_qs:
             d = c.direction
@@ -185,18 +191,18 @@ class SubmitCreateOrderView(APIView):
         }
         try:
             resp = requests.post(url, json=internal_payload, headers=headers)
-            logger.info(f"Ответ внутреннего API /api/order/: статус {resp.status_code}, тело: {resp.text}")
+            logger.info(f"Ответ внутреннего API /api/order/: статус {resp.status_code}")
         except Exception as e:
-            logger.error(f"Ошибка при запросе к внутреннему API /api/order/: {e}")
+            logger.error(f"Ошибка при запросе к внутреннему API /api/order/")
             return Response(
                 {"detail": "Ошибка при обращении к внутреннему API"},
                 status=status.HTTP_502_BAD_GATEWAY
             )
 
         if resp.status_code not in (200, 201):
-            logger.error(f"Внутренний API вернул ошибку: {resp.status_code} {resp.text}")
+            logger.error(f"Внутренний API вернул ошибку: {resp.status_code}")
             return Response(
-                {"detail": "Ошибка при создании заказа", "errors": resp.json()},
+                {"detail": f"Ошибка при создании заказа"},
                 status=status.HTTP_502_BAD_GATEWAY
             )
 

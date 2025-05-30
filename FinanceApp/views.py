@@ -308,14 +308,27 @@ class BasicCreateOrderView(APIView):
                 x,
                 fields=['id', 'incoming_amount', 'status', 'rate', 'invid', 'card', 'created_at']
             )
+            # Реквизиты
+            req = x.requisite
+            print("x.requisite ", req)
+            data_ser["requisite"] = model_to_dict(req, fields=["card_number", "phone_number", "fio"])
 
-            data_ser["currency"] = x.requisite.currency.code
-            data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
-            data_ser["country"] = x.country.code
+            # Валюта — проверяем, есть ли связь
+            try:
+                currency_code = req.currency.code
+            except (AttributeError, req.currency.RelatedObjectDoesNotExist):
+                currency_code = None  # или 'RUB' по умолчанию
+
+            data_ser["currency"] = currency_code
+
+            # Остальные поля
+            data_ser["country"]      = x.country.code
             data_ser["stock_market"] = x.stock_market.name
-            data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
-            data_ser['id'] = x.id
-            data_ser['created_at'] = x.created_at.isoformat()  # или str(x.created_at)
+            data_ser["rate"]         = x.rate if x.rate > 1 else 1 / x.rate
+            data_ser['id']           = x.id
+            data_ser['created_at']   = x.created_at.isoformat()
+                    
+            print(f"data_ser : {data_ser}")
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
