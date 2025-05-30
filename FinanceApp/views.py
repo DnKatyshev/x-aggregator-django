@@ -23,6 +23,7 @@ from MerchantApp.models import Merchant, MerchantContracts
 from .models import Deposit, Orders, Trader
 from .serializers import BasicOrdersSerializer, OrdersSerializer
 from .tasks import check_deposit_task
+from AppealsApp.models import Appeal
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -443,3 +444,17 @@ class CheckOrderView(APIView):
         order_ser["country"] = order.country.code
         order_ser["stock_market"] = order.stock_market.name
         return Response(order_ser, status=status.HTTP_200_OK)
+
+
+class OrderWebhook(APIView):
+    def post(self, request, service, *args, **kwargs):
+        data = request.data
+        if service == 'payup':
+            if data['status'] == 'SUCCESS':
+                appeal = Appeal.objects.filter(order__invid=data['id']).first()
+                if appeal:
+                    appeal.status = Appeal.Status.APPROVED
+                    appeal.save()
+                return Response({'message': 'successfully update appeal status'}, status=status.HTTP_200_OK)
+
+        return Response({}, status=status.HTTP_200_OK)

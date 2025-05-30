@@ -170,3 +170,21 @@ class PayUp:
         """Возвращает информацию о payout-ордере"""
         uri = f"/v1/payout/{order.id}"
         return self._request(uri, http_method="GET")
+
+    def parse_invid(self, input_string):
+        parts = input_string.split(" - ")
+        if len(parts) == 2:
+            return parts[0].strip()
+        else:
+            return
+
+    def cancel_appeal(self, input_string):
+        invid = self.parse_invid(input_string)
+        if invid is None:
+            return
+        appeal = Appeal.objects.filter(order__invid=invid).first()
+        if appeal is None:
+            return False
+        appeal.status = Appeal.Status.CANCELLED
+        appeal.save()
+        return True
