@@ -40,7 +40,7 @@ class PayUp:
             "Content-Type": body_schema,
         }
 
-        response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, json=payload)
+        response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, content=json.dumps(payload).encode('utf-8'))
         print(response.status_code)
         print(response.text)
         print('X-Request-Id:', response.headers.get('X-Request-Id'))
@@ -97,7 +97,7 @@ class PayUp:
         """
         uri = "/v1/payin"
         payload = {
-            "amount": 1000,
+            "amount": 3001,
             "banks": [],
             "currency": "RUB",
             "customer": {
@@ -113,9 +113,10 @@ class PayUp:
         uri = f"/v1/payin/{order.id}"
         return self._request(uri, http_method="GET")
 
-    def get_bunks(self):
+    def get_banks(self):
         """Получение всех банков"""
-        uri = "/v1/list/banks"
+        asset = 'RUB'
+        uri = f"/v1/list/banks?currency={asset}"
         return self._request(uri, http_method="GET")
 
     def get_balance(self):
