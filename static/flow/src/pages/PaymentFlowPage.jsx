@@ -47,6 +47,7 @@ export default function PaymentFlowPage() {
     const invid = params.get('invid');
     const sum   = params.get('sum');
     const merchant_id = params.get('merchant_id'); 
+    console.log(`🔍 [PaymentFlowPage] Параметры из URL:`, { invid, sum, merchant_id });
     if (invid && sum && merchant_id) {
       setPaymentParams({ invid, sum, merchant_id }); 
     }
@@ -71,7 +72,7 @@ export default function PaymentFlowPage() {
   });
 
   const [step, setStep] = useState(1);
-
+  console.log(`[PaymentFlowPage] sending paymentParams: `, paymentParams);
   const steps = [
     {
       title: 'Выберите метод оплаты',
@@ -149,7 +150,11 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks, payme
     async function fetchContracts() {
       try {
         const merchant_id = paymentParams?.merchant_id;
-        if (!merchant_id) return;
+        console.log('🔍 paymentParams in PaymentMethods:', paymentParams)
+        if (!merchant_id) {
+          console.log("No merhant id"); 
+          return;
+        }
         const response = await fetch(`/merchant/${merchant_id}/contracts/`);
         if (!response.ok) throw new Error(response.statusText);
         const json = await response.json();
@@ -170,7 +175,7 @@ function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks, payme
         setMethods(uniqueBanks.map(b => ({
           id: b.id,
           name: b.name,
-          logo: b.logo  // URL логотипа, например '/media/banks/raiffeisen.png'
+          logo: b.logo 
         })));
       } catch (err) {
         console.error(err);

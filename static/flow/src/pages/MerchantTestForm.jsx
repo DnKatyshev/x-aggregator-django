@@ -49,6 +49,7 @@ export default function MerchantTestForm() {
       }
       
       const { redirect_url } = await res.json();
+        log('✅ Успешно: redirect_url from /merchant/verify-payment/:\n' + redirect_url);
       window.location.href = redirect_url;  // ← сам редиректим браузер
       
 
