@@ -23,7 +23,8 @@ from MerchantApp.models import Merchant, MerchantContracts
 from .models import Deposit, Orders, Trader
 from .serializers import BasicOrdersSerializer, OrdersSerializer
 from .tasks import check_deposit_task
-from AppealsApp.models import Appeal
+from .webhook import WEBHOOK_HANDLERS
+from .models import WebhookService
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -448,13 +449,10 @@ class CheckOrderView(APIView):
 
 class OrderWebhook(APIView):
     def post(self, request, service, *args, **kwargs):
-        data = request.data
-        if service == 'payup':
-            if data['status'] == 'SUCCESS':
-                appeal = Appeal.objects.filter(order__invid=data['id']).first()
-                if appeal:
-                    appeal.status = Appeal.Status.APPROVED
-                    appeal.save()
-                return Response({'message': 'successfully update appeal status'}, status=status.HTTP_200_OK)
+        handler_class = WEBHOOK_HANDLERS.get(service)
+        if handler_class is None:
+            return Response({"error": f"Invalid or unsupported service: {service}"}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({}, status=status.HTTP_200_OK)
+        handler = handler_class(request.data)
+        success, message = handler.process()
+        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_400_BAD_REQUEST)

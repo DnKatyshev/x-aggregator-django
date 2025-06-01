@@ -12,7 +12,7 @@ from config.settings import PAYUP_API_KEY, PAYUP_API_SECRET
 
 
 class PayUp:
-    def __init__(self, api_key: str=PAYUP_API_KEY, api_secret: str=PAYUP_API_SECRET):
+    def __init__(self, api_key: str = PAYUP_API_KEY, api_secret: str = PAYUP_API_SECRET):
         self.base_endpoint = "https://api.payup.ws"
         self.api_key = api_key
         self.api_secret = api_secret
@@ -28,7 +28,7 @@ class PayUp:
 
         return signature.signature.hex(), timestamp
 
-    def _request(self, full_uri: str, payload=None, http_method: str="POST", body_schema: str="application/json"):
+    def _request(self, full_uri: str, payload=None, http_method: str = "POST", body_schema: str = "application/json"):
         if payload is None:
             payload = {}
         signature, timestamp = self._gen_sign(http_method, full_uri, payload, self.api_secret)
@@ -40,12 +40,11 @@ class PayUp:
             "Content-Type": body_schema,
         }
 
-        response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, content=json.dumps(payload).encode('utf-8'))
+        response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, content=json.dumps(payload).encode("utf-8"))
         print(response.status_code)
         print(response.text)
-        print('X-Request-Id:', response.headers.get('X-Request-Id'))
+        print("X-Request-Id:", response.headers.get("X-Request-Id"))
         return response.json()
-
 
     def create_order(self):
         """
@@ -104,7 +103,7 @@ class PayUp:
                 "id": "string",
             },
             "payment_method": "CARD",
-            "webhook_url": "https://webhook.site/SomeID"
+            "webhook_url": "https://webhook.site/SomeID",
         }
         return self._request(uri, payload=payload)
 
@@ -115,7 +114,7 @@ class PayUp:
 
     def get_banks(self):
         """Получение всех банков"""
-        asset = 'RUB'
+        asset = "RUB"
         uri = f"/v1/list/banks?currency={asset}"
         return self._request(uri, http_method="GET")
 
@@ -124,21 +123,17 @@ class PayUp:
         uri = "/v1/billing/balance"
         return self._request(uri, http_method="GET")
 
-    def create_appeal(self, appeal: Appeal):    # TODO адаптировать под аппиляцию
+    def create_appeal(self, appeal: Appeal):  # TODO адаптировать под аппиляцию
         """Оспаривает статус существующего payin-ордера."""
         uri = f"/v1/payin/{appeal.order.id}/disput"
-        payload = {
-            "amount": 'float',
-            "files": "bytes",
-            "message": "string"
-        }
+        payload = {"amount": "float", "files": "bytes", "message": "string"}
         return self._request(uri, payload=payload, body_schema="multipart/form-data")
 
     def create_payout(self):
         """Создание нового payout-ордера."""
         uri = "/v1/payout"
         payload = {
-            "amount": 'float',
+            "amount": "float",
             "currency": "string",
             "custom_order_id": "string",
             "customer": {
@@ -149,24 +144,19 @@ class PayUp:
                 "login": "string",
                 "registered_at": "2019-08-24T14:15:22Z",
                 "screen_resolution": "string",
-                "user_agent": "string"
+                "user_agent": "string",
             },
-            "recipient": {
-                "bank": {},
-                "card_holder": "string",
-                "payment_method": "CARD",
-                "value": "string"
-                },
-            "webhook_url": "string"
+            "recipient": {"bank": {}, "card_holder": "string", "payment_method": "CARD", "value": "string"},
+            "webhook_url": "string",
         }
         return self._request(uri, payload=payload)
 
-    def get_payout_detail(self, order: Orders): # TODO Надо разобраться тут наш ид или их плодставлять
+    def get_payout_detail(self, order: Orders):  # TODO Надо разобраться тут наш ид или их плодставлять
         """Возвращает информацию о payout-ордере по custom_order_id"""
         uri = f"/v1/payout/custom_order_id/{order.id}"
         return self._request(uri, http_method="GET")
 
-    def get_payout(self, order: Orders):    # TODO Надо разобраться тут наш ид или их плодставлять
+    def get_payout(self, order: Orders):  # TODO Надо разобраться тут наш ид или их плодставлять
         """Возвращает информацию о payout-ордере"""
         uri = f"/v1/payout/{order.id}"
         return self._request(uri, http_method="GET")

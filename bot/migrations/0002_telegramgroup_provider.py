@@ -5,16 +5,22 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('TraderApp', '0009_alter_traderbanks_code'),
-        ('bot', '0001_initial'),
+        ("TraderApp", "0009_alter_traderbanks_code"),
+        ("bot", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='telegramgroup',
-            name='provider',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='telegram_groups', to='TraderApp.trader', verbose_name='Трейдер'),
+            model_name="telegramgroup",
+            name="provider",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="telegram_groups",
+                to="TraderApp.trader",
+                verbose_name="Трейдер",
+            ),
         ),
     ]

@@ -158,7 +158,7 @@ async def parse_message(message: types.Message):
         return
 
     if group.provider and group.provider.callback_appeal:
-        if 'payup' in group.provider.callback_appeal:
+        if "payup" in group.provider.callback_appeal:
             cancel_appeal = await sync_to_async(payup.cancel_appeal)(message_text)
             if cancel_appeal:
                 if is_channel_post:
