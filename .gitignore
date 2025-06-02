@@ -260,3 +260,4 @@ logs/
 /staticfiles/
 /loki_data/
 /static/flow/node_modules/
+/node_modules/
