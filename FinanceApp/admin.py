@@ -568,19 +568,19 @@ class DepositAdmin(admin.ModelAdmin):
 
     qr_code_display.short_description = "QR код кошелька"
 
-    def save_model(self, request, obj, form, change):
-        """
-        При сохраненнии учитываем измененные поля и применяем действия
-        """
-        if not change:
-            try:
-                obj.freeze(obj.amount)
-            except ValidationError as e:
-                form.add_error("amount", e)
-                raise
-        elif {"status"}.intersection(form.changed_data) and obj.status == True:
-            obj.approve(obj.amount)
-        super().save_model(request, obj, form, change)
+    # def save_model(self, request, obj, form, change):
+    #     """
+    #     При сохраненнии учитываем измененные поля и применяем действия
+    #     """
+    #     if not change:
+    #         try:
+    #             obj.freeze(obj.amount)
+    #         except ValidationError as e:
+    #             form.add_error("amount", e)
+    #             raise
+    #     elif {"status"}.intersection(form.changed_data) and obj.status == True:
+    #         obj.approve(obj.amount)
+    #     super().save_model(request, obj, form, change)
 
 
 

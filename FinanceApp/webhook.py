@@ -1,6 +1,6 @@
 from AppealsApp.models import Appeal
 from django.core.exceptions import ObjectDoesNotExist
-from FinanceApp.models import Trader
+from FinanceApp.models import Trader, Orders
 
 
 class BaseWebhookHandler:
@@ -36,24 +36,49 @@ class PayupWebhookHandler(BaseWebhookHandler):
         except ObjectDoesNotExist:
             return None, f"Invalid order ID: {order_id}"
 
-    def process(self):
-        is_valid, error = self.validate()
-        if is_valid is None:
-            return False, error
+    def _get_order(self, order_id) -> Orders or None:
+        try:
+            return Orders.objects.filter(id=order_id).first(), None
+        except ObjectDoesNotExist:
+            return None, f"Invalid order ID: {order_id}"
 
-        order_id = self.data.get("id")
+    def _status_mapping(self, status):
+        map = {"PENDING": Orders.Status.PENDING,
+               "SUCCESS": Orders.Status.COMPLETED,
+               "FAILED": Orders.Status.CANCELED,}
+        return map.get(status)
+
+    def process(self):
+        data = self.data.get("data")
+        order_id = data.get("id")
         if order_id is None:
             return False, "Missing order ID"
+        if len(data.get("disputes")) >= 1:
+            is_valid, error = self.validate()
+            if is_valid is None:
+                return False, error
+            appeal, error = self.get_appeal(order_id)
+            if appeal is None:
+                return False, error or f"No appeal found for order {order_id}"
+            appeal.status = Appeal.Status.APPROVED
+            appeal.save()
+            return True, f"Payup: Appeal for order {order_id} updated to APPROVED"
 
-        appeal, error = self.get_appeal(order_id)
-        if appeal is None:
-            return False, error or f"No appeal found for order {order_id}"
+        order, error = self._get_order(order_id)
+        if order is None:
+            return False, error or f"Order {order_id} not found"
 
-        appeal.status = Appeal.Status.APPROVED
-        appeal.save()
-        return True, f"Payup: Appeal for order {order_id} updated to APPROVED"
+        status = self._status_mapping(data.get("status"))
+        match status:
+            case Orders.Status.COMPLETED:
+                order.completed()
+            case Orders.Status.CANCELED:
+                order.canceled()
+            case _:
+                return False, f"Invalid status: {status}"
+        return True, f"Payup: Order {order_id} updated to {status}"
 
 
 WEBHOOK_HANDLERS = {
-    Trader.objects.filter(name="payup").first(): PayupWebhookHandler,
+    "PayUp": PayupWebhookHandler,
 }
