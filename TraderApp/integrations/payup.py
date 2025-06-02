@@ -65,7 +65,7 @@ class PayUp:
             "customer": {
                 "id": str(order.merchant.id),
             },
-            "payment_method": "CARD",   # "CARD" "MTP" "MTP_INTERNATIONAL" "MTP" — Mobile Transfer Protocol
+            "payment_method": "CARD",  # "CARD" "MTP" "MTP_INTERNATIONAL" "MTP" — Mobile Transfer Protocol
             "webhook_url": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
         }
         return self._gen_header_and_payload(uri, payload=payload)

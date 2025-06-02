@@ -171,7 +171,9 @@ async def query_trader_requisites(tasks):
 
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0):
-    fake_order = Orders(id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount, og_amount=og_amount)
+    fake_order = Orders(
+        id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount, og_amount=og_amount
+    )
     tasks = []
     for r in ranges:
         headers, payload = gen_payload(r.contract.trader, fake_order)
@@ -213,8 +215,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             fio = requisite_data.get("holder") or None
             tb = TraderBanks.objects.filter(trader__title="PayUp", code=requisite_data.get("bank").get("name")).first()
             if not tb:
-                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком",
-                                extra={"start_time": start})
+                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
             bank_requisite = tb.goatx_bank.code
             option_requisite = requisite_data.get("payment_method")

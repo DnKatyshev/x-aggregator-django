@@ -583,7 +583,6 @@ class DepositAdmin(admin.ModelAdmin):
     #     super().save_model(request, obj, form, change)
 
 
-
 @admin.register(Withdraw, site=custom_admin_site)
 class WithdrawAdmin(admin.ModelAdmin):
     list_display = (

@@ -43,9 +43,11 @@ class PayupWebhookHandler(BaseWebhookHandler):
             return None, f"Invalid order ID: {order_id}"
 
     def _status_mapping(self, status):
-        map = {"PENDING": Orders.Status.PENDING,
-               "SUCCESS": Orders.Status.COMPLETED,
-               "FAILED": Orders.Status.CANCELED,}
+        map = {
+            "PENDING": Orders.Status.PENDING,
+            "SUCCESS": Orders.Status.COMPLETED,
+            "FAILED": Orders.Status.CANCELED,
+        }
         return map.get(status)
 
     def process(self):

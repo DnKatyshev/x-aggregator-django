@@ -452,7 +452,7 @@ class OrderWebhook(APIView):
         # TODO Нужна проверка валидации по валидным ip адресам 37.252.19.8, 37.252.19.40 и 37.252.19.67.
         order = Orders.objects.filter(id=order_id).first()
         if order is None:
-            return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST) 
+            return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST)
         handler_class = WEBHOOK_HANDLERS.get(order.trader.title)
         if handler_class is None:
             return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)
