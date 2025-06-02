@@ -231,7 +231,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         tc = current_range.contract
         if not tc.trader.is_active:
             continue
-        
+
         logger.info(f"[get_best_requisite] Ищем валюту: asset={tc.direction.give_away.asset}, банк={bank_requisite}")
 
         currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)

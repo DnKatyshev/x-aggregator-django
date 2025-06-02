@@ -575,7 +575,7 @@ class DepositAdmin(admin.ModelAdmin):
         При сохраненнии учитываем измененные поля и применяем действия
         """
         if change:
-            if form.cleaned_data['status'] == True:
+            if form.cleaned_data["status"] == True:
                 obj.receive()
         super().save_model(request, obj, form, change)
 

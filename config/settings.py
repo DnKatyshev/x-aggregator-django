@@ -40,8 +40,8 @@ INSTALLED_APPS = [
     "metrics",
 ]
 
-VITE_APP_DIR     = BASE_DIR / 'static' / 'flow'
-VITE_STATIC_URL  = '/static/flow/dist/'
+VITE_APP_DIR = BASE_DIR / "static" / "flow"
+VITE_STATIC_URL = "/static/flow/dist/"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

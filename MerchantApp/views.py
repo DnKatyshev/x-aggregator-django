@@ -81,35 +81,23 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
 
         try:
             # Запрашиваем контракты, связанные с мерчантом
-            contracts_qs = (
-                MerchantContracts.objects
-                .filter(merchant=merchant)
-                .select_related(
-                    'direction',
-                    'direction__give_away',
-                    'direction__give_away__bank'
-                )
+            contracts_qs = MerchantContracts.objects.filter(merchant=merchant).select_related(
+                "direction", "direction__give_away", "direction__give_away__bank"
             )
         except Exception as e:
             # Логируем неожиданную ошибку при запросе к базе
             logger.error(f"Ошибка при запросе contracts для Merchant {pk}: {e}")
-            return Response(
-                {"detail": "Внутренняя ошибка сервера при получении контрактов."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return Response({"detail": "Внутренняя ошибка сервера при получении контрактов."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # Если контрактов нет — возвращаем понятное сообщение
         if not contracts_qs.exists():
-            return Response(
-                {"detail": "Контракты для данного мерчанта не найдены."},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"detail": "Контракты для данного мерчанта не найдены."}, status=status.HTTP_404_NOT_FOUND)
         grouped = OrderedDict()
         try:
             for c in contracts_qs:
                 d = c.direction
                 # Если у направления нет give_away — пропускаем его
-                if not d or not hasattr(d, 'give_away') or not d.give_away or not d.give_away.bank:
+                if not d or not hasattr(d, "give_away") or not d.give_away or not d.give_away.bank:
                     logger.warning(f"Direction {d.id if d else 'N/A'} не имеет give_away у Merchant {pk}")
                     continue
 
@@ -119,47 +107,43 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                     give_away = d.give_away
                     bank = give_away.bank
                     grouped[key] = {
-                        'direction_id': key,
-                        'symbol': d.symbol.code if hasattr(d, 'symbol') and d.symbol else None,
-                        'give_away': {
-                            'id': give_away.id,
-                            'name': give_away.name,
-                            'code': give_away.code,
-                            'bank': {
-                                'id': bank.id if bank else None,
-                                'name': bank.name if bank else None,
-                                'logo': bank.logo.url if (bank and bank.logo) else None,
-                            }
+                        "direction_id": key,
+                        "symbol": d.symbol.code if hasattr(d, "symbol") and d.symbol else None,
+                        "give_away": {
+                            "id": give_away.id,
+                            "name": give_away.name,
+                            "code": give_away.code,
+                            "bank": {
+                                "id": bank.id if bank else None,
+                                "name": bank.name if bank else None,
+                                "logo": bank.logo.url if (bank and bank.logo) else None,
+                            },
                         },
-                        'contracts': []
+                        "contracts": [],
                     }
 
                 # Добавляем сам контракт в список
-                grouped[key]['contracts'].append({
-                    'contract_id': str(c.id),
-                    'fee': c.fee,
-                    'min_amount': c.min_amount,
-                    'max_amount': c.max_amount,
-                    'sla': c.sla,
-                    'lifetime_order': c.lifetime_order,
-                })
+                grouped[key]["contracts"].append(
+                    {
+                        "contract_id": str(c.id),
+                        "fee": c.fee,
+                        "min_amount": c.min_amount,
+                        "max_amount": c.max_amount,
+                        "sla": c.sla,
+                        "lifetime_order": c.lifetime_order,
+                    }
+                )
         except Exception as e:
             # Логируем любые ошибки во время формирования ответа
             logger.error(f"Ошибка при формировании списка контрактов для Merchant {pk}: {e}")
-            return Response(
-                {"detail": "Ошибка обработки данных контрактов."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return Response({"detail": "Ошибка обработки данных контрактов."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # Если после фильтрации не осталось ни одного направления (например, все без give_away), возвращаем 404
         if not grouped:
-            return Response(
-                {"detail": "Нет доступных направлений с банками для данного мерчанта."},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"detail": "Нет доступных направлений с банками для данного мерчанта."}, status=status.HTTP_404_NOT_FOUND)
 
         # Возвращаем сгруппированные данные
-        return Response({'directions': list(grouped.values())}, status=status.HTTP_200_OK)
+        return Response({"directions": list(grouped.values())}, status=status.HTTP_200_OK)
 
 
 class SubmitCreateOrderView(APIView):
