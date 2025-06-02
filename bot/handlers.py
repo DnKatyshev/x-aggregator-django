@@ -16,11 +16,16 @@ async def start_handler(message: Message):
 
 @router.my_chat_member()
 async def on_bot_added_to_group(event: ChatMemberUpdated):
-    if event.new_chat_member.status == "member":
+    if event.new_chat_member.status in ("member", "administrator"):
         print("Bot added to group!")
         await save_user_and_group(event)
 
 
-@router.message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
+@router.message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP, ChatType.CHANNEL}))
 async def group_handler(message: Message):
+    await parse_message(message)
+
+
+@router.channel_post()
+async def handle_channel_post(message: Message):
     await parse_message(message)
