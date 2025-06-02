@@ -214,7 +214,6 @@ class SubmitCreateOrderView(APIView):
             "signature": signature,
         }
         logger.info(f"Формируем внутренний запрос с payload: {internal_payload}")
-        print(f"Формируем внутренний запрос с payload: {internal_payload}")
         # 5) Отправляем запрос во внутренний /api/order/
         internal_url = request.build_absolute_uri("/api/order/")
         headers = {
@@ -228,7 +227,7 @@ class SubmitCreateOrderView(APIView):
             return Response({"detail": "Ошибка при обращении к внутреннему API"}, status=status.HTTP_502_BAD_GATEWAY)
 
         if resp.status_code not in (200, 201):
-            logger.error(f"Внутренний API вернул ошибку: {resp.status_code} {resp.text}")
+            logger.error(f"Внутренний API вернул ошибку: {resp.status_code}")
             return Response({"detail": "Ошибка при создании заказа", "errors": resp.json()}, status=status.HTTP_502_BAD_GATEWAY)
 
         # 6) Возвращаем клиенту JSON с данными из внутреннего API
