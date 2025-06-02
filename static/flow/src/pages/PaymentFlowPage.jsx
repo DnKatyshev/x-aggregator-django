@@ -34,6 +34,7 @@ export default function PaymentFlowPage() {
   const [orderId, setOrderId] = useState(null);  
   const [selectedBank, setSelectedBank] = useState(null);
   const [banks, setBanks] = useState([]);
+  const [methodsError, setMethodsError] = useState(null);
 
   const location = useLocation();
   const [paymentParams, setPaymentParams] = useState(null);
@@ -80,6 +81,7 @@ export default function PaymentFlowPage() {
           selectedBank={selectedBank}
           setBanks={setBanks}
           paymentParams={paymentParams}
+          onError={setMethodsError}
         />
       ),
     },
@@ -125,7 +127,10 @@ export default function PaymentFlowPage() {
                 <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 1}>
                   Назад
                 </Button>
-                <Button onClick={() => setStep(step + 1)} disabled={step === steps.length}>
+                <Button
+                  onClick={() => setStep(step + 1)}
+                  disabled={step === steps.length || (step === 1 && methodsError === 'Нет доступных банков для оплаты')}
+                >
                   Далее
                 </Button>
               </CardFooter>
@@ -137,90 +142,115 @@ export default function PaymentFlowPage() {
   );
 }
 
-function PaymentMethods({ onNext, setSelectedBank, selectedBank, setBanks, paymentParams }) {
+function PaymentMethods({
+  onNext,
+  setSelectedBank,
+  selectedBank,
+  setBanks,
+  paymentParams,
+  onError, 
+}) {
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   useEffect(() => {
     let isMounted = true;
-    if (paymentParams?.merchant_id) {
+    if (paymentParams === null) return;
+
+    if (paymentParams.merchant_id) {
       async function fetchContracts() {
         try {
           const merchant_id = paymentParams.merchant_id;
           const response = await fetch(`/merchant/${merchant_id}/contracts/`);
-          if (!response.ok) throw new Error(response.statusText);
+          if (!response.ok) throw new Error(`Ошибка сети: ${response.statusText}`);
           const json = await response.json();
-  
+
           if (!isMounted) return;
-  
-          setBanks(json.directions);
-  
-          const uniqueBanks = json.directions
+
+          setBanks(json.directions || []);
+
+          const uniqueBanks = (json.directions || [])
             .map(dir => dir.give_away.bank)
             .filter(b => b && b.name)
             .reduce((acc, b) => {
               if (!acc.find(x => x.id === b.id)) acc.push(b);
               return acc;
             }, []);
-  
-          setMethods(uniqueBanks.map(b => ({
-            id: b.id,
-            name: b.name,
-            logo: b.logo 
-          })));
+
+          if (uniqueBanks.length === 0) {
+            setError('Нет доступных банков для оплаты');
+            onError && onError('Нет доступных банков для оплаты');
+            return;
+          }
+
+          onError && onError(null);
+          setMethods(
+            uniqueBanks.map(b => ({
+              id: b.id,
+              name: b.name,
+              logo: b.logo || null,
+            }))
+          );
         } catch (err) {
           if (isMounted) {
             console.error(err);
-            setError('Не удалось загрузить методы оплаты');
+            setError('Нет доступных банков для оплаты');
+            onError && onError('Нет доступных банков для оплаты');
           }
         } finally {
-          if (isMounted) {
-            setLoading(false);
-          }
+          if (isMounted) setLoading(false);
         }
       }
       fetchContracts();
+    } else {
+      setError('ID мерчанта не указан');
+      onError && onError('ID мерчанта не указан');
+      setLoading(false);
     }
-  
-    return () => { isMounted = false };
-  }, [paymentParams]);
-  
+
+    return () => {
+      isMounted = false;
+    };
+  }, [paymentParams, setBanks, onError]);
 
   if (loading) return <p>Загрузка...</p>;
-  if (error)   return <p className="text-red-500">{error}</p>;
+  if (error)
+    return (
+      <div className="p-4 bg-red-100 border border-red-400 text-red-700 rounded-md">
+        <p>{error}</p>
+      </div>
+    );
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
       {methods.map(({ id, name, logo }) => (
         <button
-        key={id}
-        onClick={() => {
-          setSelectedBank(name);
-          onNext();
-        }}
-        className={`
-          inline-flex items-center gap-2 px-2 py-1.5 border rounded-md shadow-sm transition
-          ${selectedBank === name 
-            ? 'border-blue-500 bg-blue-50' 
-            : 'border-gray-200 hover:border-blue-400 hover:bg-gray-50'}
-        `}
-      >
-        {logo && (
-          <img
-            src={logo}
-            alt={`${name} logo`}
-            className="h-5 w-5 object-contain"
-          />
-        )}
-        <span className="text-sm font-medium whitespace-nowrap">{name}</span>
-      </button>
-      
+          key={id}
+          onClick={() => {
+            setSelectedBank(name);
+            onNext();
+          }}
+          className={`
+            inline-flex items-center gap-2 px-2 py-1.5 border rounded-md shadow-sm transition
+            ${selectedBank === name
+              ? 'border-blue-500 bg-blue-50'
+              : 'border-gray-200 hover:border-blue-400 hover:bg-gray-50'}
+          `}
+        >
+          {logo && (
+            <img
+              src={logo}
+              alt={`${name} logo`}
+              className="h-5 w-5 object-contain"
+            />
+          )}
+          <span className="text-sm font-medium whitespace-nowrap">{name}</span>
+        </button>
       ))}
     </div>
   );
 }
-
 
 function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
   const [timeLeft, setTimeLeft] = useState(15 * 60);
