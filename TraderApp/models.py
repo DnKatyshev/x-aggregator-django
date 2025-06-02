@@ -214,8 +214,8 @@ class TraderContractRange(models.Model):
 
 class TraderBanks(models.Model):
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Платежка/Провайдер")
-    name = models.CharField(max_length=32, verbose_name="Название")
-    code = models.CharField(max_length=16, unique=True, verbose_name="Код банка")
+    name = models.CharField(max_length=32, blank=True, null=True, verbose_name="Название")
+    code = models.CharField(max_length=16, verbose_name="Код банка")
     code_nspk = models.CharField(max_length=12, verbose_name="Код НСПК", blank=True, null=True)
     bik = models.CharField(max_length=12, verbose_name="БИК", blank=True, null=True)
     goatx_bank = models.ForeignKey(Banks, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Банк GOATX")

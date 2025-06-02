@@ -12,7 +12,10 @@ from FinanceApp.models import Orders
 
 from .models import MessageTemplate, TelegramGroup
 from .utils import detect_file_type
+from TraderApp.integrations.payup import PayUp
 from aiogram.enums import ChatType
+
+payup = PayUp()
 
 bot = Bot(token=settings.BOT_TOKEN)
 
@@ -153,6 +156,15 @@ async def parse_message(message: types.Message):
     group = await get_group(message.chat.id)
     if group == await get_admin_group():
         return
+
+    if group.provider and group.provider.callback_appeal:
+        if "payup" in group.provider.callback_appeal:
+            cancel_appeal = await sync_to_async(payup.cancel_appeal)(message_text)
+            if cancel_appeal:
+                if is_channel_post:
+                    return await message.reply("мы обновили статус по данной заявке")
+                else:
+                    return await bot.send_message(chat_id=message.chat.id, text="не смогли найти данную заявку")
 
     amounts = find_amount(message_text)
     amount = str(int(amounts[0])) if amounts else ""

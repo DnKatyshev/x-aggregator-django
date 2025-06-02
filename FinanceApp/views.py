@@ -23,6 +23,8 @@ from MerchantApp.models import Merchant, MerchantContracts
 from .models import Deposit, Orders, Trader
 from .serializers import BasicOrdersSerializer, OrdersSerializer
 from .tasks import check_deposit_task
+from .webhook import WEBHOOK_HANDLERS
+# from .models import WebhookService
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -443,3 +445,18 @@ class CheckOrderView(APIView):
         order_ser["country"] = order.country.code
         order_ser["stock_market"] = order.stock_market.name
         return Response(order_ser, status=status.HTTP_200_OK)
+
+
+class OrderWebhook(APIView):
+    def post(self, request, order_id, *args, **kwargs):
+        # TODO Нужна проверка валидации по валидным ip адресам 37.252.19.8, 37.252.19.40 и 37.252.19.67.
+        order = Orders.objects.filter(id=order_id).first()
+        if order is None:
+            return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST)
+        handler_class = WEBHOOK_HANDLERS.get(order.trader.title)
+        if handler_class is None:
+            return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        handler = handler_class(request.data)
+        success, message = handler.process()
+        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_400_BAD_REQUEST)
