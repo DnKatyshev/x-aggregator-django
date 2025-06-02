@@ -1,12 +1,13 @@
 from AppealsApp.models import Appeal
 from django.core.exceptions import ObjectDoesNotExist
+from FinanceApp.models import Trader
 
 
 class BaseWebhookHandler:
     LOOKUP_FIELD = None
     EXPECTED_RESULT = None
 
-    def __init__(self, webhook_service, data):
+    def __init__(self, data):
         self.data = data
 
     def validate(self):
@@ -54,5 +55,5 @@ class PayupWebhookHandler(BaseWebhookHandler):
 
 
 WEBHOOK_HANDLERS = {
-    "payup": PayupWebhookHandler,
+    Trader.objects.filter(name="payup").first(): PayupWebhookHandler,
 }

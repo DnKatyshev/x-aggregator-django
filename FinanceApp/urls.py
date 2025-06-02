@@ -8,5 +8,5 @@ urlpatterns = [
     path("", BasicCreateOrderView.as_view(), name="create_order"),
     # path('orders/', OrderHistoryView.as_view(), name='order_history'),
     path("check/", CheckOrderView.as_view(), name="receive_order_status"),
-    path("order_webhook/<str:service>/", OrderWebhook.as_view(), name="order_webhook"),
+    path("order_webhook/<str:order_id>/", OrderWebhook.as_view(), name="order_webhook"),
 ]

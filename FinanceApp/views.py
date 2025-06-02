@@ -448,10 +448,13 @@ class CheckOrderView(APIView):
 
 
 class OrderWebhook(APIView):
-    def post(self, request, service, *args, **kwargs):
-        handler_class = WEBHOOK_HANDLERS.get(service)
+    def post(self, request, order_id, *args, **kwargs):
+        order = Orders.objects.filter(id=order_id).first()
+        if order is None:
+            return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST) 
+        handler_class = WEBHOOK_HANDLERS.get(order.trader)
         if handler_class is None:
-            return Response({"error": f"Invalid or unsupported service: {service}"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)
 
         handler = handler_class(request.data)
         success, message = handler.process()
