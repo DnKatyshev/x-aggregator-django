@@ -29,85 +29,48 @@ class PayUp:
         return signature.signature.hex(), timestamp
 
     def _request(self, full_uri: str, payload=None, http_method: str = "POST", body_schema: str = "application/json"):
+        headers, content = self._gen_header_and_payload(full_uri, payload, http_method, body_schema)
+        response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, content=json.dumps(content).encode("utf-8"))
+        print(response.status_code)
+        print(response.text)
+        print("X-Request-Id:", response.headers.get("X-Request-Id"))
+        return response.json()
+
+    def _gen_header_and_payload(self, full_uri: str, payload=None, http_method: str = "POST", body_schema: str = "application/json"):
         if payload is None:
             payload = {}
         signature, timestamp = self._gen_sign(http_method, full_uri, payload, self.api_secret)
-
         headers = {
             "X-Api-Key": self.api_key,
             "X-Timestamp": timestamp,
             "X-Signature": signature,
             "Content-Type": body_schema,
         }
+        return headers, payload
 
-        response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, content=json.dumps(payload).encode("utf-8"))
-        print(response.status_code)
-        print(response.text)
-        print("X-Request-Id:", response.headers.get("X-Request-Id"))
-        return response.json()
-
-    def create_order(self):
+    def create_order(self, order: Orders):
         """
         Создает новый payin-ордер. Поддерживается только одна из двух стратегий:
         либо указание списка banks для подбора среди них, либо использование excluded_banks для исключения.
         По умолчанию, если ни одно из полей не передано, применяется стратегия с пустым исключением (excluded_banks) -
         подбор будет выполняться среди всех доступных банков для указанной валюты
         :return:
-
-        Пример вебхука:
-        {
-          "data": {
-            "amount": {
-              "fiat_value": 0,
-              "usdt_exchange_rate": 0,
-              "usdt_value": 0
-            },
-            "created_at": "2019-08-24T14:15:22Z",
-            "custom_order_id": "string",
-            "disputes": [],
-            "expires_at": "2019-08-24T14:15:22Z",
-            "fee": {
-              "amount": {
-                "fiat_value": 0,
-                "usdt_exchange_rate": 0,
-                "usdt_value": 0
-              },
-              "tariff": {
-                "percentage": 99,
-                "value": 0
-              }
-            },
-            "id": "string",
-            "requisite": {
-              "bank": {
-                "currency": "RUB",
-                "name": "string"
-              },
-              "holder": "string",
-              "payment_method": "CARD",
-              "value": "string"
-            },
-            "status": "PENDING",
-            "updated_at": "2019-08-24T14:15:22Z",
-            "webhook_url": "string"
-          },
-          "order_type": "PAYIN"
-        }
         """
         uri = "/v1/payin"
         payload = {
-            "amount": 3001,
-            "banks": [],
-            "currency": "RUB",
+            "amount": order.incoming_amount,
+            "banks": [] if order.direction.give_away.bank.code == "any-bank" else [order.direction.give_away.bank.code],
+            "currency": order.direction.give_away.asset.code,  # "RUB" "UZS" "AZN"
+            "custom_order_id": str(order.id),
             "customer": {
-                "id": "string",
+                "id": str(order.merchant.id),
             },
-            "payment_method": "CARD",
-            "webhook_url": "https://webhook.site/SomeID",
+            "payment_method": "CARD",   # "CARD" "MTP" "MTP_INTERNATIONAL" "MTP" — Mobile Transfer Protocol
+            "webhook_url": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
         }
-        return self._request(uri, payload=payload)
+        return self._gen_header_and_payload(uri, payload=payload)
 
-    def get_order_detail(self, order: Orders):  # TODO Надо разобраться тут наш ид или их плодставлять
+    def get_order_detail(self, order: Orders):  # TODO Надо разобраться тут наш ид или их подставлять
         """Возвращает информацию о payin-ордере."""
         uri = f"/v1/payin/{order.id}"
         return self._request(uri, http_method="GET")
@@ -123,7 +86,7 @@ class PayUp:
         uri = "/v1/billing/balance"
         return self._request(uri, http_method="GET")
 
-    def create_appeal(self, appeal: Appeal):  # TODO адаптировать под аппиляцию
+    def create_appeal(self, appeal: Appeal):  # TODO адаптировать под апелляцию
         """Оспаривает статус существующего payin-ордера."""
         uri = f"/v1/payin/{appeal.order.id}/disput"
         payload = {"amount": "float", "files": "bytes", "message": "string"}
@@ -151,12 +114,12 @@ class PayUp:
         }
         return self._request(uri, payload=payload)
 
-    def get_payout_detail(self, order: Orders):  # TODO Надо разобраться тут наш ид или их плодставлять
+    def get_payout_detail(self, order: Orders):  # TODO Надо разобраться тут наш ид или их подставлять
         """Возвращает информацию о payout-ордере по custom_order_id"""
         uri = f"/v1/payout/custom_order_id/{order.id}"
         return self._request(uri, http_method="GET")
 
-    def get_payout(self, order: Orders):  # TODO Надо разобраться тут наш ид или их плодставлять
+    def get_payout(self, order: Orders):  # TODO Надо разобраться тут наш ид или их подставлять
         """Возвращает информацию о payout-ордере"""
         uri = f"/v1/payout/{order.id}"
         return self._request(uri, http_method="GET")

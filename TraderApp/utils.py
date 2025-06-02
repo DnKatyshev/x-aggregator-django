@@ -26,9 +26,9 @@ def mapping_banks():
 class MappingBanks:
     def __init__(self):
         self.partner_data = {
-            "payup": PayUp().get_banks(),
-            "xpayments": XPayments().get_banks(),
-            # 'cryptopoly': Cryptopoly().get_banks(),
+            "PayUp": PayUp().get_banks(),
+            "XPayments": XPayments().get_banks(),
+            # 'Cryptopoly': Cryptopoly().get_banks(),
         }
 
     def mapping(self):
@@ -62,7 +62,7 @@ class MappingBanks:
         return (data["name"], data["name"], data.get("nspk_code"), data.get("bik_code"))
 
     def _xpayments_mapping(self, data):
-        return (data["code"], data["name"], data.get("nspk_code"), data.get("bik"))
+        return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))
 
     def _cryptopoly_mapping(self, data):
         identifiers = data.get("identifiers", {})

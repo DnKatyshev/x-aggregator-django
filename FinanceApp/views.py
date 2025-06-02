@@ -24,7 +24,7 @@ from .models import Deposit, Orders, Trader
 from .serializers import BasicOrdersSerializer, OrdersSerializer
 from .tasks import check_deposit_task
 from .webhook import WEBHOOK_HANDLERS
-from .models import WebhookService
+# from .models import WebhookService
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
