@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('TraderApp', '0007_alter_traderbanks_goatx_bank'),
+        ("TraderApp", "0007_alter_traderbanks_goatx_bank"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='traderbanks',
-            name='name',
-            field=models.CharField(blank=True, max_length=32, null=True, verbose_name='Название'),
+            model_name="traderbanks",
+            name="name",
+            field=models.CharField(blank=True, max_length=32, null=True, verbose_name="Название"),
         ),
     ]
