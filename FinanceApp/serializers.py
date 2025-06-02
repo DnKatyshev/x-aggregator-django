@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import uuid
 
@@ -12,9 +13,10 @@ from django.forms.models import model_to_dict
 from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.xpayments import XPayments
 from config.settings import CRYPYOPOLY_SECRET
-from TraderApp.models import Trader, TraderContractRange, TraderDetails
+from TraderApp.models import Trader, TraderContractRange, TraderDetails, TraderBanks
 from utils.calculate import CalcCourse
 
 from .models import Orders
@@ -133,9 +135,9 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
     if not headers:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
     try:
-        response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
+        # response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
+        response = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=10, headers=headers)
         response.raise_for_status()
-        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}")
     except httpx.RequestError as e:
         logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}")
         return None
@@ -161,6 +163,7 @@ async def query_trader_requisites(tasks):
             )
         responses = await asyncio.gather(*coros, return_exceptions=True)
         for t, resp in zip(tasks, responses, strict=False):
+            # здесь можно фиксировать эксепшены
             if isinstance(resp, Exception) or resp is None:
                 results.append((t["range_id"], None))
             else:
@@ -169,7 +172,9 @@ async def query_trader_requisites(tasks):
 
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0):
-    fake_order = Orders(id=uuid.uuid4(), direction=m_contract.direction, incoming_amount=incoming_amount, og_amount=og_amount)
+    fake_order = Orders(
+        id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount, og_amount=og_amount
+    )
     tasks = []
     for r in ranges:
         headers, payload = gen_payload(r.contract.trader, fake_order)
@@ -202,6 +207,19 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             fio = deals_data.get("requisites").get("holder") or None
             bank_requisite = deals_data.get("paymentMethod")
             option_requisite = deals_data.get("paymentOption")
+        elif order_data := data.get("order"):  # TODO временное решение только по PayUp
+            requisite_data = order_data.get("requisite")
+            card = requisite_data.get("value") or None if "CARD" == requisite_data.get("payment_method") else None
+            phone = requisite_data.get("value") or None if "MTP" == requisite_data.get("payment_method") else None
+            account = requisite_data.get("account_number") or None
+            bank_id_code = requisite_data.get("bank_id_code") or None
+            fio = requisite_data.get("holder") or None
+            tb = TraderBanks.objects.filter(trader__title="PayUp", code=requisite_data.get("bank").get("name")).first()
+            if not tb:
+                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                continue
+            bank_requisite = tb.goatx_bank.code
+            option_requisite = requisite_data.get("payment_method")
         else:
             card = data.get("card_number") or None
             phone = data.get("phone_number") or None
@@ -254,6 +272,8 @@ def gen_payload(trader: Trader, order: Orders):
             return {}, XPayments().create_order(order)
         case "Cryptopoly":
             return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPYOPOLY_SECRET).create_order(order, trader)
+        case "PayUp":
+            return PayUp().create_order(order)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 

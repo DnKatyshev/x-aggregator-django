@@ -570,6 +570,15 @@ class DepositAdmin(admin.ModelAdmin):
 
     qr_code_display.short_description = "QR код кошелька"
 
+    def save_model(self, request, obj, form, change):
+        """
+        При сохраненнии учитываем измененные поля и применяем действия
+        """
+        if change:
+            if form.cleaned_data['status'] == True:
+                obj.receive()
+        super().save_model(request, obj, form, change)
+
 
 @admin.register(Withdraw, site=custom_admin_site)
 class WithdrawAdmin(admin.ModelAdmin):

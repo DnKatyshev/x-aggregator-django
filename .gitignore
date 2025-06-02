@@ -258,4 +258,6 @@ logs/
 /celerybeat-schedule-shm
 /celerybeat-schedule-wal
 /staticfiles/
+/loki_data/
+/static/flow/node_modules/
 /.vscode/

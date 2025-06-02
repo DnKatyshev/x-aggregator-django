@@ -22,6 +22,8 @@ from MerchantApp.models import Merchant, MerchantContracts
 from .models import Deposit, Orders, Trader
 from .serializers import OrdersSerializer, BasicOrdersSerializer, OrderScreenshotSerializer
 from .tasks import check_deposit_task
+from .webhook import WEBHOOK_HANDLERS
+# from .models import WebhookService
 from rest_framework.decorators import api_view
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
@@ -275,7 +277,7 @@ class BasicCreateOrderView(APIView):
     )
     def post(self, request):
         data = request.data
-        print(f"Received data inside basic create order view: {data}")
+
         # Проверяем наличие необходимых полей
         required_fields = ["contract", "invid", "sum", "signature"]
         for field in required_fields:
@@ -296,10 +298,7 @@ class BasicCreateOrderView(APIView):
             f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
         if signature_calculated != data["signature"]:
-            return Response(
-                {"signature": f"Неверная сигнатура signature_calculated: {signature_calculated} data['signature']: {data['signature']}"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
@@ -463,3 +462,18 @@ class CheckOrderView(APIView):
         order_ser["country"] = order.country.code
         order_ser["stock_market"] = order.stock_market.name
         return Response(order_ser, status=status.HTTP_200_OK)
+
+
+class OrderWebhook(APIView):
+    def post(self, request, order_id, *args, **kwargs):
+        # TODO Нужна проверка валидации по валидным ip адресам 37.252.19.8, 37.252.19.40 и 37.252.19.67.
+        order = Orders.objects.filter(id=order_id).first()
+        if order is None:
+            return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST)
+        handler_class = WEBHOOK_HANDLERS.get(order.trader.title)
+        if handler_class is None:
+            return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        handler = handler_class(request.data)
+        success, message = handler.process()
+        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_400_BAD_REQUEST)
