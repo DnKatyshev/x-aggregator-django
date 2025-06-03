@@ -1,5 +1,5 @@
 # MerchantApp/views.py
-
+from django.urls import reverse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.conf import settings
 from rest_framework.views import APIView
@@ -60,11 +60,21 @@ class VerifyPaymentView(APIView):
         # 4) Сравниваем
         if signature_calculated != sig:
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
+        # 5) Если всё ок — формируем динамический redirect_url
+        #    Получаем относительный путь к корню React-флоу через reverse("merchant-main")
+        merchant_path = reverse("merchant-main")  # вернёт "/merchant/"
+        query = f"?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
+        absolute_url = request.build_absolute_uri(f"{merchant_path}{query}")
 
-        # 5) Если всё ок — редиректим браузер на React-флоу с нужными GET-параметрами
-        redirect_url = f"http://127.0.0.1:8000/merchant/?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
-        return Response({"invid": invid, "sum": sum_, "merchant_id": merchant_id, "redirect_url": redirect_url}, status=200)
-
+        return Response(
+            {
+                "invid": invid,
+                "sum": sum_,
+                "merchant_id": merchant_id,
+                "redirect_url": absolute_url,
+            },
+            status=200
+        )
 
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
