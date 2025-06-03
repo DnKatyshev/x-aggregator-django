@@ -71,7 +71,7 @@ class Cryptopoly:
             "type": "in",
             "amount": str(order.incoming_amount),
             "currency": order.direction.give_away.asset.code,
-            "notificationUrl": "https://goatx.me/api/order/receive-status/",
+            "notificationUrl": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
             "notificationToken": hashlib.sha256(token_sign.encode()).hexdigest(),
             "internalId": str(order.id),
             # "userId": "uid-1",
@@ -142,8 +142,11 @@ class Cryptopoly:
         return self._merchant_request("GET", path)
 
     # Public API Endpoints
+    def get_banks(self):
+        # TODO Тут как вариант сделать перебор ассетов фиата
+        return self.public_payment_methods()
 
-    def public_payment_methods(self, currency: str) -> dict:
+    def public_payment_methods(self, currency: str = "RUB") -> dict:
         path = f"/api/public/payment-methods/{currency}"
         return self._public_request("GET", path)
 
