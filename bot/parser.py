@@ -223,7 +223,7 @@ async def parse_message(message: types.Message):
         print("appeal already exists")
         if is_channel_post:
             return await message.reply("апеляция по этому ордеру уже существует")
-        else: 
+        else:
             return await bot.send_message(chat_id=message.chat.id, text="апеляция по этому ордеру уже существует")
 
     try:
