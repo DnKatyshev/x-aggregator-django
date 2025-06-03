@@ -9,26 +9,12 @@ from django.db import transaction
 
 logger = logging.getLogger(__name__)
 
-
-def mapping_banks():
-    trader_banks = TraderBanks.objects.filter(trader__title="PayUp")
-    payup_banks = PayUp().get_banks()
-    for payup_bank in payup_banks:
-        bank = Banks.objects.filter(code=payup_bank["name"])
-        if not bank:
-            bank = None
-        else:
-            bank = bank.first()
-        trader = Trader.objects.get(title="PayUp")
-        trader_banks.get_or_create(trader=trader, code=payup_bank["name"], defaults={"name": payup_bank["name"], "goatx_bank": bank})
-
-
 class MappingBanks:
     def __init__(self):
         self.partner_data = {
             "PayUp": PayUp().get_banks(),
             "XPayments": XPayments().get_banks(),
-            # 'Cryptopoly': Cryptopoly().get_banks(),
+            'Cryptopoly': Cryptopoly().get_banks(),
         }
 
     def mapping(self):
@@ -50,20 +36,23 @@ class MappingBanks:
                     continue
                 with transaction.atomic():
                     tb, created = TraderBanks.objects.update_or_create(
-                        trader=trader, code=code, defaults={"name": name, "code_nspk": nspk, "bik": bik, "goatx_bank": self._get_goatx_bank(code)}
+                        trader=trader, code=code, defaults={"name": name, "code_nspk": nspk, "bik": bik, "goatx_bank": self._get_goatx_bank(code, name)}
                     )
                     if created:
                         logger.info(f"Created bank {code} for trader {trader.title}")
 
-    def _get_goatx_bank(self, code):
-        return Banks.objects.filter(code=code).first()
+    def _get_goatx_bank(self, code, name):
+        bank = Banks.objects.filter(code=code).first()
+        if not bank:
+            bank = Banks.objects.filter(name=name).first()
+        return bank
 
     def _payup_mapping(self, data):
-        return (data["name"], data["name"], data.get("nspk_code"), data.get("bik_code"))
+        return (data["name"], data["name"], data.get("nspk_code"), data.get("bik"))
 
     def _xpayments_mapping(self, data):
         return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))
 
     def _cryptopoly_mapping(self, data):
-        identifiers = data.get("identifiers", {})
-        return (data["id"], data["name"], identifiers.get("nspk"), identifiers.get("bik"))
+        # data = data.get("identifiers", {})
+        return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))

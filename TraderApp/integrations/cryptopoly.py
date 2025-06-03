@@ -142,8 +142,12 @@ class Cryptopoly:
         return self._merchant_request("GET", path)
 
     # Public API Endpoints
+    def get_banks(self):
+        # Тут как вариант сделать перебор ассетов фиата
+        return self.public_payment_methods()
 
-    def public_payment_methods(self, currency: str) -> dict:
+
+    def public_payment_methods(self, currency: str = "RUB") -> dict:
         path = f"/api/public/payment-methods/{currency}"
         return self._public_request("GET", path)
 
