@@ -15,7 +15,7 @@ from django.db import transaction
 
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
-from FinanceApp.models import Deposit, Orders, Withdraw
+from FinanceApp.models import Deposit, Orders, Withdraw, BalanceOperation
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
@@ -35,6 +35,23 @@ class AppealInline(admin.TabularInline):
         elif request.user.groups.filter(name__in=[UserGroup.Groups.PLATFORM, UserGroup.Groups.MERCHANT]).exists():
             return qs.filter(user=request.user)
         return qs
+
+
+class BalanceOperationInline(admin.TabularInline):
+    model = BalanceOperation
+    extra = 0
+    readonly_fields = ("type", "user", "sum", "amount_before", "amount_after", "created_at")
+    can_delete = False
+    verbose_name = "Операции по сделке"
+    verbose_name_plural = "Операции по сделке"
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name="Мерчант").exists():
+            return qs.filter(type_in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT])
+        elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
+            return qs.filter(type__in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.FROZEN_BALANCE_REFUND, BalanceOperation.Type.TRADER_REWARD]) 
+        return qs 
 
 
 @admin.register(Orders, site=custom_admin_site)
@@ -266,7 +283,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            calc = CalcCourse.get_all_fee(
+            calc = CalcCourse().get_all_fee(
                 obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
             )
             obj.outgoing_amount = calc.get("outgoing")
@@ -286,7 +303,7 @@ class OrdersAdmin(admin.ModelAdmin):
             elif new_status == Orders.Status.CANCELED:
                 obj.canceled()
 
-    inlines = [AppealInline]
+    inlines = [AppealInline, BalanceOperationInline]
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)

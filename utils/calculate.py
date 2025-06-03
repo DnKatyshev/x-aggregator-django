@@ -116,6 +116,7 @@ class CalcCourse:
         :param agent_fee_percent:
         :return: outgoing, abs_fee, trader_fee, agent_fee, owner_fee, sm_course, sm
         """
+        print(direction)
         symbol = direction.symbol
         course_dict = SMIService().get_course(symbol=symbol, stock_market=stock_market)[0]
         if not course_dict:

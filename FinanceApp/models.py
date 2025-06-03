@@ -6,6 +6,7 @@ from MainApp.models import Countries, Directions, StockMarkets
 from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
+from UsersApp.models import UserAccounts
 
 
 class Orders(models.Model):
@@ -198,3 +199,22 @@ class Withdraw(models.Model):
     def approve(self, balance):
         self.merchant.frozen_balance -= balance
         self.merchant.save()
+
+
+class BalanceOperation(models.Model):
+    class Type(models.TextChoices):
+        MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
+        PLATFORM_FEE = ("platform_fee", "Начисление комиссии платформе")
+        FROZEN_BALANCE_WITHDRAW = ("frozen_balance_withdraw", "Списание замороженного баланса")
+        FROZEN_BALANCE_REFUND = ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке")
+        BALANCE_FREEZE = ("balance_freeze", "Заморозка баланса при старте ордера")
+        TRADER_REWARD = ("trader_reward", "начисление вознаграждения трейдера")
+        OWNER_REWARD = ("owner_reward", "начисление вознаграждения платформе")
+
+    order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="balance_operations")
+    user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="balance_operations")
+    sum = models.IntegerField(default=0)
+    amount_before = models.IntegerField(default=0)
+    amount_after = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    type = models.CharField(max_length=50, choices=Type.choices, verbose_name="Статус заявки")
