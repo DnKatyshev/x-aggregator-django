@@ -1,3 +1,5 @@
+import hashlib
+
 from AppealsApp.models import Appeal
 from django.core.exceptions import ObjectDoesNotExist
 from FinanceApp.models import Trader, Orders
@@ -25,6 +27,12 @@ class BaseWebhookHandler:
             return False, error
         return True, "processed successfully"
 
+    def _get_order(self, order_id) -> tuple[Orders or None, str or None]:
+        try:
+            return Orders.objects.filter(id=order_id).first(), None
+        except ObjectDoesNotExist:
+            return None, f"Invalid order ID: {order_id}"
+
 
 class PayupWebhookHandler(BaseWebhookHandler):
     LOOKUP_FIELD = "status"
@@ -36,12 +44,6 @@ class PayupWebhookHandler(BaseWebhookHandler):
         except ObjectDoesNotExist:
             return None, f"Invalid order ID: {order_id}"
 
-    def _get_order(self, order_id) -> Orders or None:
-        try:
-            return Orders.objects.filter(id=order_id).first(), None
-        except ObjectDoesNotExist:
-            return None, f"Invalid order ID: {order_id}"
-
     def _status_mapping(self, status):
         map = {
             "PENDING": Orders.Status.PENDING,
@@ -49,6 +51,10 @@ class PayupWebhookHandler(BaseWebhookHandler):
             "FAILED": Orders.Status.CANCELED,
         }
         return map.get(status)
+
+    def verify(self, request, order: Orders):
+        # TODO Нужна проверка валидации по валидным ip адресам 37.252.19.8, 37.252.19.40 и 37.252.19.67.
+        return True
 
     def process(self):
         data = self.data.get("data")
@@ -81,6 +87,52 @@ class PayupWebhookHandler(BaseWebhookHandler):
         return True, f"Payup: Order {order_id} updated to {status}"
 
 
+class CryptopolyWebhookHandler(BaseWebhookHandler):
+    LOOKUP_FIELD = "status"
+
+    def _status_mapping(self, status):
+        map = {
+            "new": None,
+            "transfer_waiting": Orders.Status.PENDING,
+            "transfer_confirmed": None,
+            "completed": Orders.Status.COMPLETED,
+            "canceled": Orders.Status.CANCELED,
+            "dispute": Orders.Status.DISPUTE,
+        }
+        return map.get(status)
+
+    def verify(self, request, order: Orders):
+        headers = request.headers
+        notification_token = headers.get("X-Notification-Token")
+        token_sign = f"{order.incoming_amount}:{order.id}:{order.trader.user_account.api_key}"
+        control_hash = hashlib.sha256(token_sign.encode()).hexdigest()
+        if notification_token != control_hash:
+            return False
+        return True
+
+    def process(self):
+        invoice = self.data.get("invoice")
+        print(invoice)
+        deal = invoice.get("deal")
+        order_id = deal.get("id")
+        if order_id is None:
+            return False, "Missing order ID"
+        order, error = self._get_order(order_id)
+        if order is None:
+            return False, error or f"Order {order_id} not found"
+        match status := self._status_mapping(deal.get("status")):
+            case Orders.Status.COMPLETED:
+                order.completed()
+            case Orders.Status.CANCELED:
+                order.canceled()
+            case Orders.Status.DISPUTE:
+                order.dispute()
+            case _:
+                return False, f"Invalid status: {status}"
+        return True, f"Cryptopoly: Order {order_id} updated to {status}"
+
+
 WEBHOOK_HANDLERS = {
     "PayUp": PayupWebhookHandler,
+    "Cryptopoly": CryptopolyWebhookHandler,
 }

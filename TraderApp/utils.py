@@ -9,12 +9,13 @@ from django.db import transaction
 
 logger = logging.getLogger(__name__)
 
+
 class MappingBanks:
     def __init__(self):
         self.partner_data = {
             "PayUp": PayUp().get_banks(),
             "XPayments": XPayments().get_banks(),
-            'Cryptopoly': Cryptopoly().get_banks(),
+            "Cryptopoly": Cryptopoly().get_banks(),
         }
 
     def mapping(self):
@@ -35,8 +36,10 @@ class MappingBanks:
                     logger.error(f"Missing field in {trader.title} data: {e}")
                     continue
                 with transaction.atomic():
-                    tb, created = TraderBanks.objects.update_or_create(
-                        trader=trader, code=code, defaults={"name": name, "code_nspk": nspk, "bik": bik, "goatx_bank": self._get_goatx_bank(code, name)}
+                    tb, created = TraderBanks.objects.get_or_create(
+                        trader=trader,
+                        code=code,
+                        defaults={"name": name, "code_nspk": nspk, "bik": bik, "goatx_bank": self._get_goatx_bank(code, name)},
                     )
                     if created:
                         logger.info(f"Created bank {code} for trader {trader.title}")
