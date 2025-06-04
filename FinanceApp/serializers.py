@@ -162,12 +162,12 @@ async def query_trader_requisites(tasks):
             )
         responses = await asyncio.gather(*coros, return_exceptions=True)
         for t, resp in zip(tasks, responses, strict=False):
-            # здесь можно фиксировать эксепшены
-            print(t["range_id"], resp)
             if isinstance(resp, Exception) or resp is None:
                 results.append((t["range_id"], None))
+                logger.warning(f"Отправлено платежке/провайдеру: {t}\n Ответ: {resp}")
             else:
                 results.append((t["range_id"], resp))
+                logger.info(f"Получен ответ: {resp}")
     return results
 
 
