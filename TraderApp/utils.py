@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class MappingBanks:
     def __init__(self):
         self.partner_data = {
-            "PayUp": PayUp().get_banks(),
+            # "PayUp": PayUp().get_banks(),
             "XPayments": XPayments().get_banks(),
             "Cryptopoly": Cryptopoly().get_banks(),
         }
