@@ -268,7 +268,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            calc = CalcCourse.get_all_fee(
+            calc = CalcCourse().get_all_fee(
                 obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
             )
             obj.outgoing_amount = calc.get("outgoing")
