@@ -458,6 +458,8 @@ class OrderWebhook(APIView):
 
         handler = handler_class(request.data)
         if not handler.verify(request, order):
-            return Response({"error": "Not verified"}, status=status.HTTP_400_BAD_REQUEST)
+            logger.warning(f"Error not verified {order}")
+            return Response({"error": "Not verified"}, status=status.HTTP_401_UNAUTHORIZED)
         success, message = handler.process()
-        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_400_BAD_REQUEST)
+        logger.warning(f"Error change order status: {success} {message}")
+        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_404_NOT_FOUND)
