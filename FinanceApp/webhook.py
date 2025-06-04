@@ -114,7 +114,7 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
         invoice = self.data.get("invoice")
         print(invoice)
         deal = invoice.get("deal")
-        order_id = deal.get("id")
+        order_id = invoice.get("internalId")
         if order_id is None:
             return False, "Missing order ID"
         order, error = self._get_order(order_id)
