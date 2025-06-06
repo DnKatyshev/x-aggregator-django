@@ -112,7 +112,6 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
 
     def process(self):
         invoice = self.data.get("invoice")
-        print(invoice)
         deal = invoice.get("deal")
         order_id = invoice.get("internalId")
         if order_id is None:

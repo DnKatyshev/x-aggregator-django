@@ -218,12 +218,12 @@ class CreateOrderView(APIView):
             # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
             data_ser["currency"] = x.requisite.currency.code
             data_ser["sum"] = x.incoming_amount
-            data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
+            # data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
             data_ser["account_transfer"] = x.direction.give_away.code == "ACCOUNTRUB"
             data_ser["trans_gov"] = x.country.code != "RUS"
             data_ser["trans_gov_country"] = None if x.country.code == "RUS" else x.country.code
-            data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
+            # data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
