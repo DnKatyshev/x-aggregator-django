@@ -40,9 +40,6 @@ INSTALLED_APPS = [
     "metrics",
 ]
 
-VITE_APP_DIR = BASE_DIR / "static" / "flow"
-VITE_STATIC_URL = "/static/flow/dist/"
-
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -148,6 +145,10 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "static"),
 ]
+
+VITE_APP_DIR = BASE_DIR / "static" / "flow"
+VITE_STATIC_URL = "/static/flow/dist/"
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
