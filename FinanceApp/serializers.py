@@ -14,7 +14,7 @@ from MerchantApp.models import MerchantContracts
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.xpayments import XPayments
-from config.settings import CRYPYOPOLY_SECRET
+from config.settings import CRYPTOPOLY_SECRET
 from TraderApp.models import Trader, TraderContractRange, TraderDetails, TraderBanks
 from utils.calculate import CalcCourse
 
@@ -289,7 +289,7 @@ def gen_payload(trader: Trader, order: Orders):
         case "XPayments":
             return {}, XPayments().create_order(order)
         case "Cryptopoly":
-            return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPYOPOLY_SECRET).create_order(order, trader)
+            return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPTOPOLY_SECRET).create_order(order, trader)
         case "PayUp":
             return PayUp().create_order(order)
         case _:

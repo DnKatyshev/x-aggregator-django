@@ -9,6 +9,8 @@ from django.utils import timezone
 
 from AppealsApp.models import Appeal, File
 from TraderApp.integrations.xpayments import XPayments
+from TraderApp.integrations.cryptopoly import Cryptopoly
+from curlify2 import Curlify
 
 logger = logging.getLogger(__name__)
 
@@ -25,21 +27,6 @@ class IntegrationService(ABC):
     @abstractmethod
     def create_appeal(self, appeal: Appeal, order) -> bool:
         """Create an appeal in the external service."""
-        pass
-
-    @abstractmethod
-    def cancel_appeal(self, appeal: Appeal) -> bool:
-        """Cancel an appeal in the external service."""
-        pass
-
-    @abstractmethod
-    def upload_images(self, appeal: Appeal, order_id: str, start: timezone.datetime) -> None:
-        """Upload images related to an appeal."""
-        pass
-
-    @abstractmethod
-    def get_order_id(self, order) -> Optional[str]:
-        """Retrieve the external order ID."""
         pass
 
     @classmethod
@@ -151,4 +138,78 @@ class XPaymentsIntegration(IntegrationService):
         return httpx.put(url, headers=headers)
 
 
+class CryptopolyIntegrations(IntegrationService):
+    """Handles integrations with Cryptopoly payment service."""
+
+    def __init__(self, merchant):
+        super().__init__(merchant)
+        self.cryptopoly_creds = Cryptopoly()
+        self.base_url = "https://api.cryptopoly.vip/api/merchant"
+
+    def create_appeal(self, appeal: Appeal, order) -> bool:
+        """Create an appeal for a disputed order."""
+        start = timezone.now()
+        appeal_request = self._create_appeal_request(appeal)
+        if appeal_request.status_code == 200:
+            self.logger.info("Cryptopoly appeal successfully created", extra={"start_time": start})
+            return True
+        else:
+            self.logger.warning(
+                f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}",
+                extra={"start_time": start}
+            )
+            return False
+
+    def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
+        """Prepare and send an appeal request to Cryptopoly API."""
+        order = appeal.order
+        url = f"{self.base_url}/invoices/{str(order.invid)}/dispute"
+        payload = self._build_appeal_payload(appeal, order)
+        appeal_files = self._prepare_appeal_files(appeal)
+        headers = {
+            "X-Signature": self.cryptopoly_creds._sign("POST", url, ""),
+            "x-Identity": self.cryptopoly_creds.api_key,
+        }
+        files = {
+            "dealId": (None, payload["dealId"]),
+            "disputeReason": (None, payload["disputeReason"]),
+        }
+
+        if "disputeReasonData" in payload:
+            for k, v in payload["disputeReasonData"].items():
+                files[f"disputeReasonData[{k}]"] = (None, v)
+        files.update(appeal_files)
+        request = httpx.post(url, headers=headers, files=files)
+        print(Curlify(request.request).to_curl())
+        return request
+
+    def _build_appeal_payload(self, appeal: Appeal, order) -> dict:
+        """Construct the payload for the appeal request."""
+        payload = {"dealId": str(order.invid)}
+
+        if appeal.sum != order.incoming_amount:
+            payload["disputeReason"] = "invalid_sum"
+            payload["disputeReasonData"] = {"amount": str(appeal.sum)}
+        elif appeal.is_repeat_payment:
+            payload["disputeReason"] = "invalid_requisites"
+        else:
+            payload["disputeReason"] = "unknown"
+
+        return payload
+
+    def _prepare_appeal_files(self, appeal: Appeal) -> dict:
+        """Prepare file attachments for the appeal if they exist."""
+        files = {}
+        appeal_file = File.objects.filter(order=appeal.order).last()
+
+        if appeal_file and appeal_file.file:
+            try:
+                file_handle = open(appeal_file.file.path, 'rb')
+                files['file'] = (appeal_file.file.name, file_handle)
+            except Exception:
+                pass
+        return files
+
+
 XPaymentsIntegration.register("x-payments")
+CryptopolyIntegrations.register("cryptopoly")

@@ -34,18 +34,31 @@ def send_callback(sender, instance: Appeal, created: bool, **kwargs):
     if order is None or not order.merchant or not order.merchant.callback_appeal:
         return
 
-    service_name = get_service_name(order.merchant.callback_appeal)
-    integration_class = INTEGRATION_REGISTRY.get(service_name)
-    if not integration_class:
-        logger.warning(f"No integration found for service: {service_name}", extra={"start_time": start})
+    merchant_service_name = get_service_name(order.merchant.callback_appeal)
+    merchant_integration_class = INTEGRATION_REGISTRY.get(merchant_service_name)
+    if not merchant_integration_class:
+        logger.warning(f"No integration found for service: {merchant_service_name}", extra={"start_time": start})
         return
 
-    integration = integration_class(order.merchant)
+    merchant_integration = merchant_integration_class(order.merchant)
 
     if created:
-        integration.create_appeal(instance, order)
+        merchant_integration.create_appeal(instance, order)
     elif instance.status == Appeal.Status.CANCELLED:
-        integration.cancel_appeal(instance)
+        merchant_integration.cancel_appeal(instance)
+
+    ps_service_name = get_service_name(order.trader.callback_appeal)
+    ps_integration_class = INTEGRATION_REGISTRY.get(ps_service_name)
+    if not ps_integration_class:
+        logger.warning(f"No integration found for service: {ps_service_name}", extra={"start_time": start})
+        return
+
+    ps_integration = ps_integration_class(order.merchant)
+
+    if created:
+        ps_integration.create_appeal(instance, order)
+    elif instance.status == Appeal.Status.CANCELLED:
+        ps_integration.cancel_appeal(instance)
 
     # if order.trader and order.trader.callback_appeal:
     #     requests.post(order.trader.callback_appeal, data=data)
