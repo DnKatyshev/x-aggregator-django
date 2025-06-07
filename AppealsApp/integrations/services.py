@@ -10,7 +10,6 @@ from django.utils import timezone
 from AppealsApp.models import Appeal, File
 from TraderApp.integrations.xpayments import XPayments
 from TraderApp.integrations.cryptopoly import Cryptopoly
-from curlify2 import Curlify
 
 logger = logging.getLogger(__name__)
 
@@ -179,9 +178,7 @@ class CryptopolyIntegrations(IntegrationService):
             for k, v in payload["disputeReasonData"].items():
                 files[f"disputeReasonData[{k}]"] = (None, v)
         files.update(appeal_files)
-        request = httpx.post(url, headers=headers, files=files)
-        print(Curlify(request.request).to_curl())
-        return request
+        return httpx.post(url, headers=headers, files=files)
 
     def _build_appeal_payload(self, appeal: Appeal, order) -> dict:
         """Construct the payload for the appeal request."""
