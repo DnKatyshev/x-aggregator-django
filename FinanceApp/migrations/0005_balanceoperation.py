@@ -6,24 +6,41 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0004_alter_deposit_options_alter_deposit_trader_and_more'),
+        ("FinanceApp", "0004_alter_deposit_options_alter_deposit_trader_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='BalanceOperation',
+            name="BalanceOperation",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('sum', models.IntegerField(default=0)),
-                ('amount_before', models.IntegerField(default=0)),
-                ('amount_after', models.IntegerField(default=0)),
-                ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Дата создания')),
-                ('type', models.CharField(choices=[('merchant_deposit', 'Зачисление средств мерчанту'), ('platform_fee', 'Начисление комиссии платформе'), ('frozen_balance_withdraw', 'Списание замороженного баланса'), ('frozen_balance_refund', 'Зачисление средств замороженых обратно трейдеру по сделке'), ('balance_freeze', 'Заморозка баланса при старте ордера'), ('trader_reward', 'начисление вознаграждения трейдера'), ('owner_reward', 'начисление вознаграждения платформе')], max_length=50, verbose_name='Статус заявки')),
-                ('order', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='balance_operations', to='FinanceApp.orders')),
-                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='balance_operations', to=settings.AUTH_USER_MODEL)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("sum", models.IntegerField(default=0)),
+                ("amount_before", models.IntegerField(default=0)),
+                ("amount_after", models.IntegerField(default=0)),
+                ("created_at", models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")),
+                (
+                    "type",
+                    models.CharField(
+                        choices=[
+                            ("merchant_deposit", "Зачисление средств мерчанту"),
+                            ("platform_fee", "Начисление комиссии платформе"),
+                            ("frozen_balance_withdraw", "Списание замороженного баланса"),
+                            ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке"),
+                            ("balance_freeze", "Заморозка баланса при старте ордера"),
+                            ("trader_reward", "начисление вознаграждения трейдера"),
+                            ("owner_reward", "начисление вознаграждения платформе"),
+                        ],
+                        max_length=50,
+                        verbose_name="Статус заявки",
+                    ),
+                ),
+                ("order", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="balance_operations", to="FinanceApp.orders")),
+                (
+                    "user",
+                    models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="balance_operations", to=settings.AUTH_USER_MODEL),
+                ),
             ],
         ),
     ]
