@@ -118,11 +118,15 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
         if order_id is None:
             return False, "Missing order ID"
         order, error = self._get_order(order_id)
+        appeal = Appeal.objects.filter(order=order).last()
         if order is None:
             return False, error or f"Order {order_id} not found"
         match status := self._status_mapping(deal.get("status")):
             case Orders.Status.COMPLETED:
                 order.completed()
+                if appeal:
+                    appeal.status = Appeal.Status.APPROVED
+                    appeal.save()
             case Orders.Status.CANCELED:
                 order.canceled()
             case Orders.Status.DISPUTE:
