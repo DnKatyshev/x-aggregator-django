@@ -49,10 +49,7 @@ class XPaymentsIntegration(IntegrationService):
         if check_request.status_code == 200:
             return check_request.json()["id"]
         else:
-            self.logger.warning(
-                f"Error fetching order_id from X-Payments: {check_request.json()}",
-                extra={"start_time": start}
-            )
+            self.logger.warning(f"Error fetching order_id from X-Payments: {check_request.json()}", extra={"start_time": start})
             return None
 
     def create_appeal(self, appeal: Appeal, order) -> bool:
@@ -72,15 +69,9 @@ class XPaymentsIntegration(IntegrationService):
             self.logger.info("Successfully created appeal in X-Payments", extra={"start_time": start})
             return True
         elif appeal_request.status_code == 406:
-            self.logger.warning(
-                f"Appeal already exists in X-Payments: {appeal_request.json()}",
-                extra={"start_time": start}
-            )
+            self.logger.warning(f"Appeal already exists in X-Payments: {appeal_request.json()}", extra={"start_time": start})
         else:
-            self.logger.warning(
-                f"Error creating appeal in X-Payments: {appeal_request.json()}",
-                extra={"start_time": start}
-            )
+            self.logger.warning(f"Error creating appeal in X-Payments: {appeal_request.json()}", extra={"start_time": start})
         return False
 
     def cancel_appeal(self, appeal: Appeal) -> bool:
@@ -92,10 +83,7 @@ class XPaymentsIntegration(IntegrationService):
             self.logger.info("Successfully cancelled appeal in X-Payments", extra={"start_time": start})
             return True
         else:
-            self.logger.warning(
-                f"Error cancelling appeal in X-Payments: {cancel_request.json()}",
-                extra={"start_time": start}
-            )
+            self.logger.warning(f"Error cancelling appeal in X-Payments: {cancel_request.json()}", extra={"start_time": start})
             return False
 
     def upload_images(self, appeal: Appeal, order_id: str, start: timezone.datetime) -> None:
@@ -107,18 +95,12 @@ class XPaymentsIntegration(IntegrationService):
 
             with open(image_path, "rb") as f:
                 files = {"file": f}
-                upload_request = httpx.post(
-                    f"https://api.x-payments.me/api/upload-client-receipt/{order_id}",
-                    files=files
-                )
+                upload_request = httpx.post(f"https://api.x-payments.me/api/upload-client-receipt/{order_id}", files=files)
                 if upload_request.status_code == 201:
                     appeal_file.upload_url = f"https://api.x-payments.me{upload_request.json()['receipt']['path']}"
                     appeal_file.save()
                 else:
-                    self.logger.warning(
-                        f"Error uploading image to X-Payments: {upload_request.json()}",
-                        extra={"start_time": start}
-                    )
+                    self.logger.warning(f"Error uploading image to X-Payments: {upload_request.json()}", extra={"start_time": start})
 
     def _xp_checkstatus_request(self, merchant_id: str, invid: str, signature: str) -> httpx.Response:
         url = "https://api.x-payments.me/api/orders/check-status"
@@ -154,8 +136,7 @@ class CryptopolyIntegrations(IntegrationService):
             return True
         else:
             self.logger.warning(
-                f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}",
-                extra={"start_time": start}
+                f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}", extra={"start_time": start}
             )
             return False
 
@@ -201,8 +182,8 @@ class CryptopolyIntegrations(IntegrationService):
 
         if appeal_file and appeal_file.file:
             try:
-                file_handle = open(appeal_file.file.path, 'rb')
-                files['file'] = (appeal_file.file.name, file_handle)
+                file_handle = open(appeal_file.file.path, "rb")
+                files["file"] = (appeal_file.file.name, file_handle)
             except Exception:
                 pass
         return files

@@ -48,10 +48,19 @@ class BalanceOperationInline(admin.TabularInline):
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name="Мерчант").exists():
-            return qs.filter(type_in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT])
+            return qs.filter(
+                type_in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT]
+            )
         elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
-            return qs.filter(type__in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.FROZEN_BALANCE_REFUND, BalanceOperation.Type.TRADER_REWARD]) 
-        return qs 
+            return qs.filter(
+                type__in=[
+                    BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
+                    BalanceOperation.Type.BALANCE_FREEZE,
+                    BalanceOperation.Type.FROZEN_BALANCE_REFUND,
+                    BalanceOperation.Type.TRADER_REWARD,
+                ]
+            )
+        return qs
 
 
 @admin.register(Orders, site=custom_admin_site)
