@@ -7,6 +7,7 @@ from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
+from django.db import transaction
 
 
 class Orders(models.Model):
@@ -91,18 +92,19 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             return
-        self.status = self.Status.COMPLETED
-        self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.trader.reward += self.commission_trader
-        self.trader.save()
-        self.merchant.balance += self.outgoing_amount
-        self.merchant.save()
-        # self.agant.reward += self.commission_agent
-        # self.agant.save()
-        if owner := Owner.objects.filter().first():
-            owner.balance += self.commission_owner
-            owner.save()
+        with transaction.atomic():
+            self.status = self.Status.COMPLETED
+            self.save()
+            self.trader.frozen_balance -= self.outgoing_amount + self.commission
+            self.trader.reward += self.commission_trader
+            self.trader.save()
+            self.merchant.balance += self.outgoing_amount
+            self.merchant.save()
+            # self.agant.reward += self.commission_agent
+            # self.agant.save()
+            if owner := Owner.objects.filter().first():
+                owner.balance += self.commission_owner
+                owner.save()
 
     def canceled(self):
         """
@@ -111,11 +113,12 @@ class Orders(models.Model):
         """
         if self.status == self.Status.CANCELED:
             return
-        self.status = self.Status.CANCELED
-        self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.trader.balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        with transaction.atomic():
+            self.status = self.Status.CANCELED
+            self.save()
+            self.trader.frozen_balance -= self.outgoing_amount + self.commission
+            self.trader.balance += self.outgoing_amount + self.commission
+            self.trader.save()
 
     def pending(self):
         """
@@ -124,11 +127,12 @@ class Orders(models.Model):
         """
         if self.status == self.Status.PENDING:
             return
-        self.status = self.Status.PENDING
-        self.save()
-        self.trader.balance -= self.outgoing_amount + self.commission
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        with transaction.atomic():
+            self.status = self.Status.PENDING
+            self.save()
+            self.trader.balance -= self.outgoing_amount + self.commission
+            self.trader.frozen_balance += self.outgoing_amount + self.commission
+            self.trader.save()
 
     def dispute(self):
         """
@@ -137,11 +141,12 @@ class Orders(models.Model):
         """
         if self.status == self.Status.DISPUTE:
             return
-        self.status = self.Status.DISPUTE
-        self.save()
-        self.trader.balance -= self.outgoing_amount + self.commission
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        with transaction.atomic():
+            self.status = self.Status.DISPUTE
+            self.save()
+            self.trader.balance -= self.outgoing_amount + self.commission
+            self.trader.frozen_balance += self.outgoing_amount + self.commission
+            self.trader.save()
 
     def save(self, *args, **kwargs):
         if not self.og_amount:
