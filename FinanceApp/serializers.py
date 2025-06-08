@@ -164,7 +164,6 @@ async def query_trader_requisites(tasks):
             )
         responses = await asyncio.gather(*coros, return_exceptions=True)
         for t, resp in zip(tasks, responses, strict=False):
-            print(t, resp)
             if isinstance(resp, Exception) or resp is None:
                 results.append((t["range_id"], None))
                 logger.warning(f"Отправлено платежке/провайдеру: {t}\n Ответ: {resp}")
@@ -224,7 +223,6 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
             bank_requisite = tb.goatx_bank.code
-            option_requisite = deals_data.get("paymentOption", None)
         elif order_data := data.get("order"):  # TODO временное решение только по PayUp
             requisite_data = order_data.get("requisite")
             card = requisite_data.get("value") or None if "CARD" == requisite_data.get("payment_method") else None
@@ -253,8 +251,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 continue
             else:
                 if not tb.goatx_bank:
-                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком",
-                                       extra={"start_time": start})
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                     continue
             bank_requisite = tb.goatx_bank.code
         else:
@@ -355,12 +352,16 @@ class BasicOrdersSerializer(serializers.Serializer):
                 extra={"start_time": start, "merchant": merchant_contract.merchant.id},
             )
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
-        ranges = TraderContractRange.objects.select_related("contract__trader").filter(
-            contract__direction=merchant_contract.direction,
-            min_limit__lte=incoming_amount,
-            max_limit__gte=incoming_amount,
-            contract__trader__is_active=True,
-        ).order_by("fee")
+        ranges = (
+            TraderContractRange.objects.select_related("contract__trader")
+            .filter(
+                contract__direction=merchant_contract.direction,
+                min_limit__lte=incoming_amount,
+                max_limit__gte=incoming_amount,
+                contract__trader__is_active=True,
+            )
+            .order_by("fee")
+        )
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных платежек по лимитам, попробуйте с другой суммой", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")

@@ -180,11 +180,13 @@ class CryptopolyDataMap:
 
     def id(self) -> str:
         return self.raw.get("internalId", "").strip()
-#
+
+    #
     def payment_method(self) -> str:
         deals = self.raw.get("deals")
         return self.PAYMENT_METHOD_MAPPING.get(deals.get("paymentOption").strip(), "") if deals else ""
-#
+
+    #
     def status(self) -> str:
         deals = self.raw.get("deals")
         return self.STATUS_MAPPING.get(deals.get("status").strip(), "") if deals else ""
@@ -201,6 +203,8 @@ class CryptopolyDataMap:
         deals = self.raw.get("deals")
         trader_bank = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("bank") else []
         return trader_bank.goatx_bank.code if trader_bank else ""
+
+
 #
 #     def requisite_card(self) -> str:
 #         return self.raw.get("bank_details", "").strip() if self.payment_method() == "card" else ""

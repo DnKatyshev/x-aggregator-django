@@ -17,6 +17,7 @@ class Sweets:
         print(response.text)
         print(response.headers)
         return response.json()
+
     #
     def _gen_header_and_payload(self, payload=None, body_schema: str = "application/json"):
         if payload is None:
@@ -30,7 +31,7 @@ class Sweets:
     def create_order(self, order: Orders):
         payload = {
             "amount": order.incoming_amount,
-            "type_pay": "c2c",   # sbp / c2c
+            "type_pay": "c2c",  # sbp / c2c
             "deal_id": str(order.id),
             "client_id": str(order.merchant.id),
         }
@@ -45,6 +46,7 @@ class Sweets:
     #         "client_id": "djksnfb3lk3489347",
     #     }
     #     return self._request(uri, payload=payload)
+
 
 class SweetsDataMap:
     STATUS_MAPPING = {

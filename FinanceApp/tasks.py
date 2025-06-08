@@ -123,6 +123,7 @@ def send_order_task(url, data):
     else:
         logger.info(f"Callback successfully sent to {url}")
 
+
 def run_check_status(order: Orders, url=None):
     if not url:
         return
@@ -130,10 +131,7 @@ def run_check_status(order: Orders, url=None):
     if PeriodicTask.objects.filter(name=task_name).exists():
         return
 
-    schedule, _ = IntervalSchedule.objects.get_or_create(
-        every=60,
-        period=IntervalSchedule.SECONDS
-    )
+    schedule, _ = IntervalSchedule.objects.get_or_create(every=60, period=IntervalSchedule.SECONDS)
 
     PeriodicTask.objects.create(
         name=task_name,
