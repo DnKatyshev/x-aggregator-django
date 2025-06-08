@@ -15,7 +15,7 @@ from MerchantApp.models import MerchantContracts
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.xpayments import XPayments
-from config.settings import CRYPYOPOLY_SECRET
+from config.settings import CRYPTOPOLY_SECRET
 from TraderApp.models import Trader, TraderContractRange, TraderDetails, TraderBanks
 from utils.calculate import CalcCourse
 
@@ -163,11 +163,12 @@ async def query_trader_requisites(tasks):
             )
         responses = await asyncio.gather(*coros, return_exceptions=True)
         for t, resp in zip(tasks, responses, strict=False):
-            # здесь можно фиксировать эксепшены
             if isinstance(resp, Exception) or resp is None:
                 results.append((t["range_id"], None))
+                logger.warning(f"Отправлено платежке/провайдеру: {t}\n Ответ: {resp}")
             else:
                 results.append((t["range_id"], resp))
+                logger.info(f"Получен ответ: {resp}")
     return results
 
 
@@ -198,15 +199,27 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             account = card_data.get("account_number") or None
             bank_id_code = card_data.get("bank_id_code") or None
             fio = card_data.get("fio") or None
-            bank_requisite = data.get("bank")
+            tb = TraderBanks.objects.filter(trader__title="XPayments", code=data.get("bank")).first()
+            if not tb and not tb.goatx_bank:
+                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                continue
+            bank_requisite = tb.goatx_bank.code
         elif deals_data := data.get("deals"):  # TODO временное решение только по Cryptopoly
-            card = deals_data.get("requisites").get("requisites") or None if "TO_CARD" == data.get("paymentOption") else None
-            phone = deals_data.get("requisites").get("requisites") or None if "SBP" == data.get("paymentOption") else None
-            account = deals_data.get("account_number") or None
-            bank_id_code = deals_data.get("bank_id_code") or None
+            if not deals_data:
+                txn_logger.warning(f"Requisite not found", extra={"start_time": start})
+                continue
+            deals_data = deals_data[0]
+            card = deals_data.get("requisites").get("requisites") if "TO_CARD" == deals_data.get("paymentOption") else None
+            phone = deals_data.get("requisites").get("requisites") if "SBP" == deals_data.get("paymentOption") else None
+            account = deals_data.get("account_number", None) or None
+            bank_id_code = deals_data.get("bank_id_code", None) or None
             fio = deals_data.get("requisites").get("holder") or None
-            bank_requisite = deals_data.get("paymentMethod")
-            option_requisite = deals_data.get("paymentOption")
+            tb = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals_data.get("paymentMethod")).first()
+            if not tb and not tb.goatx_bank:
+                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                continue
+            bank_requisite = tb.goatx_bank.code
+            option_requisite = deals_data.get("paymentOption", None)
         elif order_data := data.get("order"):  # TODO временное решение только по PayUp
             requisite_data = order_data.get("requisite")
             card = requisite_data.get("value") or None if "CARD" == requisite_data.get("payment_method") else None
@@ -215,7 +228,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             bank_id_code = requisite_data.get("bank_id_code") or None
             fio = requisite_data.get("holder") or None
             tb = TraderBanks.objects.filter(trader__title="PayUp", code=requisite_data.get("bank").get("name")).first()
-            if not tb:
+            if not tb and not tb.goatx_bank:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
             bank_requisite = tb.goatx_bank.code
@@ -231,11 +244,17 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         tc = current_range.contract
         if not tc.trader.is_active:
             continue
-
-        logger.info(f"[get_best_requisite] Ищем валюту: asset={tc.direction.give_away.asset}, банк={bank_requisite}")
-
-        currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)
-        existing = TraderDetails.objects.filter(trader=tc.trader, currency=currency).filter(Q(card_number=card) | Q(phone_number=phone)).first()
+        try:
+            currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)
+        except Exception as e:
+            txn_logger.warning(f"Currencies not found: asset {tc.direction.give_away.asset}, bank {bank_requisite}", extra={"start_time": start})
+            continue
+        conditions = Q()
+        if card:
+            conditions |= Q(card_number=card)
+        if phone:
+            conditions |= Q(phone_number=phone)
+        existing = TraderDetails.objects.filter(trader=tc.trader, currency=currency).filter(conditions).first() if conditions else None
         if existing:
             if not existing.is_details_active:
                 continue
@@ -271,7 +290,7 @@ def gen_payload(trader: Trader, order: Orders):
         case "XPayments":
             return {}, XPayments().create_order(order)
         case "Cryptopoly":
-            return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPYOPOLY_SECRET).create_order(order, trader)
+            return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPTOPOLY_SECRET).create_order(order, trader)
         case "PayUp":
             return PayUp().create_order(order)
         case _:

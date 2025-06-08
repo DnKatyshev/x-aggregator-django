@@ -467,7 +467,6 @@ class CheckOrderView(APIView):
 
 class OrderWebhook(APIView):
     def post(self, request, order_id, *args, **kwargs):
-        # TODO Нужна проверка валидации по валидным ip адресам 37.252.19.8, 37.252.19.40 и 37.252.19.67.
         order = Orders.objects.filter(id=order_id).first()
         if order is None:
             return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST)
@@ -476,5 +475,9 @@ class OrderWebhook(APIView):
             return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)
 
         handler = handler_class(request.data)
+        if not handler.verify(request, order):
+            logger.warning(f"Error not verified {order}")
+            return Response({"error": "Not verified"}, status=status.HTTP_401_UNAUTHORIZED)
         success, message = handler.process()
-        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_400_BAD_REQUEST)
+        logger.warning(f"Error change order status: {success} {message}")
+        return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_404_NOT_FOUND)

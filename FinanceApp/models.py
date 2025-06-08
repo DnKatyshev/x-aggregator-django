@@ -6,6 +6,8 @@ from MainApp.models import Countries, Directions, StockMarkets
 from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
+from UsersApp.models import UserAccounts
+from django.db import transaction
 import os
 from functools import partial
 
@@ -108,51 +110,63 @@ class Orders(models.Model):
         Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
-        self.status = self.Status.COMPLETED
-        self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.trader.reward += self.commission_trader
-        self.trader.save()
-        self.merchant.balance += self.outgoing_amount
-        self.merchant.save()
-        # self.agant.reward += self.commission_agent
-        # self.agant.save()
-        if owner := Owner.objects.filter().first():
-            owner.balance += self.commission_owner
-            owner.save()
+        if self.status == self.Status.COMPLETED:
+            return
+        with transaction.atomic():
+            self.status = self.Status.COMPLETED
+            self.save()
+            self.trader.frozen_balance -= self.outgoing_amount + self.commission
+            self.trader.reward += self.commission_trader
+            self.trader.save()
+            self.merchant.balance += self.outgoing_amount
+            self.merchant.save()
+            # self.agant.reward += self.commission_agent
+            # self.agant.save()
+            if owner := Owner.objects.filter().first():
+                owner.balance += self.commission_owner
+                owner.save()
 
     def canceled(self):
         """
         Зачисление средств замороженых обратно трейдеру по сделке
         :return:
         """
-        self.status = self.Status.CANCELED
-        self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.trader.balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        if self.status == self.Status.CANCELED:
+            return
+        with transaction.atomic():
+            self.status = self.Status.CANCELED
+            self.save()
+            self.trader.frozen_balance -= self.outgoing_amount + self.commission
+            self.trader.balance += self.outgoing_amount + self.commission
+            self.trader.save()
 
     def pending(self):
         """
         Заморозка средств платежки по сделке
         :return:
         """
-        self.status = self.Status.PENDING
-        self.save()
-        self.trader.balance -= self.outgoing_amount + self.commission
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        if self.status == self.Status.PENDING:
+            return
+        with transaction.atomic():
+            self.status = self.Status.PENDING
+            self.save()
+            self.trader.balance -= self.outgoing_amount + self.commission
+            self.trader.frozen_balance += self.outgoing_amount + self.commission
+            self.trader.save()
 
     def dispute(self):
         """
         Заморозка средств платежки при споре
         :return:
         """
-        self.status = self.Status.DISPUTE
-        self.save()
-        self.trader.balance -= self.outgoing_amount + self.commission
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        if self.status == self.Status.DISPUTE:
+            return
+        with transaction.atomic():
+            self.status = self.Status.DISPUTE
+            self.save()
+            self.trader.balance -= self.outgoing_amount + self.commission
+            self.trader.frozen_balance += self.outgoing_amount + self.commission
+            self.trader.save()
 
     def save(self, *args, **kwargs):
         if not self.og_amount:
@@ -218,3 +232,22 @@ class Withdraw(models.Model):
     def approve(self, balance):
         self.merchant.frozen_balance -= balance
         self.merchant.save()
+
+
+class BalanceOperation(models.Model):
+    class Type(models.TextChoices):
+        MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
+        PLATFORM_FEE = ("platform_fee", "Начисление комиссии платформе")
+        FROZEN_BALANCE_WITHDRAW = ("frozen_balance_withdraw", "Списание замороженного баланса")
+        FROZEN_BALANCE_REFUND = ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке")
+        BALANCE_FREEZE = ("balance_freeze", "Заморозка баланса при старте ордера")
+        TRADER_REWARD = ("trader_reward", "начисление вознаграждения трейдера")
+        OWNER_REWARD = ("owner_reward", "начисление вознаграждения платформе")
+
+    order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="balance_operations")
+    user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="balance_operations")
+    sum = models.IntegerField(default=0)
+    amount_before = models.IntegerField(default=0)
+    amount_after = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    type = models.CharField(max_length=50, choices=Type.choices, verbose_name="Статус заявки")

@@ -7,7 +7,7 @@ import httpx
 from urllib.parse import urljoin
 from FinanceApp.models import Orders
 from TraderApp.models import Trader
-from config.settings import CRYPYOPOLY_SECRET, CRYPTOPOLY_API_KEY
+from config.settings import CRYPTOPOLY_SECRET, CRYPTOPOLY_API_KEY
 
 
 class Cryptopoly:
@@ -19,7 +19,7 @@ class Cryptopoly:
     :param base_url: Базовый домен API
     """
 
-    def __init__(self, api_key: str = CRYPTOPOLY_API_KEY, api_secret: str = CRYPYOPOLY_SECRET, base_url: str = "https://api.cryptopoly.vip"):
+    def __init__(self, api_key: str = CRYPTOPOLY_API_KEY, api_secret: str = CRYPTOPOLY_SECRET, base_url: str = "https://api.cryptopoly.vip"):
         self.api_key = api_key
         self.api_secret = api_secret
         self.base_url = base_url.rstrip("/")
@@ -71,7 +71,7 @@ class Cryptopoly:
             "type": "in",
             "amount": str(order.incoming_amount),
             "currency": order.direction.give_away.asset.code,
-            "notificationUrl": "https://goatx.me/api/order/receive-status/",
+            "notificationUrl": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
             "notificationToken": hashlib.sha256(token_sign.encode()).hexdigest(),
             "internalId": str(order.id),
             # "userId": "uid-1",
@@ -142,8 +142,11 @@ class Cryptopoly:
         return self._merchant_request("GET", path)
 
     # Public API Endpoints
+    def get_banks(self):
+        # TODO Тут как вариант сделать перебор ассетов фиата
+        return self.public_payment_methods()
 
-    def public_payment_methods(self, currency: str) -> dict:
+    def public_payment_methods(self, currency: str = "RUB") -> dict:
         path = f"/api/public/payment-methods/{currency}"
         return self._public_request("GET", path)
 

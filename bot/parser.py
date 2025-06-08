@@ -13,7 +13,6 @@ from FinanceApp.models import Orders
 from .models import MessageTemplate, TelegramGroup
 from .utils import detect_file_type
 from TraderApp.integrations.payup import PayUp
-from aiogram.enums import ChatType
 
 payup = PayUp()
 
@@ -134,16 +133,8 @@ async def support_group_fallback(message, user=None, to_send=False):
         )
 
 
-def status_change_msg(chat_id, status, order_id):
-    bot.send_message(
-        chat_id=chat_id,
-        text=f"статус вашей апеляции по ордеру {order_id} теперь - {status}",
-    )
-
-
 async def parse_message(message: types.Message):
     message_text = message.text or message.caption or ""
-    is_channel_post = message.chat.type in (ChatType.CHANNEL,)
     if message_text.startswith("/status"):
         args = message.text.split()
         if len(args) < 2:
@@ -161,10 +152,7 @@ async def parse_message(message: types.Message):
         if "payup" in group.provider.callback_appeal:
             cancel_appeal = await sync_to_async(payup.cancel_appeal)(message_text)
             if cancel_appeal:
-                if is_channel_post:
-                    return await message.reply("мы обновили статус по данной заявке")
-                else:
-                    return await bot.send_message(chat_id=message.chat.id, text="не смогли найти данную заявку")
+                return await message.reply("мы обновили статус по данной заявке")
 
     amounts = find_amount(message_text)
     amount = str(int(amounts[0])) if amounts else ""
@@ -191,10 +179,7 @@ async def parse_message(message: types.Message):
 
     if order.status != "canceled":
         print("status not cancelled")
-        if is_channel_post:
-            return await message.reply(f"данный ордер имеет статус - {order.status}")
-        else:
-            return await bot.send_message(chat_id=message.chat.id, text=f"данный ордер имеет статус - {order.status}")
+        return await message.reply(f"данный ордер имеет статус - {order.status}")
 
     image_path = None
     if message.photo:
@@ -221,20 +206,14 @@ async def parse_message(message: types.Message):
 
     if await existing_appeal_check(order):
         print("appeal already exists")
-        if is_channel_post:
-            return await message.reply("апеляция по этому ордеру уже существует")
-        else:
-            return await bot.send_message(chat_id=message.chat.id, text="апеляция по этому ордеру уже существует")
+        return await message.reply("апеляция по этому ордеру уже существует")
 
     try:
         await create_appeal(order, amount, merchant_user, file_instance)
         if image_path:
             os.unlink(image_path)
         print("appeal successfully created")
-        if is_channel_post:
-            return await message.reply(f"аппеляция по ордеру {invid} создана")
-        else:
-            return await bot.send_message(chat_id=message.chat.id, text=f"аппеляция по ордеру {invid} создана")
+        return await message.reply(f"аппеляция по ордеру {invid} создана")
     except Exception as e:
         print(f"error with appeal creation {e!s}")
         return await support_group_fallback(message, merchant_user, True)
@@ -244,7 +223,6 @@ async def parse_message(message: types.Message):
 
 
 async def process_order_status(message: types.Message, invid):
-    is_channel_post = message.chat.type in (ChatType.CHANNEL,)
     group = await get_group(message.chat.id)
     if group is None:
         return
@@ -255,14 +233,5 @@ async def process_order_status(message: types.Message, invid):
     appeal = await sync_to_async(Appeal.objects.filter(order=order).last)()
     if appeal is None:
         print("Такая апеляция не найдена", invid)
-        if is_channel_post:
-            return await message.reply(f"Апеляция по ордеру {invid} не найдена")
-        else:
-            return await bot.send_message(
-                chat_id=message.chat.id,
-                text=f"Апеляция по ордеру {invid} не найдена",
-            )
-    if is_channel_post:
-        return await message.reply(f"статус по ордеру - {appeal.status}")
-    else:
-        return await bot.send_message(chat_id=group.chat_id, text=f"статус по ордеру - {appeal.status}")
+        return await message.reply(f"Апеляция по ордеру {invid} не найдена")
+    return await message.reply(f"статус по ордеру - {appeal.status}")
