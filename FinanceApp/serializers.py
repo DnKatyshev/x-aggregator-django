@@ -224,6 +224,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
             bank_requisite = tb.goatx_bank.code
+            option_requisite = deals_data.get("paymentOption", None)
         elif order_data := data.get("order"):  # TODO временное решение только по PayUp
             requisite_data = order_data.get("requisite")
             card = requisite_data.get("value") or None if "CARD" == requisite_data.get("payment_method") else None

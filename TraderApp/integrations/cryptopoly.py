@@ -6,8 +6,8 @@ import httpx
 
 from urllib.parse import urljoin
 from FinanceApp.models import Orders
-from TraderApp.models import Trader, TraderBanks
-from config.settings import CRYPYOPOLY_SECRET, CRYPTOPOLY_API_KEY
+from TraderApp.models import Trader
+from config.settings import CRYPTOPOLY_SECRET, CRYPTOPOLY_API_KEY
 
 
 class Cryptopoly:
@@ -19,7 +19,7 @@ class Cryptopoly:
     :param base_url: Базовый домен API
     """
 
-    def __init__(self, api_key: str = CRYPTOPOLY_API_KEY, api_secret: str = CRYPYOPOLY_SECRET, base_url: str = "https://api.cryptopoly.vip"):
+    def __init__(self, api_key: str = CRYPTOPOLY_API_KEY, api_secret: str = CRYPTOPOLY_SECRET, base_url: str = "https://api.cryptopoly.vip"):
         self.api_key = api_key
         self.api_secret = api_secret
         self.base_url = base_url.rstrip("/")
