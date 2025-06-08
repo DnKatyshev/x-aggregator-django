@@ -1,4 +1,4 @@
-FROM python:3.13-slim-bookworm
+FROM python:3.13-slim
 
 # Установка Node.js 20 + системных библиотек
 RUN apt-get update && apt-get install -y \

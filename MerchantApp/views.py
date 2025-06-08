@@ -73,8 +73,9 @@ class VerifyPaymentView(APIView):
                 "merchant_id": merchant_id,
                 "redirect_url": absolute_url,
             },
-            status=200
+            status=200,
         )
+
 
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
