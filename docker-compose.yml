@@ -62,6 +62,8 @@ services:
     build: .
     user: root
     restart: unless-stopped
+    ports:
+      - "8000:8000"
     env_file:
       - important/.env
     command: >

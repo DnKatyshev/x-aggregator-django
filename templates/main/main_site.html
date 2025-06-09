@@ -1,0 +1,15 @@
+{% load vite %}
+
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Merchant Page</title>
+    {% load static %}
+    <link rel="icon" href="{% static 'flow/dist/favicon.ico' %}" type="image/x-icon" />
+    {% render_vite_bundle 'src/main.jsx' %}
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+

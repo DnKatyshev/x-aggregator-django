@@ -8,6 +8,17 @@ from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
 from django.db import transaction
+import os
+from functools import partial
+
+
+def upload_path(instance, filename, folder=None):
+    filename_base, ext = os.path.splitext(filename)
+    code = instance.name if hasattr(instance, "name") else instance.code if hasattr(instance, "code") else instance.id
+    return os.path.join(folder, f"{code}{ext}")
+
+
+upload_path_screenshots = partial(upload_path, folder="screenshots")
 
 
 class Orders(models.Model):
@@ -77,6 +88,15 @@ class Orders(models.Model):
     trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name="Общее время жизни заявки (в минутах)")
     merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта")
     trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для платежки/провайдера")
+
+    # Новое поле для пути к скриншоту оплаты
+    screenshot = models.ImageField(
+        upload_to=upload_path_screenshots,
+        blank=True,
+        null=True,
+        verbose_name="Путь к скриншоту оплаты",
+        help_text="Загрузите скриншот подтверждения оплаты",
+    )
 
     class Meta:
         verbose_name = "Заявка на обмен"

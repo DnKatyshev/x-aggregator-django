@@ -8,6 +8,7 @@ from asgiref.sync import async_to_sync
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
+from django.forms.models import model_to_dict
 
 from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
@@ -302,12 +303,17 @@ class BasicOrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+    screenshot = serializers.ImageField(required=False, write_only=True)
+
+    id = serializers.IntegerField(read_only=True)
 
     def create(self, validated_data) -> Orders:
         start = timezone.now()
         contract_id = validated_data.get("contract")
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
+
+        screenshot_file = validated_data.pop("screenshot", None)
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
@@ -362,6 +368,11 @@ class BasicOrdersSerializer(serializers.Serializer):
         if fake_order.og_amount:
             order_data["og_amount"] = fake_order.og_amount
         order = Orders.objects.create(**order_data)
+
+        if screenshot_file:
+            order.screenshot = screenshot_file
+            order.save(update_fields=["screenshot"])
+
         order.pending()
         order_deadlines(order)
         txn_logger.info(
@@ -369,3 +380,33 @@ class BasicOrdersSerializer(serializers.Serializer):
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},
         )
         return order
+
+    def to_representation(self, instance: Orders):
+        """
+        Этот метод отвечает за то, что вернётся клиенту в serializer.data.
+        Здесь мы «модель в словарь» прокидываем в тот же самый формат,
+        который раньше формировали вручную.
+        """
+        data = model_to_dict(
+            instance,
+            fields=[
+                "id",
+                "incoming_amount",
+                "status",
+                "rate",
+                "invid",
+                "card",
+                "created_at",
+            ],
+        )
+        data["currency"] = instance.direction.give_away.code
+        data["requisite"] = model_to_dict(instance.requisite, fields=["card_number", "phone_number", "fio"])
+        data["country"] = instance.country.code
+        data["stock_market"] = instance.stock_market.name
+        return data
+
+
+class OrderScreenshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Orders
+        fields = ["screenshot"]
