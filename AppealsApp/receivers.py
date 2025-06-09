@@ -47,6 +47,7 @@ def send_callback(sender, instance: Appeal, created: bool, **kwargs):
     elif instance.status == Appeal.Status.CANCELLED:
         merchant_integration.cancel_appeal(instance)
 
+    # Payment system callback
     ps_service_name = get_service_name(order.trader.callback_appeal)
     ps_integration_class = INTEGRATION_REGISTRY.get(ps_service_name)
     if not ps_integration_class:
