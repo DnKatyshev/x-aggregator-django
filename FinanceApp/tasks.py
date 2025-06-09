@@ -128,33 +128,44 @@ def run_check_status(order: Orders, url=None):
     if not url:
         return
     task_name = f"check_order_status_{str(order.id)}"
-    if PeriodicTask.objects.filter(name=task_name).exists():
-        return
 
-    schedule, _ = IntervalSchedule.objects.get_or_create(every=60, period=IntervalSchedule.SECONDS)
-
-    PeriodicTask.objects.create(
+    schedule, _ = IntervalSchedule.objects.get_or_create(every=1, period=IntervalSchedule.MINUTES)
+    pt, created = PeriodicTask.objects.get_or_create(
         name=task_name,
-        task="FinanceApp.tasks.check_status",
-        args=json.dumps([str(order.id), url]),
-        interval=schedule,
-        start_time=timezone.now(),
-        enabled=True,
+        defaults={
+            "task": "FinanceApp.tasks.check_status",
+            "args": json.dumps([str(order.id), url]),
+            "interval": schedule,
+            "start_time": timezone.now(),
+            "enabled": True,
+        }
     )
-
+    if not created:
+        if not pt.enabled:
+            pt.enabled = True
+            pt.start_time = timezone.now()
+            pt.args = json.dumps([str(order.id), url])
+            pt.save(update_fields=["enabled", "start_time", "args"])
 
 @shared_task(bind=True, name="FinanceApp.tasks.check_status")
 def check_status(self, order_id, url: str) -> None:
     try:
         order = Orders.objects.get(id=order_id)
     except Orders.DoesNotExist:
-        task_name = f"check_order_status_{order_id}"
-        PeriodicTask.objects.filter(name=task_name).update(enabled=False)
-        logger.warning(f"Order {order_id} не найден. Отключаю '{task_name}'.")
+        # PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False, expires = timezone.now())
+        pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
+        pt.enabled = False
+        pt.expires = timezone.now()
+        pt.save()
+        logger.warning(f"Order {order_id} не найден.")
         return
 
     if order.status in [Orders.Status.COMPLETED, Orders.Status.CANCELED]:
-        PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False)
+        # PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False, expires = timezone.now())
+        pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
+        pt.enabled = False
+        pt.expires = timezone.now()
+        pt.save()
         logger.info(f"Order {order_id} уже в финальном статусе ({order.status}). Отключаю таск.")
         return
     try:
@@ -176,7 +187,11 @@ def check_status(self, order_id, url: str) -> None:
     if trader_data.status() in [Orders.Status.COMPLETED, Orders.Status.CANCELED]:
         order.status = trader_data.status()
         order.save()
-        PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False)
+        # PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False, expires=timezone.now())
+        pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
+        pt.enabled = False
+        pt.expires = timezone.now()
+        pt.save()
         logger.info(f"Order {order_id} завершен статус ({trader_data.status()}). Отключаю таск.")
     else:
         logger.info(f"Order {order_id} статус ({trader_data.status()}).")
