@@ -10,8 +10,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'static/flow/src'),
-    },
+      '@': path.resolve(__dirname, 'src')
+    }
   },
   build: {
     outDir: 'dist', // относительный путь от root
@@ -27,3 +27,4 @@ export default defineConfig({
     },
   },
 })
+
