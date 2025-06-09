@@ -143,7 +143,7 @@ class CryptopolyIntegrations(IntegrationService):
     def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
         """Prepare and send an appeal request to Cryptopoly API."""
         order = appeal.order
-        url = f"{self.base_url}/invoices/{str(order.invid)}/dispute"
+        url = f"{self.base_url}/invoices/{str(order.id)}/dispute"
         payload = self._build_appeal_payload(appeal, order)
         appeal_files = self._prepare_appeal_files(appeal)
         headers = {
