@@ -33,7 +33,7 @@ def send_merchant_callback(sender, instance: Appeal, created: bool, **kwargs):
     order = instance.order
     if order is None or not order.merchant or not order.merchant.callback_appeal:
         return
-    print(order.merchant.callback_appeal)
+
     merchant_service_name = get_service_name(order.merchant.callback_appeal)
     merchant_integration_class = INTEGRATION_REGISTRY.get(merchant_service_name)
     if not merchant_integration_class:
