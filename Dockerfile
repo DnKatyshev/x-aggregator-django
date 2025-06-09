@@ -42,7 +42,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # 5) Копируем «всё остальное» (код Django, настройки и т.д.)
 COPY --chown=app:app . .
-COPY --chown=app:app .important/.env important/.env
+COPY --chown=app:app important/.env important/.env
 
 # 6) Меняем пользователя, выставляем порт
 USER app
