@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("FinanceApp", "0004_alter_deposit_options_alter_deposit_trader_and_more"),
+        ("FinanceApp", "0005_balanceoperation"),
     ]
 
     operations = [
