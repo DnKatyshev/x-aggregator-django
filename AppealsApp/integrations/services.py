@@ -192,7 +192,7 @@ class CryptopolyIntegrations(IntegrationService):
 
 
 class SweetsIntegrations(IntegrationService):
-    """Handles integrations with Cryptopoly payment service."""
+    """Handles integrations with Sweets payment service."""
 
     def __init__(self, merchant):
         super().__init__(merchant)
@@ -204,7 +204,7 @@ class SweetsIntegrations(IntegrationService):
         start = timezone.now()
         appeal_request = self._create_appeal_request(appeal)
         if appeal_request.status_code == 200:
-            self.logger.info("Cryptopoly appeal successfully created", extra={"start_time": start})
+            self.logger.info("Sweets appeal successfully created", extra={"start_time": start})
             return True
         else:
             self.logger.warning(
@@ -214,17 +214,13 @@ class SweetsIntegrations(IntegrationService):
 
     def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
         """Prepare and send an appeal request to Sweets API."""
-        start = timezone.now()
-        order = appeal.order
-        platform_id = self._get_platform_id(appeal)
-        if platform_id is None:
-            self.logger.warning("couldnt find platform id", extra={"start_time": start})
-            return
-        url = f"{self.base_url}/api/deals/{platform_id}/appeals"
-        headers, files = self.sweets_creds._gen_header_and_payload(self._prepare_payload(appeal, order), "Multipart/form-data")
-        return httpx.post(url, headers=headers, files=files)
+        url = f"{self.base_url}/v1/deals/{appeal.order.id}/appeals/"
+        headers = {"Authorization": f"Bearer {self.sweets_creds.api_key}"}
+        data = self._prepare_data(appeal)
+        files = self._prepare_files(appeal)
+        return httpx.post(url, headers=headers, files=files, data=data)
 
-    def _prepare_payload(self, appeal: Appeal) -> dict:
+    def _prepare_files(self, appeal: Appeal) -> dict:
         """Prepare file attachments for the appeal if they exist."""
         files = {}
         appeal_file = File.objects.filter(order=appeal.order).last()
@@ -235,22 +231,15 @@ class SweetsIntegrations(IntegrationService):
                 files["photo"] = (appeal_file.file.name, file_handle)
             except Exception:
                 pass
-        if appeal.sum != appeal.order.incoming_amount:
-            files["comment"] = "invalid sum"
-        else:
-            files["comment"] = ""
         return files
 
-    def _get_platform_id(self, appeal: Appeal):
-        task = PeriodicTask.objects.filter(args__contains=f'"{appeal.order.id}"').first()
-        if task:
-            args = json.loads(task.args)
-            url = str(args[1])
-            return url[url.find("="), -1]
-        else:
-            return
+    def _prepare_data(self, appeal:Appeal) -> dict:
+        return {
+            "comment": "invalid sum" 
+            if appeal.sum != appeal.order.incoming_amount else ""
+        }
 
 
 XPaymentsIntegration.register("x-payments")
 CryptopolyIntegrations.register("cryptopoly")
-CryptopolyIntegrations.register("sweetsfintech")
+SweetsIntegrations.register("sweetsfintech")
