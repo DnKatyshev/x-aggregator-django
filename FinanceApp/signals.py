@@ -76,22 +76,22 @@ def balance_operations(sender, instance, created, **kwargs):
                     "type": BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
                     "user": trader.user_account,
                     "sum": total_trader_deduction,
-                    "amount_before": trader.frozen_balance,
-                    "amount_after": trader.frozen_balance - total_trader_deduction,
+                    "amount_before": trader.frozen_balance + total_trader_deduction,
+                    "amount_after": trader.frozen_balance,
                 },
                 {
                     "type": BalanceOperation.Type.TRADER_REWARD,
                     "user": trader.user_account,
                     "sum": order.commission_trader,
-                    "amount_before": trader.reward,
-                    "amount_after": trader.reward + order.commission_trader,
+                    "amount_before": trader.reward - order.commission_trader,
+                    "amount_after": trader.reward,
                 },
                 {
                     "type": BalanceOperation.Type.MERCHANT_DEPOSIT,
                     "user": merchant.user_account,
                     "sum": order.outgoing_amount,
-                    "amount_before": merchant.balance,
-                    "amount_after": merchant.balance + order.outgoing_amount,
+                    "amount_before": merchant.balance - order.outgoing_amount,
+                    "amount_after": merchant.balance,
                 },
                 *(
                     [
@@ -99,8 +99,8 @@ def balance_operations(sender, instance, created, **kwargs):
                             "type": BalanceOperation.Type.OWNER_REWARD,
                             "user": owner.user_account,
                             "sum": order.commission_owner,
-                            "amount_before": owner.balance,
-                            "amount_after": owner.balance + order.commission_owner,
+                            "amount_before": owner.balance - order.commission_owner,
+                            "amount_after": owner.balance,
                         }
                     ]
                     if owner
@@ -112,8 +112,8 @@ def balance_operations(sender, instance, created, **kwargs):
                     "type": BalanceOperation.Type.FROZEN_BALANCE_REFUND,
                     "user": trader.user_account,
                     "sum": total_trader_deduction,
-                    "amount_before": trader.balance,
-                    "amount_after": trader.balance + total_trader_deduction,
+                    "amount_before": trader.balance - total_trader_deduction,
+                    "amount_after": trader.balance,
                 }
             ],
             Orders.Status.PENDING: [
@@ -121,8 +121,8 @@ def balance_operations(sender, instance, created, **kwargs):
                     "type": BalanceOperation.Type.BALANCE_FREEZE,
                     "user": trader.user_account,
                     "sum": total_trader_deduction,
-                    "amount_before": trader.balance,
-                    "amount_after": trader.balance - total_trader_deduction,
+                    "amount_before": trader.balance + total_trader_deduction,
+                    "amount_after": trader.balance,
                 }
             ],
             Orders.Status.DISPUTE: [
@@ -130,8 +130,8 @@ def balance_operations(sender, instance, created, **kwargs):
                     "type": BalanceOperation.Type.BALANCE_FREEZE,
                     "user": trader.user_account,
                     "sum": total_trader_deduction,
-                    "amount_before": trader.balance,
-                    "amount_after": trader.balance - total_trader_deduction,
+                    "amount_before": trader.balance + total_trader_deduction,
+                    "amount_after": trader.balance,
                 }
             ],
         }
