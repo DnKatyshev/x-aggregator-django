@@ -145,13 +145,10 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
-# где лежат исходные файлы (до collectstatic)
-STATICFILES_DIRS = [
-    BASE_DIR / "static",            # в образе здесь static/flow/dist
-]
-
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-
+STATICFILES_DIRS = [
+    BASE_DIR / "static/flow/dist",
+]
 # путь к каталогу, где Vite кладёт сборку
 VITE_APP_DIR = BASE_DIR / "static" / "flow"
 # абсолютный путь до manifest.json после collectstatic
