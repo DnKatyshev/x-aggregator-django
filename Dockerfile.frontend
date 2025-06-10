@@ -1,0 +1,35 @@
+FROM node:20-slim
+
+# Установка системных библиотек
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN addgroup --system app && adduser --system --ingroup app app
+
+# Создаём папки
+RUN mkdir -p /app /app/static /app/static/flow /app/staticfiles \
+    && chown -R app:app /app \
+    && chmod -R 777 /app
+
+WORKDIR /app
+
+# Копируем package files
+COPY --chown=app:app package*.json vite.config.cjs ./
+
+# Устанавливаем зависимости
+RUN npm install
+
+# Копируем frontend исходники
+COPY --chown=app:app static/flow/ ./static/flow/
+
+USER app
+
+# Команда для разработки (с hot reload)
+#CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3001"]
+
+# Для production можно использовать:
+RUN npm run build && npm install -g serve
+CMD ["serve", "-s", "static/flow/dist", "-l", "3001"]
+
+EXPOSE 3001
