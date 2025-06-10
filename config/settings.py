@@ -147,7 +147,8 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
 # где лежат исходные файлы (до collectstatic)
 STATICFILES_DIRS = [
-    BASE_DIR / "static",            # в образе здесь static/flow/dist
+    os.path.join(BASE_DIR, 'static'),
+    os.path.join(BASE_DIR, 'static/flow/dist'),  
 ]
 
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'

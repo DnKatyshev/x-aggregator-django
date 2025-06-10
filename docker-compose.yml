@@ -77,9 +77,8 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - ./static/flow/dist:/dist-build
+      - ./staticfiles:/app/staticfiles 
       - ./media:/app/media
-      - ./staticfiles:/app/staticfiles
       - ./var/logs:/app/var/logs
     environment:
       - LOG_DIR=./var/logs
