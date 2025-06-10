@@ -38,8 +38,7 @@ INSTALLED_APPS = [
     "django_extensions",
     "corsheaders",
     "metrics",
-    'django.contrib.staticfiles',
-]
+    ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
