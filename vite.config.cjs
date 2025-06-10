@@ -11,7 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'static/flow/src'),
-    },
+    }
   },
   build: {
     outDir: 'dist', // относительный путь от root
@@ -27,3 +27,4 @@ export default defineConfig({
     },
   },
 })
+
