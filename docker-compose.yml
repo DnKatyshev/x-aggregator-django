@@ -106,7 +106,7 @@ services:
   celery-worker:
     build: .
     restart: unless-stopped
-    command: celery -A config worker -l info --logfile=/var/logs/celery/worker.log
+    command: celery -A config worker -l info --logfile=./var/logs/celery/worker.log
     env_file:
       - important/.env
     depends_on:
@@ -121,7 +121,7 @@ services:
   celery-beat:
     build: .
     restart: unless-stopped
-    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=/var/logs/celery/beat.log
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=./var/logs/celery/beat.log
     env_file:
       - important/.env
     depends_on:
@@ -141,8 +141,8 @@ services:
     volumes:
       - ./loki-config.yml:/etc/loki/local-config.yaml
       - ./loki_data:/tmp/loki
-    command: -config.file=/etc/loki/local-config.yaml
-
+    command:
+      -config.file=/etc/loki/local-config.yaml
     networks:
       - app-network
   
@@ -151,7 +151,8 @@ services:
     volumes:
       - ./var/logs/:/var/log/
       - ./promtail-config.yml:/etc/promtail/config.yml
-    command: -config.file=/etc/promtail/config.yml
+    command:
+      -config.file=/etc/promtail/config.yml
     networks:
       - app-network
   
