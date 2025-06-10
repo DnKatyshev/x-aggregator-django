@@ -142,8 +142,8 @@ services:
     volumes:
       - ./loki-config.yml:/etc/loki/local-config.yaml
       - ./loki_data:/tmp/loki
-    command: -config.file=/etc/loki/local-config.yaml
-
+    command:
+      -config.file=/etc/loki/local-config.yaml
     networks:
       - app-network
   
@@ -152,7 +152,8 @@ services:
     volumes:
       - ./var/logs/:/var/log/
       - ./promtail-config.yml:/etc/promtail/config.yml
-    command: -config.file=/etc/promtail/config.yml
+    command:
+      -config.file=/etc/promtail/config.yml
     networks:
       - app-network
   

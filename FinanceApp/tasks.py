@@ -138,7 +138,7 @@ def run_check_status(order: Orders, url=None):
             "interval": schedule,
             "start_time": timezone.now(),
             "enabled": True,
-        }
+        },
     )
     if not created:
         if not pt.enabled:
@@ -146,6 +146,7 @@ def run_check_status(order: Orders, url=None):
             pt.start_time = timezone.now()
             pt.args = json.dumps([str(order.id), url])
             pt.save(update_fields=["enabled", "start_time", "args"])
+
 
 @shared_task(bind=True, name="FinanceApp.tasks.check_status")
 def check_status(self, order_id, url: str) -> None:
