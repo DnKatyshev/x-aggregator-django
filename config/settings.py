@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    'django_vite',
     "django.contrib.staticfiles",
     "rest_framework",
     "django_celery_beat",
@@ -143,14 +144,19 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
+
+# где лежат исходные файлы (до collectstatic)
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, "static"),
+    BASE_DIR / "static",            
 ]
 
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
+# путь к каталогу, где Vite кладёт сборку
 VITE_APP_DIR = BASE_DIR / "static" / "flow"
-VITE_STATIC_URL = "/static/flow/dist/"
+# абсолютный путь до manifest.json после collectstatic
+VITE_MANIFEST_PATH = BASE_DIR / "staticfiles" / "flow" / "dist" / "manifest.json"
+
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
