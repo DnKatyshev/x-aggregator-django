@@ -113,8 +113,6 @@ class Orders(models.Model):
         if self.status == self.Status.COMPLETED:
             return
         with transaction.atomic():
-            self.status = self.Status.COMPLETED
-            self.save()
             self.trader.frozen_balance -= self.outgoing_amount + self.commission
             self.trader.reward += self.commission_trader
             self.trader.save()
@@ -125,6 +123,8 @@ class Orders(models.Model):
             if owner := Owner.objects.filter().first():
                 owner.balance += self.commission_owner
                 owner.save()
+            self.status = self.Status.COMPLETED
+            self.save()
 
     def canceled(self):
         """
@@ -134,11 +134,11 @@ class Orders(models.Model):
         if self.status == self.Status.CANCELED:
             return
         with transaction.atomic():
-            self.status = self.Status.CANCELED
-            self.save()
             self.trader.frozen_balance -= self.outgoing_amount + self.commission
             self.trader.balance += self.outgoing_amount + self.commission
             self.trader.save()
+            self.status = self.Status.CANCELED
+            self.save()
 
     def pending(self):
         """
@@ -148,11 +148,11 @@ class Orders(models.Model):
         if self.status == self.Status.PENDING:
             return
         with transaction.atomic():
-            self.status = self.Status.PENDING
-            self.save()
             self.trader.balance -= self.outgoing_amount + self.commission
             self.trader.frozen_balance += self.outgoing_amount + self.commission
             self.trader.save()
+            self.status = self.Status.PENDING
+            self.save()
 
     def dispute(self):
         """
@@ -162,16 +162,17 @@ class Orders(models.Model):
         if self.status == self.Status.DISPUTE:
             return
         with transaction.atomic():
-            self.status = self.Status.DISPUTE
-            self.save()
             self.trader.balance -= self.outgoing_amount + self.commission
             self.trader.frozen_balance += self.outgoing_amount + self.commission
             self.trader.save()
+            self.status = self.Status.DISPUTE
+            self.save()
 
     def save(self, *args, **kwargs):
-        if not self.og_amount:
-            self.og_amount = self.incoming_amount
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            if not self.og_amount:
+                self.og_amount = self.incoming_amount
+            super().save(*args, **kwargs)
 
 
 class Deposit(models.Model):
