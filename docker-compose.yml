@@ -77,7 +77,6 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - ./static:/app/static
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
       - ./var/logs:/app/var/logs
