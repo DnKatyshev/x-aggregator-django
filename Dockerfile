@@ -24,17 +24,13 @@ RUN mkdir -p /app /app/var /app/var/logs ./var ./var/logs ./var/redis \
 
 WORKDIR /app
 
-# 1) Фронтенд: копируем package.json и устанавливаем Node-зависимости
-COPY package*.json ./
+COPY package*.json vite.config.cjs ./
 RUN npm install
 
-# 2) Копируем vite.config.cjs и исходники фронтенда
-COPY vite.config.cjs ./
+# 3. Frontend: copy source and build
 COPY static/flow/ ./static/flow/
-
-# 3) Собираем фронтенд
 RUN npm run build
-# → после этого в /app/static/flow/dist окажутся все сборки
+# → build output now in /app/static/flow/dist
 
 # 4) Установка Python-зависимостей
 COPY requirements.txt .
