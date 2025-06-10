@@ -17,19 +17,19 @@ WORKDIR /app
 # Копируем package files
 COPY --chown=app:app package*.json vite.config.cjs ./
 
-# Устанавливаем зависимости
+# Устанавливаем зависимости (включая serve)
 RUN npm install
 
 # Копируем frontend исходники
 COPY --chown=app:app static/flow/ ./static/flow/
 
+# Сборка для production
+RUN npm run build
+
+# Переключаемся на пользователя app
 USER app
 
-# Команда для разработки (с hot reload)
-#CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3001"]
-
-# Для production можно использовать:
-RUN npm run build && npm install -g serve
-CMD ["serve", "-s", "static/flow/dist", "-l", "3001"]
+# Команда для production (serve built files)
+CMD ["npx", "serve", "-s", "static/flow/dist", "-l", "3001"]
 
 EXPOSE 3001
