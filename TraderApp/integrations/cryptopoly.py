@@ -157,3 +157,70 @@ class Cryptopoly:
     def get_qr_code_svg(self, invoice_id: str) -> str:
         path = f"/api/public/invoices/{invoice_id}/qr-code"
         return self._public_request("GET", path)
+
+
+class CryptopolyDataMap:
+    STATUS_MAPPING = {
+        # "new": Orders.Status.PENDING,
+        "transfer_waiting": Orders.Status.PENDING,
+        # "transfer_confirmed": Orders.Status.PENDING,
+        "completed": Orders.Status.COMPLETED,
+        "canceled": Orders.Status.CANCELED,
+        "dispute": Orders.Status.DISPUTE,
+    }
+    PAYMENT_METHOD_MAPPING = {
+        "TO_CARD": "card",
+        "SBP": "sbp",
+        # "TO_ACCOUNT": "bank_account",
+        # "CROSS_BORDER": "trans_gran",
+    }
+
+    def __init__(self, raw: dict):
+        self.raw = raw.get("invoice") or {}
+
+    def id(self) -> str:
+        return self.raw.get("internalId", "").strip()
+
+    #
+    def payment_method(self) -> str:
+        deals = self.raw.get("deals")
+        return self.PAYMENT_METHOD_MAPPING.get(deals.get("paymentOption").strip(), "") if deals else ""
+
+    #
+    def status(self) -> str:
+        deals = self.raw.get("deals")
+        return self.STATUS_MAPPING.get(deals.get("status").strip(), "") if deals else ""
+
+    def incoming_amount(self) -> float:
+        sum = self.raw.get("sum")
+        return sum.get("amount", 0.0) if sum else 0.0
+
+    def rate(self) -> float:
+        deals = self.raw.get("deals")
+        return deals.get("rate", 0.0)
+
+    def bank(self) -> str:
+        deals = self.raw.get("deals")
+        trader_bank = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("bank") else []
+        return trader_bank.goatx_bank.code if trader_bank else ""
+
+
+#
+#     def requisite_card(self) -> str:
+#         return self.raw.get("bank_details", "").strip() if self.payment_method() == "card" else ""
+#
+#     def requisite_phone(self) -> str:
+#         return self.raw.get("bank_details", "").strip() if self.payment_method() == "sbp" else ""
+#
+#     def clean(self):
+#         return {
+#             "id": self.id(),
+#             "payment_method": self.payment_method(),
+#             "status": self.status(),
+#             "incoming_amount": self.incoming_amount(),
+#             "outgoing_amount": self.outgoing_amount(),
+#             "rate": self.rate(),
+#             "bank": self.bank(),
+#             "requisite_card": self.requisite_card(),
+#             "requisite_phone": self.requisite_phone(),
+#         }

@@ -1,0 +1,37 @@
+{
+    "loading": "Загрузка...",
+    "step1_title": "Выберите метод оплаты",
+    "step2_title": "Оплата по карте",
+    "step3_title": "Загрузите чек",
+    "step4_title": "Подтверждение",
+    "button_next": "Далее",
+    "button_back": "Назад",
+    "error_no_banks": "Нет доступных банков для оплаты",
+    "error_no_merchant": "ID мерчанта не указан",
+    "error_contract_not_found": "Контракт не найден",
+    "error_order_creation": "Ошибка создания заявки",
+    "selected": "Выбрано",
+    "button": "Прикрепить файл и продолжить",
+    "error_no_orderId": "orderId не задан, невозможно загрузить скриншот",
+    "error_upload_screenshot": "Не удалось загрузить скриншот",
+    "copy": "Копировать",
+    "loading_requisites": "Загрузка реквизитов…",
+    "payment": {
+        "time_left": "Время на оплату",
+        "select_bank": "Выберите банк",
+        "steps": {
+        "open_bank_app": "Откройте приложение вашего банка и перейдите в перевод",
+        "copy_requisites": "Скопируйте нужные реквизиты ниже"
+        },
+        "card_number": "Номер карты",
+        "phone": "Телефон",
+        "fio": "ФИО",
+        "paid_button": "Я оплатил",
+        "confirm_action": "Подтвердите действие:",
+        "confirm_payment_sum": "вы уверены, что хотите подтвердить оплату суммы {{sum}}?",
+        "cancel": "Отмена",
+        "confirm": "Подтвердить"
+  },
+    "payment_success": "Платёж успешно выполнен!"
+  }
+  

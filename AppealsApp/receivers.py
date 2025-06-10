@@ -28,7 +28,7 @@ def appeal_status_handler(sender, instance, created, **kwargs):
 
 
 @receiver(post_save, sender=Appeal)
-def send_callback(sender, instance: Appeal, created: bool, **kwargs):
+def send_merchant_callback(sender, instance: Appeal, created: bool, **kwargs):
     start = timezone.now()
     order = instance.order
     if order is None or not order.merchant or not order.merchant.callback_appeal:
@@ -47,6 +47,15 @@ def send_callback(sender, instance: Appeal, created: bool, **kwargs):
     elif instance.status == Appeal.Status.CANCELLED:
         merchant_integration.cancel_appeal(instance)
 
+
+@receiver(post_save, sender=Appeal)
+def send_trader_callback(sender, instance: Appeal, created: bool, **kwargs):
+    start = timezone.now()
+    order = instance.order
+    if order is None or not order.trader or not order.trader.callback_appeal:
+        return
+
+    # Payment system callback
     ps_service_name = get_service_name(order.trader.callback_appeal)
     ps_integration_class = INTEGRATION_REGISTRY.get(ps_service_name)
     if not ps_integration_class:
@@ -59,6 +68,3 @@ def send_callback(sender, instance: Appeal, created: bool, **kwargs):
         ps_integration.create_appeal(instance, order)
     elif instance.status == Appeal.Status.CANCELLED:
         ps_integration.cancel_appeal(instance)
-
-    # if order.trader and order.trader.callback_appeal:
-    #     requests.post(order.trader.callback_appeal, data=data)

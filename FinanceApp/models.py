@@ -8,6 +8,17 @@ from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
 from django.db import transaction
+import os
+from functools import partial
+
+
+def upload_path(instance, filename, folder=None):
+    filename_base, ext = os.path.splitext(filename)
+    code = instance.name if hasattr(instance, "name") else instance.code if hasattr(instance, "code") else instance.id
+    return os.path.join(folder, f"{code}{ext}")
+
+
+upload_path_screenshots = partial(upload_path, folder="screenshots")
 
 
 class Orders(models.Model):
@@ -78,6 +89,15 @@ class Orders(models.Model):
     merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта")
     trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для платежки/провайдера")
 
+    # Новое поле для пути к скриншоту оплаты
+    screenshot = models.ImageField(
+        upload_to=upload_path_screenshots,
+        blank=True,
+        null=True,
+        verbose_name="Путь к скриншоту оплаты",
+        help_text="Загрузите скриншот подтверждения оплаты",
+    )
+
     class Meta:
         verbose_name = "Заявка на обмен"
         verbose_name_plural = "Заявки на обмен"
@@ -135,9 +155,10 @@ class Orders(models.Model):
         self.trader.save()
 
     def save(self, *args, **kwargs):
-        if not self.og_amount:
-            self.og_amount = self.incoming_amount
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            if not self.og_amount:
+                self.og_amount = self.incoming_amount
+            super().save(*args, **kwargs)
 
 
 class Deposit(models.Model):

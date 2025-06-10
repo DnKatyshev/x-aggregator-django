@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "django_vite",
     "django.contrib.staticfiles",
     "rest_framework",
     "django_celery_beat",
@@ -35,17 +36,22 @@ INSTALLED_APPS = [
     "utils",
     "drf_yasg",
     "bot",
+    "django_extensions",
+    "corsheaders",
     "metrics",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.common.CommonMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -87,6 +93,9 @@ DATABASES = (
         }
     }
 )
+
+
+CORS_ALLOW_ALL_ORIGINS = True
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -135,9 +144,18 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
+
+# где лежат исходные файлы (до collectstatic)
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "static"),
+    os.path.join(BASE_DIR, "static/flow/dist"),
 ]
+
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
+VITE_MANIFEST_PATH = BASE_DIR / "static/flow/dist/manifest.json"
+VITE_STATIC_URL_PREFIX = "/static/flow/dist/"
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
@@ -164,3 +182,5 @@ CRYPTOPOLY_SECRET = os.getenv("CRYPTOPOLY_SECRET", None)
 
 PAYUP_API_KEY = os.getenv("PAYUP_API_KEY", None)
 PAYUP_API_SECRET = os.getenv("PAYUP_API_SECRET", None)
+
+SWEETS_API_KEY = os.getenv("SWEETS_API_KEY", None)

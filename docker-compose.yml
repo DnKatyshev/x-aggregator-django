@@ -1,22 +1,22 @@
 services:
-  nginx:
-    image: nginx:alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d
-      - ./ssl:/etc/ssl
-      - /etc/letsencrypt/live/goatx.me:/etc/letsencrypt/live/goatx.me:ro
-      - /etc/letsencrypt/archive/goatx.me:/etc/letsencrypt/archive/goatx.me:ro
-      - ./staticfiles:/app/staticfiles
-      - ./media:/app/media
-      - ./var/logs:/var/logs
-    networks:
-      - app-network
-    depends_on:
-      - web
+#  nginx:
+#    image: nginx:alpine
+#    restart: unless-stopped
+#    ports:
+#      - "80:80"
+#      - "443:443"
+#    volumes:
+#      - ./nginx/conf.d:/etc/nginx/conf.d
+#      - ./ssl:/etc/ssl
+#      - /etc/letsencrypt/live/goatx.me:/etc/letsencrypt/live/goatx.me:ro
+#      - /etc/letsencrypt/archive/goatx.me:/etc/letsencrypt/archive/goatx.me:ro
+#      - ./staticfiles:/app/staticfiles
+#      - ./media:/app/media
+#      - ./var/logs:/var/logs
+#    networks:
+#      - app-network
+#    depends_on:
+#      - web
 
   redis:
     image: redis:alpine
@@ -58,14 +58,18 @@ services:
       timeout: 5s
       retries: 5
 
-  web:
-    build: .
+  backend:
+    build: 
+      context: .
+      dockerfile: Dockerfile.backend
     user: root
     restart: unless-stopped
+    ports:
+      - "8000:8000"
     env_file:
       - important/.env
     command: >
-      bash -c "python manage.py collectstatic --noinput 
+      bash -c "python manage.py collectstatic --noinput
       && python manage.py migrate
       && uvicorn config.asgi:application \
       --host 0.0.0.0 --port 8000 --workers 3"
@@ -75,7 +79,6 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - ./static:/app/static
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
       - ./var/logs:/app/var/logs
@@ -85,7 +88,24 @@ services:
       - app-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
-  
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./static/flow:/app/static/flow
+      - ./staticfiles:/app/staticfiles
+    environment:
+      - VITE_API_URL=http://backend:8000
+    depends_on:
+      - backend
+    networks:
+      - app-network
+
   bot:
     build: .
     command: python manage.py runbot
@@ -105,13 +125,13 @@ services:
   celery-worker:
     build: .
     restart: unless-stopped
-    command: celery -A config worker -l info --logfile=/var/logs/celery/worker.log
+    command: celery -A config worker -l info --logfile=./var/logs/celery/worker.log
     env_file:
       - important/.env
     depends_on:
       - redis
       - postgres
-      - web
+      - backend  # Changed from 'web' to 'backend'
     volumes:
       - ./var/logs:/var/logs/celery
     networks:
@@ -120,13 +140,13 @@ services:
   celery-beat:
     build: .
     restart: unless-stopped
-    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=/var/logs/celery/beat.log
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=./var/logs/celery/beat.log
     env_file:
       - important/.env
     depends_on:
       - redis
       - postgres
-      - web
+      - backend  # Changed from 'web' to 'backend'
     volumes:
       - ./var/logs:/var/logs/celery
     networks:
@@ -140,8 +160,8 @@ services:
     volumes:
       - ./loki-config.yml:/etc/loki/local-config.yaml
       - ./loki_data:/tmp/loki
-    command: -config.file=/etc/loki/local-config.yaml
-
+    command:
+      -config.file=/etc/loki/local-config.yaml
     networks:
       - app-network
   
@@ -150,7 +170,8 @@ services:
     volumes:
       - ./var/logs/:/var/log/
       - ./promtail-config.yml:/etc/promtail/config.yml
-    command: -config.file=/etc/promtail/config.yml
+    command:
+      -config.file=/etc/promtail/config.yml
     networks:
       - app-network
   

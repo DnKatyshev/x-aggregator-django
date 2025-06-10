@@ -19,12 +19,17 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from MerchantApp.models import Merchant, MerchantContracts
-
 from .models import Deposit, Orders, Trader
-from .serializers import BasicOrdersSerializer, OrdersSerializer
+from .serializers import OrdersSerializer, BasicOrdersSerializer, OrderScreenshotSerializer
 from .tasks import check_deposit_task
 from .webhook import WEBHOOK_HANDLERS
+
 # from .models import WebhookService
+from rest_framework.decorators import api_view
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -123,6 +128,7 @@ class DepositCreateView(View):
 
 
 # Эндпоинт для создания заявки
+@method_decorator(csrf_exempt, name="dispatch")
 class CreateOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Создание заявки",
@@ -218,12 +224,12 @@ class CreateOrderView(APIView):
             # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
             data_ser["currency"] = x.requisite.currency.code
             data_ser["sum"] = x.incoming_amount
-            data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
+            # data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
             data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
             data_ser["account_transfer"] = x.direction.give_away.code == "ACCOUNTRUB"
             data_ser["trans_gov"] = x.country.code != "RUS"
             data_ser["trans_gov_country"] = None if x.country.code == "RUS" else x.country.code
-            data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
+            # data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
@@ -239,7 +245,7 @@ class BasicCreateOrderView(APIView):
             "Создает заявку по контракту с валидацией подписи. \n"
             "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), "
             "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{sum}:{invid}:{api_key}')). "
-            "\nДополнительно поле card (номер карты получателя при выводе) могут быть переданы."
+            "\nДополнительно поле card, а также поле screenshot (файл изображения) могут быть переданы."
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -260,6 +266,7 @@ class BasicCreateOrderView(APIView):
                     description="Номер карты получателя (при Выводе)",
                     default="",
                 ),
+                "screenshot": openapi.Schema(type=openapi.TYPE_FILE, description="Скриншот подтверждения (image/png, image/jpeg)"),
             },
         ),
         responses={
@@ -297,26 +304,37 @@ class BasicCreateOrderView(APIView):
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(
-                x,
-                fields=[
-                    "id",
-                    "incoming_amount",
-                    "status",
-                    "rate",
-                    "invid",
-                    "card",
-                    "created_at",
-                ],
-            )
+            data_ser = model_to_dict(x, fields=["id", "incoming_amount", "status", "rate", "invid", "card", "created_at"])
+
             data_ser["currency"] = x.requisite.currency.code
             data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
-
+            data_ser["id"] = x.id
+            data_ser["created_at"] = x.created_at.isoformat()  # или str(x.created_at)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class OrderUploadScreenshotView(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def patch(self, request, pk):
+        """
+        PATCH /api/orders/{pk}/upload_screenshot/
+        принимает multipart/form-data с полем 'screenshot'
+        """
+        try:
+            print(f"PK в запросе: {pk} ({type(pk)})")
+            order = Orders.objects.get(pk=pk)
+        except Orders.DoesNotExist:
+            return Response({"detail": "Order not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = OrderScreenshotSerializer(order, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 # Эндпоинт для просмотра истории заявок

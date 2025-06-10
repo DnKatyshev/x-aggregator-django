@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+  "@/*": ["static/flow/src/*"]
+},
+    "jsx": "react-jsx"
+  }
+}
+

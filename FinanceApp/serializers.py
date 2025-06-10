@@ -8,17 +8,19 @@ from asgiref.sync import async_to_sync
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
+from django.forms.models import model_to_dict
 
 from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.payup import PayUp
+from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
-from config.settings import CRYPTOPOLY_SECRET
 from TraderApp.models import Trader, TraderContractRange, TraderDetails, TraderBanks
 from utils.calculate import CalcCourse
 
 from .models import Orders
+from .tasks import run_check_status
 from .utils import order_deadlines
 
 logger = logging.getLogger(__name__)
@@ -76,7 +78,7 @@ class OrdersSerializer(serializers.Serializer):
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
-        requisite, fee, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
+        requisite, fee, check_status_url, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
         agent_commission = 0.0
         calc_data_fee = CalcCourse().get_all_fee(
             merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
@@ -105,6 +107,7 @@ class OrdersSerializer(serializers.Serializer):
         order = Orders.objects.create(**order_data)
         order.pending()
         order_deadlines(order)
+        run_check_status(order, check_status_url)
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
         return order
 
@@ -137,11 +140,11 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
         # response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
         response = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=10, headers=headers)
         response.raise_for_status()
+        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}, ответ: {response.text}")
     except httpx.RequestError as e:
         logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}")
         return None
     else:
-        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}")
         return response.json()
 
 
@@ -198,10 +201,15 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             account = card_data.get("account_number") or None
             bank_id_code = card_data.get("bank_id_code") or None
             fio = card_data.get("fio") or None
+            update_status_url = data.get("update_status_url") or None
             tb = TraderBanks.objects.filter(trader__title="XPayments", code=data.get("bank")).first()
-            if not tb and not tb.goatx_bank:
+            if not tb:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
             bank_requisite = tb.goatx_bank.code
         elif deals_data := data.get("deals"):  # TODO временное решение только по Cryptopoly
             if not deals_data:
@@ -213,12 +221,17 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             account = deals_data.get("account_number", None) or None
             bank_id_code = deals_data.get("bank_id_code", None) or None
             fio = deals_data.get("requisites").get("holder") or None
+            option_requisite = deals_data.get("paymentOption", None)
+            update_status_url = data.get("update_status_url") or None
             tb = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals_data.get("paymentMethod")).first()
-            if not tb and not tb.goatx_bank:
+            if not tb:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
             bank_requisite = tb.goatx_bank.code
-            option_requisite = deals_data.get("paymentOption", None)
         elif order_data := data.get("order"):  # TODO временное решение только по PayUp
             requisite_data = order_data.get("requisite")
             card = requisite_data.get("value") or None if "CARD" == requisite_data.get("payment_method") else None
@@ -226,19 +239,43 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             account = requisite_data.get("account_number") or None
             bank_id_code = requisite_data.get("bank_id_code") or None
             fio = requisite_data.get("holder") or None
+            option_requisite = requisite_data.get("payment_method")
+            update_status_url = data.get("update_status_url") or None
             tb = TraderBanks.objects.filter(trader__title="PayUp", code=requisite_data.get("bank").get("name")).first()
-            if not tb and not tb.goatx_bank:
+            if not tb:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
             bank_requisite = tb.goatx_bank.code
-            option_requisite = requisite_data.get("payment_method")
+        elif data.get("platform_id"):  # TODO временное решение только по Sweets
+            card = data.get("bank_details") or None if "c2c" == data.get("type_pay") else None
+            phone = data.get("bank_details") or None if "sbp" == data.get("type_pay") else None
+            account = data.get("account_number") or None
+            bank_id_code = data.get("bank_id_code") or None
+            fio = data.get("full_name") or None
+            option_requisite = data.get("type_pay") or None
+            update_status_url = data.get("result_url") or None
+            tb = TraderBanks.objects.filter(trader__title="Sweets", code=data.get("bank")).first()
+            if not tb:
+                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
+            bank_requisite = tb.goatx_bank.code
         else:
             card = data.get("card_number") or None
             phone = data.get("phone_number") or None
             account = data.get("account") or None
             bank_id_code = data.get("bank_id_code") or None
             fio = data.get("fio") or None
-            bank_requisite = data.get("bank")
+            bank_requisite = data.get("bank") or None
+            option_requisite = data.get("metod") or None
+            update_status_url = data.get("update_status_url") or None
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
         if not tc.trader.is_active:
@@ -267,7 +304,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 phone_number=phone,
                 is_details_active=True,
             )
-        results.append((current_range, td))
+        results.append((current_range, td, update_status_url))
     if not results:
         if og_amount == 0 and m_contract.amount_up:
             txn_logger.info(
@@ -280,8 +317,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
 
     # Выбор наименьшей комиссии
-    best_range, best_td = min(results, key=lambda x: x[0].fee)
-    return best_td, best_range.fee, fake_order
+    best_range, best_td, check_status_url = min(results, key=lambda x: x[0].fee)
+    return best_td, best_range.fee, check_status_url, fake_order
 
 
 def gen_payload(trader: Trader, order: Orders):
@@ -289,9 +326,11 @@ def gen_payload(trader: Trader, order: Orders):
         case "XPayments":
             return {}, XPayments().create_order(order)
         case "Cryptopoly":
-            return Cryptopoly(api_key=trader.api_platform, api_secret=CRYPTOPOLY_SECRET).create_order(order, trader)
+            return Cryptopoly().create_order(order, trader)
         case "PayUp":
             return PayUp().create_order(order)
+        case "Sweets":
+            return Sweets().create_order(order)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
@@ -302,12 +341,17 @@ class BasicOrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+    screenshot = serializers.ImageField(required=False, write_only=True)
+
+    id = serializers.IntegerField(read_only=True)
 
     def create(self, validated_data) -> Orders:
         start = timezone.now()
         contract_id = validated_data.get("contract")
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
+
+        screenshot_file = validated_data.pop("screenshot", None)
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
@@ -326,15 +370,20 @@ class BasicOrdersSerializer(serializers.Serializer):
                 extra={"start_time": start, "merchant": merchant_contract.merchant.id},
             )
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
-        ranges = TraderContractRange.objects.filter(
-            contract__direction=merchant_contract.direction,
-            min_limit__lte=incoming_amount,
-            max_limit__gte=incoming_amount,
-        ).order_by("fee")
+        ranges = (
+            TraderContractRange.objects.select_related("contract__trader")
+            .filter(
+                contract__direction=merchant_contract.direction,
+                min_limit__lte=incoming_amount,
+                max_limit__gte=incoming_amount,
+                contract__trader__is_active=True,
+            )
+            .order_by("fee")
+        )
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных платежек по лимитам, попробуйте с другой суммой", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
-        requisite, fee, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
+        requisite, fee, check_status_url, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
         agent_commission = 0.0
         calc_data_fee = CalcCourse().get_all_fee(
             merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
@@ -362,10 +411,46 @@ class BasicOrdersSerializer(serializers.Serializer):
         if fake_order.og_amount:
             order_data["og_amount"] = fake_order.og_amount
         order = Orders.objects.create(**order_data)
+
+        if screenshot_file:
+            order.screenshot = screenshot_file
+            order.save(update_fields=["screenshot"])
+
         order.pending()
         order_deadlines(order)
+        run_check_status(order, check_status_url)
         txn_logger.info(
             f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},
         )
         return order
+
+    def to_representation(self, instance: Orders):
+        """
+        Этот метод отвечает за то, что вернётся клиенту в serializer.data.
+        Здесь мы «модель в словарь» прокидываем в тот же самый формат,
+        который раньше формировали вручную.
+        """
+        data = model_to_dict(
+            instance,
+            fields=[
+                "id",
+                "incoming_amount",
+                "status",
+                "rate",
+                "invid",
+                "card",
+                "created_at",
+            ],
+        )
+        data["currency"] = instance.direction.give_away.code
+        data["requisite"] = model_to_dict(instance.requisite, fields=["card_number", "phone_number", "fio"])
+        data["country"] = instance.country.code
+        data["stock_market"] = instance.stock_market.name
+        return data
+
+
+class OrderScreenshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Orders
+        fields = ["screenshot"]

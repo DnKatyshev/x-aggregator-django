@@ -1,0 +1,37 @@
+{
+    "loading": "Տվյալները բեռնվում են...",
+    "step1_title": "Ընտրեք վճարման մեթոդը",
+    "step2_title": "Վճարում քարտով",
+    "step3_title": "Կցել վճարման կտրոնը",
+    "step4_title": "Հաստատում",
+    "button_next": "Հաջորդ",
+    "button_back": "Հետ",
+    "error_no_banks": "Վճարման համար հասանելի բանկեր չկան",
+    "error_no_merchant": "Առկա չէ Merchant ID",
+    "error_contract_not_found": "Պայմանագիրը չի գտնվել",
+    "error_order_creation": "Հայտի ստեղծման սխալ",
+    "selected": "Ընտրված է",
+    "button": "Կցել ֆայլը և շարունակել",
+    "error_no_orderId": "Չի նշվել orderId, անհնար է կցել վճարման կտրոնը",
+    "error_upload_screenshot": "Վճարման կտրոնը հնարավոր չէ կցել",
+    "copy": "Պատճենել",
+    "loading_requisites": "Բանկային տվյալները բեռնվում են…",
+    "payment": {
+        "time_left": "Վճարման համար մնացել է",
+        "select_bank": "Ընտրեք բանկը",
+        "steps": {
+        "open_bank_app": "Բացեք ձեր բանկային հավելվածը և անցեք փոխանցմանը",
+        "copy_requisites": "Պատճենեք ստորև նշված անհրաժեշտ բանկային տվյալները"
+        },
+        "card_number": "Քարտի համարը",
+        "phone": "Հեռախոս",
+        "fio": "Անուն Ազգանուն",
+        "paid_button": "Ես վճարել եմ",
+        "confirm_action": "Հաստատել գործողությունը՝",
+        "confirm_payment_sum": "Պատրաստե՞լ եք հաստատել {{sum}} գումարի վճարումը։",
+        "cancel": "Չեղարկել",
+        "confirm": "Հաստատել"
+    },
+    "payment_success": "Վճարումը հաջողությամբ կատարվել է"
+  }
+  
