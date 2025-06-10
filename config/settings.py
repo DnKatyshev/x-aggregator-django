@@ -38,10 +38,12 @@ INSTALLED_APPS = [
     "django_extensions",
     "corsheaders",
     "metrics",
+    'django.contrib.staticfiles',
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -145,6 +147,8 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "static"),
 ]
+
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 VITE_APP_DIR = BASE_DIR / "static" / "flow"
 VITE_STATIC_URL = "/static/flow/dist/"
