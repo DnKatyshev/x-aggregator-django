@@ -11,6 +11,7 @@ from pathlib import Path
 
 from django.core.asgi import get_asgi_application
 from whitenoise import WhiteNoise
+from asgiref.wsgi import WsgiToAsgi
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
@@ -21,9 +22,11 @@ django_asgi_app = get_asgi_application()
 BASE_DIR = Path(__file__).resolve().parent.parent
 static_root = BASE_DIR / "staticfiles"
 
-# Оборачиваем приложение в WhiteNoise
-application = WhiteNoise(
-    django_asgi_app,
-    root=str(static_root),  # папка, куда collectstatic складывает файлы
-    prefix="static/",       # STATIC_URL = '/static/'
+# Оборачиваем приложение в WhiteNoise (WSGI) и превращаем в ASGI
+application = WsgiToAsgi(
+    WhiteNoise(
+        django_asgi_app,
+        root=str(static_root),  # папка, куда collectstatic складывает файлы
+        prefix="static/",       # STATIC_URL = '/static/'
+    )
 )
