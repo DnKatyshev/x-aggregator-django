@@ -147,7 +147,7 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
 # где лежат исходные файлы (до collectstatic)
 STATICFILES_DIRS = [
-    BASE_DIR / "static",            
+    BASE_DIR / "static",            # в образе здесь static/flow/dist
 ]
 
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
@@ -156,7 +156,6 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 VITE_APP_DIR = BASE_DIR / "static" / "flow"
 # абсолютный путь до manifest.json после collectstatic
 VITE_MANIFEST_PATH = BASE_DIR / "staticfiles" / "flow" / "dist" / "manifest.json"
-
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
