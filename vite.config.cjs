@@ -14,9 +14,9 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: 'static/flow/dist',
+    outDir: path.resolve(__dirname, 'static/flow/dist'),  
     emptyOutDir: true,
-    manifest: 'manifest.json', // явно указываем путь к манифесту
+    manifest: true, 
     rollupOptions: {
       input: path.resolve(__dirname, 'static/flow/src/main.jsx'),
       output: {
@@ -27,4 +27,3 @@ export default defineConfig({
     },
   },
 })
-
