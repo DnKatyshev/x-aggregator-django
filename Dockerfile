@@ -32,6 +32,8 @@ COPY static/flow/ ./static/flow/
 RUN npm run build
 # → build output now in /app/static/flow/dist
 
+RUN cp -r ./static/flow/dist /dist-build
+
 # 4) Установка Python-зависимостей
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
