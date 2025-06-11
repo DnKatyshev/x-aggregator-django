@@ -74,11 +74,11 @@ class Appeal(models.Model):
     )
 
     class Meta:
-        verbose_name = "Аппеляция"
-        verbose_name_plural = "Аппеляции"
+        verbose_name = "Апелляции"
+        verbose_name_plural = "Апелляции"
 
     def __str__(self):
-        return f"Аппеляция #{self.id} - Заявка {self.order.id} ({self.status})"
+        return f"Апелляция #{self.id} - Заявка {self.order.id} ({self.status})"
 
     def save(self, *args, **kwargs):
         if not self.pk:
