@@ -18,17 +18,28 @@ def send_appeal_status_changed_message(self, appeal_id):
 
 
 @sync_to_async
-def get_merchant_and_groups(appeal_id):
-    appeal = Appeal.objects.select_related("order__merchant").prefetch_related("order__merchant__telegram_groups").get(id=appeal_id)
+def get_appeal_and_groups(appeal_id):
+    appeal = Appeal.objects.select_related(
+        "order__merchant",
+        "order__trader"
+    ).prefetch_related(
+        "order__merchant__telegram_groups",
+        "order__trader__telegram_groups"
+    ).get(id=appeal_id)
+
     merchant = appeal.order.merchant
-    groups = list(merchant.telegram_groups.all())
-    return appeal, merchant, groups
+    trader = appeal.order.trader
+
+    merchant_groups = list(merchant.telegram_groups.all())
+    trader_groups = list(trader.telegram_groups.all())
+
+    all_groups = list(set(merchant_groups) | set(trader_groups))
+
+    return appeal, all_groups
 
 
 async def _send_appeal_created_message(appeal_id):
-    appeal, merchant, groups = await get_merchant_and_groups(appeal_id)
-    if not merchant:
-        return
+    appeal, groups = await get_appeal_and_groups(appeal_id)
     message = (
         f"По ордеру {appeal.order.id} была создана аппеляция на сумму {appeal.sum}\nid аппеляции - {appeal.id}, сейчас ее статус - {appeal.status}"
     )
@@ -37,9 +48,7 @@ async def _send_appeal_created_message(appeal_id):
 
 
 async def _send_appeal_status_changed_message(appeal_id):
-    appeal, merchant, groups = await get_merchant_and_groups(appeal_id)
-    if not merchant:
-        return
+    appeal, groups = await get_appeal_and_groups(appeal_id)
     message = f"Аппеляция {appeal.id} по ордеру {appeal.order.id} теперь {appeal.status}"
     for group in groups:
         await bot.send_message(chat_id=group.chat_id, text=message)
