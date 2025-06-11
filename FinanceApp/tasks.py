@@ -185,10 +185,15 @@ def check_status(self, order_id, url: str) -> None:
         return
     trader_handler = INTEGRATIONS_DATA.get(order.trader.title)
     trader_data = trader_handler(data)
-    if trader_data.status() in [Orders.Status.COMPLETED, Orders.Status.CANCELED]:
-        order.status = trader_data.status()
-        order.save()
-        # PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False, expires=timezone.now())
+    if trader_data.status() == Orders.Status.COMPLETED:
+        order.completed()
+        pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
+        pt.enabled = False
+        pt.expires = timezone.now()
+        pt.save()
+        logger.info(f"Order {order_id} завершен статус ({trader_data.status()}). Отключаю таск.")
+    elif trader_data.status() == Orders.Status.CANCELED:
+        order.canceled()
         pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
         pt.enabled = False
         pt.expires = timezone.now()
