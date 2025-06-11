@@ -30,6 +30,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=app:app . .
 COPY --chown=app:app important/.env important/.env
 
+RUN chmod -R 777 /app/staticfiles
+
 # Удаляем frontend файлы из backend контейнера
 RUN rm -rf ./static/flow/src ./static/flow/node_modules package*.json vite.config.cjs
 
