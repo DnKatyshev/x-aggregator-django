@@ -30,8 +30,8 @@ def get_appeal_and_groups(appeal_id):
     merchant = appeal.order.merchant
     trader = appeal.order.trader
 
-    merchant_groups = list(merchant.telegram_groups.all())
-    trader_groups = list(trader.telegram_groups.all())
+    merchant_groups = list(merchant.telegram_groups.all()) if merchant else []
+    trader_groups = list(trader.telegram_groups.all()) if trader else []
 
     all_groups = list(set(merchant_groups) | set(trader_groups))
 
