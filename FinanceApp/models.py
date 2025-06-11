@@ -110,63 +110,49 @@ class Orders(models.Model):
         Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
-        if self.status == self.Status.COMPLETED:
-            return
-        with transaction.atomic():
-            self.trader.frozen_balance -= self.outgoing_amount + self.commission
-            self.trader.reward += self.commission_trader
-            self.trader.save()
-            self.merchant.balance += self.outgoing_amount
-            self.merchant.save()
-            # self.agant.reward += self.commission_agent
-            # self.agant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance += self.commission_owner
-                owner.save()
-            self.status = self.Status.COMPLETED
-            self.save()
+        self.status = self.Status.COMPLETED
+        self.save()
+        self.trader.frozen_balance -= self.outgoing_amount + self.commission
+        self.trader.balance += self.commission_trader
+        self.trader.save()
+        self.merchant.balance += self.outgoing_amount
+        self.merchant.save()
+        if owner := Owner.objects.filter().first():
+            owner.balance += self.commission_owner
+            owner.save()
 
     def canceled(self):
         """
         Зачисление средств замороженых обратно трейдеру по сделке
         :return:
         """
-        if self.status == self.Status.CANCELED:
-            return
-        with transaction.atomic():
-            self.trader.frozen_balance -= self.outgoing_amount + self.commission
-            self.trader.balance += self.outgoing_amount + self.commission
-            self.trader.save()
-            self.status = self.Status.CANCELED
-            self.save()
+        self.status = self.Status.CANCELED
+        self.save()
+        self.trader.frozen_balance -= self.outgoing_amount + self.commission
+        self.trader.balance += self.outgoing_amount + self.commission
+        self.trader.save()
 
     def pending(self):
         """
         Заморозка средств платежки по сделке
         :return:
         """
-        if self.status == self.Status.PENDING:
-            return
-        with transaction.atomic():
-            self.trader.balance -= self.outgoing_amount + self.commission
-            self.trader.frozen_balance += self.outgoing_amount + self.commission
-            self.trader.save()
-            self.status = self.Status.PENDING
-            self.save()
+        self.status = self.Status.PENDING
+        self.save()
+        self.trader.balance -= self.outgoing_amount + self.commission
+        self.trader.frozen_balance += self.outgoing_amount + self.commission
+        self.trader.save()
 
     def dispute(self):
         """
         Заморозка средств платежки при споре
         :return:
         """
-        if self.status == self.Status.DISPUTE:
-            return
-        with transaction.atomic():
-            self.trader.balance -= self.outgoing_amount + self.commission
-            self.trader.frozen_balance += self.outgoing_amount + self.commission
-            self.trader.save()
-            self.status = self.Status.DISPUTE
-            self.save()
+        self.status = self.Status.DISPUTE
+        self.save()
+        self.trader.balance -= self.outgoing_amount + self.commission
+        self.trader.frozen_balance += self.outgoing_amount + self.commission
+        self.trader.save()
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
@@ -238,8 +224,10 @@ class Withdraw(models.Model):
 class BalanceOperation(models.Model):
     class Type(models.TextChoices):
         MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
+        TRADER_DEPOSIT = ("trader_deposit", "Зачисление средств трейдеру")
         PLATFORM_FEE = ("platform_fee", "Начисление комиссии платформе")
         FROZEN_BALANCE_WITHDRAW = ("frozen_balance_withdraw", "Списание замороженного баланса")
+        TRADER_BALANCE_WITHDRAW = ("trader_balance_withdraw", "Списание средств трейдера")
         FROZEN_BALANCE_REFUND = ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке")
         BALANCE_FREEZE = ("balance_freeze", "Заморозка баланса при старте ордера")
         TRADER_REWARD = ("trader_reward", "начисление вознаграждения трейдера")

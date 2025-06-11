@@ -21,7 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
-    'django_vite',
+    "django_vite",
     "django.contrib.staticfiles",
     "rest_framework",
     "django_celery_beat",
@@ -39,11 +39,11 @@ INSTALLED_APPS = [
     "django_extensions",
     "corsheaders",
     "metrics",
-    ]
+]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    'whitenoise.middleware.WhiteNoiseMiddleware',
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -153,10 +153,10 @@ STATICFILES_DIRS = [
     BASE_DIR / "staticfiles/flow/dist",  
 ]
 
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
-VITE_MANIFEST_PATH = BASE_DIR / 'static/flow/dist/manifest.json'
-VITE_STATIC_URL_PREFIX = '/static/flow/dist/'
+VITE_MANIFEST_PATH = BASE_DIR / "static/flow/dist/manifest.json"
+VITE_STATIC_URL_PREFIX = "/static/flow/dist/"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")

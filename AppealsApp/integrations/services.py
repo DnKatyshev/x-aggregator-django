@@ -233,11 +233,8 @@ class SweetsIntegrations(IntegrationService):
                 pass
         return files
 
-    def _prepare_data(self, appeal:Appeal) -> dict:
-        return {
-            "comment": "invalid sum" 
-            if appeal.sum != appeal.order.incoming_amount else ""
-        }
+    def _prepare_data(self, appeal: Appeal) -> dict:
+        return {"comment": "invalid sum" if appeal.sum != appeal.order.incoming_amount else ""}
 
 
 XPaymentsIntegration.register("x-payments")

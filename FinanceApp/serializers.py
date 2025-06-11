@@ -140,11 +140,11 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
         # response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
         response = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=10, headers=headers)
         response.raise_for_status()
+        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}, ответ: {response.text}")
     except httpx.RequestError as e:
         logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}")
         return None
     else:
-        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}")
         return response.json()
 
 
@@ -203,9 +203,13 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             fio = card_data.get("fio") or None
             update_status_url = data.get("update_status_url") or None
             tb = TraderBanks.objects.filter(trader__title="XPayments", code=data.get("bank")).first()
-            if not tb and not tb.goatx_bank:
+            if not tb:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
             bank_requisite = tb.goatx_bank.code
         elif deals_data := data.get("deals"):  # TODO временное решение только по Cryptopoly
             if not deals_data:
@@ -220,9 +224,13 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             option_requisite = deals_data.get("paymentOption", None)
             update_status_url = data.get("update_status_url") or None
             tb = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals_data.get("paymentMethod")).first()
-            if not tb and not tb.goatx_bank:
+            if not tb:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
             bank_requisite = tb.goatx_bank.code
         elif order_data := data.get("order"):  # TODO временное решение только по PayUp
             requisite_data = order_data.get("requisite")
@@ -234,9 +242,13 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             option_requisite = requisite_data.get("payment_method")
             update_status_url = data.get("update_status_url") or None
             tb = TraderBanks.objects.filter(trader__title="PayUp", code=requisite_data.get("bank").get("name")).first()
-            if not tb and not tb.goatx_bank:
+            if not tb:
                 txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
                 continue
+            else:
+                if not tb.goatx_bank:
+                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
+                    continue
             bank_requisite = tb.goatx_bank.code
         elif data.get("platform_id"):  # TODO временное решение только по Sweets
             card = data.get("bank_details") or None if "c2c" == data.get("type_pay") else None

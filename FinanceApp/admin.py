@@ -313,6 +313,8 @@ class OrdersAdmin(admin.ModelAdmin):
                 obj.completed()
             elif new_status == Orders.Status.CANCELED:
                 obj.canceled()
+            elif new_status == Orders.Status.DISPUTE:
+                obj.dispute()
 
     inlines = [AppealInline, BalanceOperationInline]
 
