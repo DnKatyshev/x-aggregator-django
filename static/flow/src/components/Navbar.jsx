@@ -8,7 +8,7 @@ export function Navbar({ isDark, toggleTheme }) {
   const { i18n } = useTranslation();
 
   return (
-    <header className="bg-white dark:bg-gray-900 text-white-900 dark:text-gray-100 shadow-md sticky top-0 z-10">
+    <header className="bg-white dark:bg-gray-900 text-white-900 dark:text-white-100 shadow-md sticky top-0 z-10">
     <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
         <h1 className="text-xl font-semibold">GOATX</h1>
         <div className="flex items-center space-x-4">
