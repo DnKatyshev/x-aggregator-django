@@ -408,7 +408,7 @@ class ReceiveOrderStatus(APIView):
         incoming_amount = request.data.get("OutSum")
         og_amount = request.data.get("FactSum")
         xp = XPayments()
-        if signature != xp._signature(f"{incoming_amount}:{order_id}:{xp.api_key}"):
+        if signature != xp._signature(f"{order_id}:{incoming_amount}:{xp.api_key}"):
             txn_logger.warning(f"Error change order status: {request.data}")
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
         order_status = XPaymentsDataMap.STATUS_MAPPING.get(status_value)
