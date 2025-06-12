@@ -401,14 +401,14 @@ class ReceiveOrderStatus(APIView):
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
     def get(self, request, *args, **kwargs):     # TODO это только для XPayments
-        order_id = request.query_params.get("InvId")
-        status_value = request.query_params.get("Status")
-        signature = request.query_params.get("SignatureValue")
-        bank = request.query_params.get("PaymentMethod")
-        incoming_amount = request.query_params.get("OutSum")
-        og_amount = request.query_params.get("FactSum")
+        order_id = request.GET.get("InvId")
+        status_value = request.GET.get("Status")
+        signature = request.GET.get("SignatureValue")
+        bank = request.GET.get("PaymentMethod")
+        incoming_amount = request.GET.get("OutSum")
+        og_amount = request.GET.get("FactSum")
         xp = XPayments()
-        txn_logger.warning(f"{request} | {request.data} | {og_amount} | {order_id} | {xp.api_key}")
+        txn_logger.warning(f"{request} | {request.GET} | {og_amount} | {order_id} | {xp.api_key}")
         if signature != xp._signature(f"{og_amount}:{order_id}:{xp.api_key}"):
             txn_logger.warning(f"Error change order status: {request.data}")
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
