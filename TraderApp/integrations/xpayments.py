@@ -3,6 +3,7 @@ import httpx
 
 from AppealsApp.models import Appeal, File
 from FinanceApp.models import Orders
+from TraderApp.models import TraderBanks
 from config.settings import XPAYMENTS_API_KEY, ENV_TYPE
 
 
@@ -54,3 +55,97 @@ class XPayments:
     def get_banks(self) -> list:
         response = httpx.get("https://api.x-payments.me/api/banks")
         return response.json()
+
+    def check_order(self, order: Orders):
+        data = {
+            "merchant": self.id_xp,
+            "invid": str(order.id),
+            "signature": self._signature(f"{self.login}:{int(order.incoming_amount)}:{order.id}:{self.api_key}"),
+        }
+        response = httpx.post(f"https://api.xpayments.ru/api/orders/checkStatus", json=data)
+        return response
+
+
+class XPaymentsDataMap:
+    STATUS_MAPPING = {
+        "confirmed": Orders.Status.COMPLETED,
+        "canceled": Orders.Status.CANCELED,
+        "pending": Orders.Status.PENDING,
+        "dispute": Orders.Status.DISPUTE,
+        # "error": "",
+    }
+
+    def __init__(self, raw: dict):
+        self.raw = raw or {}
+
+    def id(self) -> str:
+        return self.raw.get("invid", "").strip()
+
+    def operation(self) -> str:
+        return self.raw.get("operation", "").strip()
+
+    def payment_method(self) -> str:
+        if not self.raw.get("sbp") and not self.raw.get("account_transfer") and not self.raw.get("trans_gov"):
+            return "card"
+        elif self.raw.get("sbp"):
+            return "sbp"
+        elif self.raw.get("account_transfer"):
+            return "bank_account"
+        elif self.raw.get("trans_gov"):
+            return ""
+        return ""
+
+    def status(self) -> str:
+        return self.STATUS_MAPPING.get(self.raw.get("status").strip(), "")
+
+    def incoming_amount(self) -> float:
+        return self.raw.get("sum", 0.0)     # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0) # Вариант если разрешаем изменение суммы платежкой
+
+    def outgoing_amount(self) -> float:
+        return 0.0
+
+    def rate(self) -> float:
+        return self.raw.get("curs", 0.0)
+
+    def bank(self) -> str:
+        trader_bank = TraderBanks.objects.filter(trader__title="XPayments", code=self.raw.get("bank")).first() if self.raw.get("bank") else []
+        return trader_bank.goatx_bank.code if trader_bank else ""
+
+    def requisite_card(self) -> str:
+        requisite = self.raw.get("card", {})
+        return requisite.get("number", "").strip() if self.payment_method() == "card" else ""
+
+    def requisite_phone(self) -> str:
+        requisite = self.raw.get("card", {})
+        return requisite.get("telefon", "").strip() if self.payment_method() == "sbp" else ""
+
+    def requisite_bank_account(self) -> str:
+        requisite = self.raw.get("card", {})
+        return requisite.get("account_number", "").strip() if self.payment_method() == "bank_account" else ""
+
+    def requisite_fio(self) -> str:
+        requisite = self.raw.get("card", {})
+        return requisite.get("fio", "").strip()
+
+    def status_url(self) -> str:
+        return ""
+
+    def clean(self) -> dict:
+        return {
+            "id": self.id(),
+            "operation": self.operation(),
+            "payment_method": self.payment_method(),
+            "status": self.status(),
+            "incoming_amount": self.incoming_amount(),
+            "outgoing_amount": self.outgoing_amount(),
+            "rate": self.rate(),
+            "bank": self.bank(),
+            "requisite_card": self.requisite_card(),
+            "requisite_phone": self.requisite_phone(),
+            "requisite_bank_account": self.requisite_bank_account(),
+            "requisite_fio": self.requisite_fio(),
+            "status_url": self.status_url(),
+        }
+
+    def __str__(self) -> str:
+        return str(self.clean())
