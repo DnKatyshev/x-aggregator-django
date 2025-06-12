@@ -70,7 +70,7 @@ class XPayments:
 class XPaymentsDataMap:
     STATUS_MAPPING = {
         "confirmed": Orders.Status.COMPLETED,
-        "canceled": Orders.Status.CANCELED,
+        "cancelled": Orders.Status.CANCELED,
         "pending": Orders.Status.PENDING,
         "dispute": Orders.Status.DISPUTE,
         # "error": "",
