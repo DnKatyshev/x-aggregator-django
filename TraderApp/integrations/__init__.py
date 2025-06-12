@@ -1,7 +1,7 @@
 from TraderApp.integrations.cryptopoly import CryptopolyDataMap
 from TraderApp.integrations.payup import PayupDataMap
 from TraderApp.integrations.sweets import SweetsDataMap
-from TraderApp.integrations.xpayments import XPaymentsDataMap, XPayments
+from TraderApp.integrations.xpayments import XPayments, XPaymentsDataMap
 
 ORDER_DATA = {
     "XPayments": XPaymentsDataMap,

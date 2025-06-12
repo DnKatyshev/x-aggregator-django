@@ -1,8 +1,9 @@
 import hashlib
 
-from AppealsApp.models import Appeal
 from django.core.exceptions import ObjectDoesNotExist
-from FinanceApp.models import Trader, Orders
+
+from AppealsApp.models import Appeal
+from FinanceApp.models import Orders, Trader
 
 
 class BaseWebhookHandler:

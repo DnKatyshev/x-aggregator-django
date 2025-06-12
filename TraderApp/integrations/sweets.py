@@ -1,8 +1,10 @@
 import json
+
 import httpx
+
+from config.settings import SWEETS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
-from config.settings import SWEETS_API_KEY
 
 
 class Sweets:
@@ -18,7 +20,6 @@ class Sweets:
         print(response.headers)
         return response.json()
 
-    #
     def _gen_header_and_payload(self, payload=None, body_schema: str = "application/json"):
         if payload is None:
             payload = {}

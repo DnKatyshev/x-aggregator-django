@@ -1,8 +1,9 @@
 import json
 import os
+
+from django import template
 from django.conf import settings
 from django.utils.safestring import mark_safe
-from django import template
 
 register = template.Library()
 
@@ -11,7 +12,7 @@ register = template.Library()
 def render_vite_bundle(entry):
     manifest_path = os.path.join(settings.BASE_DIR, "static", "flow", "dist", "manifest.json")
 
-    with open(manifest_path, "r") as f:
+    with open(manifest_path) as f:
         manifest = json.load(f)
 
     if entry not in manifest:

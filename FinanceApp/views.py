@@ -10,26 +10,26 @@ from django.forms import model_to_dict
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.views import View
+from django.views.decorators.csrf import csrf_exempt
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
+
+# from .models import WebhookService
+from rest_framework.decorators import action, api_view
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.integrations import XPayments, XPaymentsDataMap
+
 from .models import Deposit, Orders, Trader
-from .serializers import OrdersSerializer, BasicOrdersSerializer, OrderScreenshotSerializer
+from .serializers import BasicOrdersSerializer, OrderScreenshotSerializer, OrdersSerializer
 from .tasks import check_deposit_task
 from .webhook import WEBHOOK_HANDLERS
-
-# from .models import WebhookService
-from rest_framework.decorators import api_view
-from django.views.decorators.csrf import csrf_exempt
-from django.utils.decorators import method_decorator
-from rest_framework.decorators import action
-from rest_framework.parsers import MultiPartParser, FormParser
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -399,7 +399,7 @@ class ReceiveOrderStatus(APIView):
             order.cancelled()
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
-    def get(self, request, *args, **kwargs):     # TODO это только для XPayments
+    def get(self, request, *args, **kwargs):  # TODO это только для XPayments
         order_id = request.GET.get("InvId")
         status_value = request.GET.get("Status")
         signature = request.GET.get("SignatureValue")
@@ -495,7 +495,7 @@ class OrderWebhook(APIView):
     def post(self, request, order_id, *args, **kwargs):
         order = Orders.objects.filter(id=order_id).first()
         if order is None:
-            return Response({"error": f"Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Such Order does not exist"}, status=status.HTTP_400_BAD_REQUEST)
         handler_class = WEBHOOK_HANDLERS.get(order.trader.title)
         if handler_class is None:
             return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)

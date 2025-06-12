@@ -15,6 +15,8 @@ from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
 
+from .fitlers import MerchantFilter, TraderFilter
+
 
 @admin.register(File, site=custom_admin_site)
 class FileAdmin(admin.ModelAdmin):
@@ -70,7 +72,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "expiration_datetime",
         "is_repeat_payment",
     ]
-    list_filter = ["status", "user"]
+    list_filter = ["status", "user", TraderFilter, MerchantFilter]
     search_fields = [
         "id",
         "order__id",

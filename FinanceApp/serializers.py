@@ -6,9 +6,9 @@ import uuid
 import httpx
 from asgiref.sync import async_to_sync
 from django.db.models import Q
+from django.forms.models import model_to_dict
 from django.utils import timezone
 from rest_framework import serializers
-from django.forms.models import model_to_dict
 
 from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
@@ -216,7 +216,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             continue
         try:
             currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)
-        except Exception as e:
+        except Exception:
             txn_logger.warning(f"Currencies not found: asset {tc.direction.give_away.asset}, bank {bank_requisite}", extra={"start_time": start})
             continue
         conditions = Q()

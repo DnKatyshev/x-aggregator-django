@@ -2,14 +2,14 @@ import binascii
 import hashlib
 import json
 import time
-import httpx
 
+import httpx
 from nacl.signing import SigningKey
 
 from AppealsApp.models import Appeal
+from config.settings import PAYUP_API_KEY, PAYUP_API_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
-from config.settings import PAYUP_API_KEY, PAYUP_API_SECRET
 
 
 class PayUp:
@@ -67,7 +67,7 @@ class PayUp:
                 "id": str(order.merchant.id),
             },
             "payment_method": "CARD",  # "CARD" "MTP" "MTP_INTERNATIONAL" "MTP" — Mobile Transfer Protocol
-            "webhook_url": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
+            "webhook_url": f"https://goatx.me/api/order/order_webhook/{order.id!s}/",
         }
         return self._gen_header_and_payload(uri, payload=payload)
 

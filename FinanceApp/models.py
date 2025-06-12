@@ -1,15 +1,14 @@
+import os
 import uuid
+from functools import partial
 
-from django.db import models
+from django.db import models, transaction
 
 from MainApp.models import Countries, Directions, StockMarkets
 from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
-from django.db import transaction
-import os
-from functools import partial
 
 
 def upload_path(instance, filename, folder=None):

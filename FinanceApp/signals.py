@@ -3,8 +3,9 @@ import logging
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from .models import Deposit, Orders, BalanceOperation
 from FinanceApp.models import Owner
+
+from .models import BalanceOperation, Deposit, Orders
 from .tasks import check_deposit_payment_for_deposit, send_order_task
 
 logger = logging.getLogger(__name__)

@@ -85,7 +85,7 @@ DATABASES = (
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }
     }
-    if ENV_TYPE != "development"
+    if ENV_TYPE == "development"
     else {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -150,7 +150,7 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 # ]
 # settings.py
 STATICFILES_DIRS = [
-    BASE_DIR / "staticfiles/flow/dist",  
+    BASE_DIR / "staticfiles/flow/dist",
 ]
 
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"

@@ -6,7 +6,8 @@ from datetime import timedelta
 import httpx
 from celery import shared_task
 from django.utils import timezone
-from django_celery_beat.models import PeriodicTask, IntervalSchedule
+from django_celery_beat.models import IntervalSchedule, PeriodicTask
+
 from FinanceApp.models import Orders
 from TraderApp.integrations import ORDER_DATA, REQUEST_DATA
 from utils.tron_service import check_wallet_deposit
@@ -127,7 +128,7 @@ def send_order_task(url, data):
 def run_check_status(order: Orders, url=None):
     if not url or order.trader.title not in REQUEST_DATA:
         return
-    task_name = f"check_order_status_{str(order.id)}"
+    task_name = f"check_order_status_{order.id!s}"
 
     schedule, _ = IntervalSchedule.objects.get_or_create(every=1, period=IntervalSchedule.MINUTES)
     pt, created = PeriodicTask.objects.get_or_create(

@@ -5,10 +5,11 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from AppealsApp.models import Appeal
-from TraderApp.integrations.xpayments import XPayments
 from bot.tasks import send_appeal_created_message, send_appeal_status_changed_message
-from .integrations.utils import get_service_name
+from TraderApp.integrations.xpayments import XPayments
+
 from .integrations.services import INTEGRATION_REGISTRY
+from .integrations.utils import get_service_name
 
 logger = logging.getLogger(__name__)
 xcreads = XPayments()

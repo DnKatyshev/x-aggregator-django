@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import tempfile
@@ -9,11 +10,10 @@ from django.core.files import File as DjangoFile
 
 from AppealsApp.models import Appeal, File
 from FinanceApp.models import Orders
+from TraderApp.integrations.payup import PayUp
 
 from .models import MessageTemplate, TelegramGroup
 from .utils import detect_file_type
-from TraderApp.integrations.payup import PayUp
-import logging
 
 logger = logging.getLogger(__name__)
 

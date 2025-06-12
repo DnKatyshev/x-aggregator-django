@@ -1,10 +1,11 @@
 import hashlib
+
 import httpx
 
 from AppealsApp.models import Appeal, File
+from config.settings import ENV_TYPE, XPAYMENTS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
-from config.settings import XPAYMENTS_API_KEY, ENV_TYPE
 
 
 class XPayments:
@@ -62,7 +63,7 @@ class XPayments:
             "invid": str(order.id),
             "signature": self._signature(f"{self.login}:{int(order.incoming_amount)}:{order.id}:{self.api_key}"),
         }
-        response = httpx.post(f"https://api.xpayments.ru/api/orders/checkStatus", json=data)
+        response = httpx.post("https://api.xpayments.ru/api/orders/checkStatus", json=data)
         return response
 
 

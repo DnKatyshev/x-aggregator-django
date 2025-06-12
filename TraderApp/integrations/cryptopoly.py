@@ -1,13 +1,14 @@
-import hashlib
-import json
 import base64
+import hashlib
 import hmac
+import json
+from urllib.parse import urljoin
+
 import httpx
 
-from urllib.parse import urljoin
+from config.settings import CRYPTOPOLY_API_KEY, CRYPTOPOLY_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import Trader, TraderBanks
-from config.settings import CRYPTOPOLY_SECRET, CRYPTOPOLY_API_KEY
 
 
 class Cryptopoly:
@@ -71,7 +72,7 @@ class Cryptopoly:
             "type": "in",
             "amount": str(order.incoming_amount),
             "currency": order.direction.give_away.asset.code,
-            "notificationUrl": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
+            "notificationUrl": f"https://goatx.me/api/order/order_webhook/{order.id!s}/",
             "notificationToken": hashlib.sha256(token_sign.encode()).hexdigest(),
             "internalId": str(order.id),
             # "userId": "uid-1",
