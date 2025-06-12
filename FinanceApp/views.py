@@ -374,7 +374,6 @@ class ReceiveOrderStatus(APIView):
         },
         tags=["Orders"],
     )
-
     def post(self, request):
         order_id = request.data.get("order_id") or request.data.get("InvId")
         status_value = request.data.get("status") or request.data.get("Status")
@@ -400,7 +399,7 @@ class ReceiveOrderStatus(APIView):
             order.cancelled()
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
-    def get(self, request):     # TODO это только для XPayments
+    def get(self, request):  # TODO это только для XPayments
         order_id = request.data.get("InvId")
         status_value = request.data.get("Status")
         signature = request.data.get("SignatureValue")
@@ -491,6 +490,7 @@ class OrderWebhook(APIView):
     """
     Приём обновленых данных по номеру заявки
     """
+
     def post(self, request, order_id, *args, **kwargs):
         order = Orders.objects.filter(id=order_id).first()
         if order is None:

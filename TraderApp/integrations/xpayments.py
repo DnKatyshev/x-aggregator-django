@@ -99,7 +99,9 @@ class XPaymentsDataMap:
         return self.STATUS_MAPPING.get(self.raw.get("status").strip(), "")
 
     def incoming_amount(self) -> float:
-        return self.raw.get("sum", 0.0)     # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0) # Вариант если разрешаем изменение суммы платежкой
+        return self.raw.get(
+            "sum", 0.0
+        )  # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0) # Вариант если разрешаем изменение суммы платежкой
 
     def outgoing_amount(self) -> float:
         return 0.0

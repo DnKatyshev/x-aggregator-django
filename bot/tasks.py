@@ -19,13 +19,11 @@ def send_appeal_status_changed_message(self, appeal_id):
 
 @sync_to_async
 def get_appeal_and_groups(appeal_id):
-    appeal = Appeal.objects.select_related(
-        "order__merchant",
-        "order__trader"
-    ).prefetch_related(
-        "order__merchant__telegram_groups",
-        "order__trader__telegram_groups"
-    ).get(id=appeal_id)
+    appeal = (
+        Appeal.objects.select_related("order__merchant", "order__trader")
+        .prefetch_related("order__merchant__telegram_groups", "order__trader__telegram_groups")
+        .get(id=appeal_id)
+    )
 
     merchant = appeal.order.merchant
     trader = appeal.order.trader

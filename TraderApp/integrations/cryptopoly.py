@@ -159,7 +159,6 @@ class Cryptopoly:
         return self._public_request("GET", path)
 
 
-
 class CryptopolyDataMap:
     # {
     #     "id": "991a0e40-8cbd-405a-80fa-c84f2e4d5c6a",
@@ -260,7 +259,9 @@ class CryptopolyDataMap:
 
     def bank(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
-        trader_bank = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("paymentMethod") else []
+        trader_bank = (
+            TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("paymentMethod") else []
+        )
         return trader_bank.goatx_bank.code if trader_bank else ""
 
     def requisite_card(self) -> str:

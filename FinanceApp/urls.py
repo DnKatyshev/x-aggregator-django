@@ -1,6 +1,5 @@
 from django.urls import path
-from .views import CreateOrderView, BasicCreateOrderView, OrderUploadScreenshotView, ReceiveOrderStatus, CheckOrderView, \
-    OrderWebhook
+from .views import CreateOrderView, BasicCreateOrderView, OrderUploadScreenshotView, ReceiveOrderStatus, CheckOrderView, OrderWebhook
 from django.views.decorators.csrf import csrf_exempt
 
 urlpatterns = [

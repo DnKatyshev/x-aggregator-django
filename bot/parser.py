@@ -13,6 +13,9 @@ from FinanceApp.models import Orders
 from .models import MessageTemplate, TelegramGroup
 from .utils import detect_file_type
 from TraderApp.integrations.payup import PayUp
+import logging
+
+logger = logging.getLogger(__name__)
 
 payup = PayUp()
 
@@ -79,7 +82,7 @@ async def recognize_pattern(message: types.Message) -> MessageTemplate:
     message_text = message.text or message.caption or ""
     chat_id = message.chat.id
     templates = await get_templates(chat_id)
-    print(message_text)
+    logger.info(message_text)
     message_keywords = extract_keywords(message_text)
 
     best_match = None
@@ -162,27 +165,27 @@ async def parse_message(message: types.Message):
     amounts = find_amount(message_text)
     merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group else None
     if pattern is None or group is None:
-        print("pattern or amount or group couldnt be parsed")
-        print(pattern, len(amounts), group)
+        logger.info("pattern or amount or group couldnt be parsed")
+        logger.info(pattern, len(amounts), group)
         if pattern:
             return await support_group_fallback(message, merchant_user, True)
         return await support_group_fallback(message)
     try:
         invid = get_invid(message_text, pattern)
     except Exception:
-        print("parsing problem")
+        logger.info("parsing problem")
         return await support_group_fallback(message, merchant_user, True)
 
     if invid is None:
-        print("invid is none, so parsing is not success")
+        logger.info("invid is none, so parsing is not success")
         return await support_group_fallback(message, merchant_user, True)
     order = await get_order(invid)
     if order is None:
-        print("no such order")
+        logger.info("no such order")
         return await support_group_fallback(message, merchant_user, True)
 
     if order.status != "canceled":
-        print("status not cancelled")
+        logger.info("status not cancelled")
         return await message.reply(f"данный ордер имеет статус - {order.status}")
     amount = str(int(amounts[0])) if amounts else order.incoming_amount
     image_path = None
@@ -211,21 +214,21 @@ async def parse_message(message: types.Message):
         document_path = temp_file.name
 
     if temp_file:
+
         @sync_to_async
         def save_file(file_path, file_type):
             with open(file_path, "rb") as f:
                 django_file = DjangoFile(f, name=os.path.basename(file_path))
-                file_instance = File(
-                    file=django_file, type=file_type, side=File.Side.MERCHANT, user=merchant_user, order=order
-                )
+                file_instance = File(file=django_file, type=file_type, side=File.Side.MERCHANT, user=merchant_user, order=order)
                 file_instance.save()
             return file_instance
+
         file_type = detect_file_type(temp_file.name)
         file_instance = await save_file(temp_file.name, file_type)
         temp_file.close()
         os.unlink(temp_file.name)
     if await existing_appeal_check(order):
-        print("appeal already exists")
+        logger.info("appeal already exists")
         return await message.reply("апеляция по этому ордеру уже существует")
     try:
         await create_appeal(order, amount, merchant_user, file_instance)
@@ -235,10 +238,10 @@ async def parse_message(message: types.Message):
             os.unlink(video_path)
         elif document_path:
             os.unlink(document_path)
-        print("appeal successfully created")
+        logger.info("appeal successfully created")
         return await message.reply(f"апелляция по ордеру {invid} создана")
     except Exception as e:
-        print(f"error with appeal creation {e!s}")
+        logger.info(f"error with appeal creation {e!s}")
         return await support_group_fallback(message, merchant_user, True)
 
 
@@ -249,10 +252,10 @@ async def process_order_status(message: types.Message, invid):
         return
     order = await get_order(invid)
     if order is None:
-        print("no such order")
+        logger.info("no such order")
         return await support_group_fallback(message, group.merchant.user_account, True)
     appeal = await sync_to_async(Appeal.objects.filter(order=order).last)()
     if appeal is None:
-        print("Такая апеляция не найдена", invid)
+        logger.info("Такая апеляция не найдена", invid)
         return await message.reply(f"Апеляция по ордеру {invid} не найдена")
     return await message.reply(f"статус по ордеру - {appeal.status}")

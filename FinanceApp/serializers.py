@@ -208,8 +208,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         method_requisite = trader_order_data.payment_method()
         bank_requisite = trader_order_data.bank()
         if not bank_requisite:
-            txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком: ({bank_requisite})",
-                               extra={"start_time": start})
+            txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком: ({bank_requisite})", extra={"start_time": start})
             continue
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract

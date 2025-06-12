@@ -21,7 +21,7 @@ class FileAdmin(admin.ModelAdmin):
     list_display = ["file", "type", "side", "user", "upload_url"]
     list_filter = ["type", "side", "user"]
     search_fields = ["file", "type", "side", "user__login"]
-    autocomplete_fields = ['order']
+    autocomplete_fields = ["order"]
 
     def get_readonly_fields(self, request, obj=None):
         readonly_fields = list(super().get_readonly_fields(request, obj))
@@ -81,7 +81,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "expiration_datetime",
     ]
     filter_horizontal = ("files",)  # Add this line for M2M UI
-    autocomplete_fields = ['order']
+    autocomplete_fields = ["order"]
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
