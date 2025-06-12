@@ -34,12 +34,15 @@ def get_group(chat_id):
 
 @sync_to_async
 def get_admin_group():
-    return TelegramGroup.objects.filter(is_support=True).first()
+    return TelegramGroup.objects.filter(is_support=True).select_related("merchant__user_account", "provider__user_account").first()
 
 
 @sync_to_async
 def get_order(invid):
-    return Orders.objects.filter(invid=invid).last()
+    try:
+        return Orders.objects.filter(invid=invid).last() or Orders.objects.filter(id=invid).last()
+    except:
+        return
 
 
 @sync_to_async
@@ -54,7 +57,7 @@ def create_appeal(order, amount, merchant_user, file_instance):
         sum=amount,
         user=merchant_user,
     )
-    appeal.files.set([file_instance.code])
+    appeal.files.set([file_instance.code]) if file_instance else None
     return appeal
 
 
@@ -89,7 +92,8 @@ async def recognize_pattern(message: types.Message) -> MessageTemplate:
         if match_score > best_match_score:
             best_match = template
             best_match_score = match_score
-
+    if best_match is None:
+        best_match = templates[0] if len(templates) > 0 else None
     return best_match
 
 
@@ -148,21 +152,21 @@ async def parse_message(message: types.Message):
     if group == await get_admin_group():
         return
 
-    if group.provider and group.provider.callback_appeal:
+    provider = await sync_to_async(lambda: group.provider)()
+    if provider and provider.callback_appeal:
         if "payup" in group.provider.callback_appeal:
             cancel_appeal = await sync_to_async(payup.cancel_appeal)(message_text)
             if cancel_appeal:
                 return await message.reply("мы обновили статус по данной заявке")
 
     amounts = find_amount(message_text)
-    amount = str(int(amounts[0])) if amounts else ""
-    if pattern is None or len(amount) == 0 or group is None:
+    merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group else None
+    if pattern is None or group is None:
         print("pattern or amount or group couldnt be parsed")
-        print(pattern, len(amount), group)
+        print(pattern, len(amounts), group)
         if pattern:
-            return await support_group_fallback(message, group.merchant.user_account, True)
+            return await support_group_fallback(message, merchant_user, True)
         return await support_group_fallback(message)
-    merchant_user = await sync_to_async(lambda: group.merchant.user_account)()
     try:
         invid = get_invid(message_text, pattern)
     except Exception:
@@ -180,38 +184,57 @@ async def parse_message(message: types.Message):
     if order.status != "canceled":
         print("status not cancelled")
         return await message.reply(f"данный ордер имеет статус - {order.status}")
-
+    amount = str(int(amounts[0])) if amounts else order.incoming_amount
     image_path = None
+    file_instance = None
+    temp_file = None
     if message.photo:
-        photo = message.photo[-1]  # highest resolution
+        # Handle photo
+        photo = message.photo[-1]
         file = await bot.get_file(photo.file_id)
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         image_path = temp_file.name
+    elif message.video:
+        # Handle video
+        video = message.video
+        file = await bot.get_file(video.file_id)
+        temp_file = tempfile.NamedTemporaryFile(delete=False)
+        await bot.download_file(file.file_path, destination=temp_file.name)
+        video_path = temp_file.name
+    elif message.document:
+        # Handle document (e.g., PDF)
+        document = message.document
+        file = await bot.get_file(document.file_id)
+        temp_file = tempfile.NamedTemporaryFile(delete=False)
+        await bot.download_file(file.file_path, destination=temp_file.name)
+        document_path = temp_file.name
 
-        # Use sync_to_async for file operations
+    if temp_file:
         @sync_to_async
-        def save_file():
-            with open(temp_file.name, "rb") as f:
-                django_file = DjangoFile(f, name=os.path.basename(temp_file.name))
+        def save_file(file_path, file_type):
+            with open(file_path, "rb") as f:
+                django_file = DjangoFile(f, name=os.path.basename(file_path))
                 file_instance = File(
-                    file=django_file, type=detect_file_type(temp_file.name), side=File.Side.MERCHANT, user=merchant_user, order=order
+                    file=django_file, type=file_type, side=File.Side.MERCHANT, user=merchant_user, order=order
                 )
                 file_instance.save()
             return file_instance
-
-    file_instance = await save_file()
-    temp_file.close()
-    os.unlink(temp_file.name)
-
+        file_type = detect_file_type(temp_file.name)
+        file_instance = await save_file(temp_file.name, file_type)
+        temp_file.close()
+        os.unlink(temp_file.name)
     if await existing_appeal_check(order):
         print("appeal already exists")
         return await message.reply("апеляция по этому ордеру уже существует")
-
     try:
         await create_appeal(order, amount, merchant_user, file_instance)
         if image_path:
             os.unlink(image_path)
+        elif video_path:
+            os.unlink(video_path)
+        elif document_path:
+            os.unlink(document_path)
         print("appeal successfully created")
         return await message.reply(f"апелляция по ордеру {invid} создана")
     except Exception as e:
@@ -220,8 +243,6 @@ async def parse_message(message: types.Message):
 
 
 # proces status command
-
-
 async def process_order_status(message: types.Message, invid):
     group = await get_group(message.chat.id)
     if group is None:

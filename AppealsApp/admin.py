@@ -21,6 +21,7 @@ class FileAdmin(admin.ModelAdmin):
     list_display = ["file", "type", "side", "user", "upload_url"]
     list_filter = ["type", "side", "user"]
     search_fields = ["file", "type", "side", "user__login"]
+    autocomplete_fields = ['order']
 
     def get_readonly_fields(self, request, obj=None):
         readonly_fields = list(super().get_readonly_fields(request, obj))
@@ -63,7 +64,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "order",
         "sum",
         "user",
-        "status",
+        "status_with_emoji",
         "files_list",
         "created_datetime",
         "expiration_datetime",
@@ -80,6 +81,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "expiration_datetime",
     ]
     filter_horizontal = ("files",)  # Add this line for M2M UI
+    autocomplete_fields = ['order']
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -263,3 +265,13 @@ class AppealsAdmin(admin.ModelAdmin):
                 else:
                     kwargs["queryset"] = File.objects.filter(user=request.user)
         return super().formfield_for_manytomany(db_field, request, **kwargs)
+
+    def status_with_emoji(self, obj):
+        emoji_map = {
+            "approved": "✅",
+            "cancelled": "❌",
+            "pending": "⏳",
+        }
+        return emoji_map.get(obj.status, obj.status)
+
+    status_with_emoji.short_description = "Статус"
