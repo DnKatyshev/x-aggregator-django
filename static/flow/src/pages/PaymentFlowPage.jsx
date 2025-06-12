@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, Bell, Sun, User, Moon } from 'lucide-react';
 import {
   Card,
   CardHeader,
