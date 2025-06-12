@@ -14,11 +14,11 @@ from django.views import View
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
-from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from MerchantApp.models import Merchant, MerchantContracts
+from TraderApp.integrations import XPayments, XPaymentsDataMap
 from .models import Deposit, Orders, Trader
 from .serializers import OrdersSerializer, BasicOrdersSerializer, OrderScreenshotSerializer
 from .tasks import check_deposit_task
@@ -213,9 +213,8 @@ class CreateOrderView(APIView):
             data_ser = model_to_dict(x, fields=["status"])
             data_ser["id"] = x.id
             data_ser["invid"] = x.invid
-            data_ser["exist"] = "new"  # if x.created_at == x.updated_at else 'already'
             data_ser["time"] = x.created_at
-            data_ser["operation"] = "Пополнение" if x.direction.give_away.asset.code == "RUB" else "Вывод"
+            data_ser["operation"] = "Пополнение"
             data_ser["card"] = {}
             data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
             data_ser["card"]["phone_number"] = x.requisite.phone_number if x.requisite.phone_number else None
@@ -338,70 +337,89 @@ class OrderUploadScreenshotView(APIView):
 
 
 # Эндпоинт для просмотра истории заявок
-class OrderHistoryView(APIView):
+# class OrderHistoryView(APIView):
+#     @swagger_auto_schema(
+#         operation_summary="Просмотр истории заявок",
+#         operation_description="Возвращает список всех заявок.",
+#         responses={
+#             200: openapi.Response(description="Список заявок"),
+#         },
+#         tags=["Orders"],
+#     )
+#     def get(self, request):
+#         orders = Orders.objects.all()
+#         serializer = OrdersSerializer(orders, many=True)
+#         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ReceiveOrderStatus(APIView):
     @swagger_auto_schema(
-        operation_summary="Просмотр истории заявок",
-        operation_description="Возвращает список всех заявок.",
+        operation_summary="Приём статуса заявки от платежки/провайдера",
+        operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed', 'signature': '{amount}:{order_id}:{api_key}'}. ",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["order_id", "status", "signature"],
+            properties={
+                "order_id": openapi.Schema(type=openapi.TYPE_STRING, format="uuid"),
+                "status": openapi.Schema(type=openapi.TYPE_STRING, example="confirmed"),
+                "signature": openapi.Schema(type=openapi.TYPE_STRING, example="{amount}:{order_id}:{api_key}"),
+            },
+        ),
         responses={
-            200: openapi.Response(description="Список заявок"),
+            200: openapi.Response(description="Статус обновлён"),
+            400: openapi.Response(description="Неверные данные (нет order_id, status, signature)"),
+            403: openapi.Response(description="Доступ запрещён (не владелец заявки или неверная сигнатура)"),
+            404: openapi.Response(description="Заявка не найдена"),
+            405: openapi.Response(description="Несуществующий статус (Ожидает confirmed)"),
         },
         tags=["Orders"],
     )
-    def get(self, request):
-        orders = Orders.objects.all()
-        serializer = OrdersSerializer(orders, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
 
+    def post(self, request):
+        order_id = request.data.get("order_id") or request.data.get("InvId")
+        status_value = request.data.get("status") or request.data.get("Status")
+        status_value = "confirmed" if status_value == "completed" else status_value
+        signature = request.data.get("signature") or request.data.get("SignatureValue")
+        if not order_id or not status_value or not signature:
+            return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
-@swagger_auto_schema(
-    method="post",
-    operation_summary="Приём статуса заявки от платежки/провайдера",
-    operation_description="Ожидает JSON: {'order_id': '<UUID>', 'status': 'confirmed', 'signature': '{amount}:{order_id}:{api_key}'}. ",
-    request_body=openapi.Schema(
-        type=openapi.TYPE_OBJECT,
-        required=["order_id", "status", "signature"],
-        properties={
-            "order_id": openapi.Schema(type=openapi.TYPE_STRING, format="uuid"),
-            "status": openapi.Schema(type=openapi.TYPE_STRING, example="confirmed"),
-            "signature": openapi.Schema(type=openapi.TYPE_STRING, example="{amount}:{order_id}:{api_key}"),
-        },
-    ),
-    responses={
-        200: openapi.Response(description="Статус обновлён"),
-        400: openapi.Response(description="Неверные данные (нет order_id, status, signature)"),
-        403: openapi.Response(description="Доступ запрещён (не владелец заявки или неверная сигнатура)"),
-        404: openapi.Response(description="Заявка не найдена"),
-        405: openapi.Response(description="Несуществующий статус (Ожидает confirmed)"),
-    },
-    tags=["Orders"],
-)
-@api_view(["POST"])
-def receive_order_status(request):
-    # TODO Нужно добавить универсальную интеграцию? Под разных трейдеров разные входящие ключи
-    # Ответ от X-payments
-    # {"InvId":"682661da-e0e0-48f0-b34e-c9d1437e3bf2","OutSum":"2950.00","FactSum":"2950.00","Status":"completed","Fee":"0.3515","SignatureValue":"980817a8069ebc47284507cd3eb7447f1d498b821df1b52f19ae66b3ce7dbba5","PaymentMethod":"any-bank"}
-    order_id = request.data.get("order_id") or request.data.get("InvId")
-    status_value = request.data.get("status") or request.data.get("Status")
-    status_value = "confirmed" if status_value == "completed" else status_value
-    signature = request.data.get("signature") or request.data.get("SignatureValue")
-    if not order_id or not status_value or not signature:
-        return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
+        order = get_object_or_404(Orders, id=order_id)
+        api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
 
-    order = get_object_or_404(Orders, id=order_id)
-    api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
+        signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
+        if signature_calculated != signature:
+            txn_logger.warning(f"Error change order status: {request.data}")
+            return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
 
-    signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
-    if signature_calculated != signature:
-        txn_logger.warning(f"Error change order status: {request.data}")
-        return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
+        if status_value not in Orders.Status.values:
+            return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
-    if status_value not in Orders.Status.values:
-        return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
+        if status_value == Orders.Status.COMPLETED:
+            order.completed()
+        elif status_value == Orders.Status.CANCELED:
+            order.cancelled()
+        return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
-    order.status = status_value
-    order.save()
-    order.completed()
-    return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
+    def get(self, request):     # TODO это только для XPayments
+        order_id = request.data.get("InvId")
+        status_value = request.data.get("Status")
+        signature = request.data.get("SignatureValue")
+        bank = request.data.get("PaymentMethod")
+        incoming_amount = request.data.get("OutSum")
+        og_amount = request.data.get("FactSum")
+        xp = XPayments()
+        if signature != xp._signature(f"{incoming_amount}:{order_id}:{xp.api_key}"):
+            txn_logger.warning(f"Error change order status: {request.data}")
+            return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
+        order_status = XPaymentsDataMap.STATUS_MAPPING.get(status_value)
+        order = get_object_or_404(Orders, id=order_id)
+        if order_status == Orders.Status.COMPLETED:
+            order.completed()
+        elif order_status == Orders.Status.CANCELED:
+            order.cancelled()
+        else:
+            return Response({"error": "Не конечный статус"}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"message": "Статус обновлён"})
 
 
 class CheckOrderView(APIView):
@@ -466,6 +484,9 @@ class CheckOrderView(APIView):
 
 
 class OrderWebhook(APIView):
+    """
+    Приём обновленых данных по номеру заявки
+    """
     def post(self, request, order_id, *args, **kwargs):
         order = Orders.objects.filter(id=order_id).first()
         if order is None:

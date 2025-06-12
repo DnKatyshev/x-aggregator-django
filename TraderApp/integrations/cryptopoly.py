@@ -6,7 +6,7 @@ import httpx
 
 from urllib.parse import urljoin
 from FinanceApp.models import Orders
-from TraderApp.models import Trader
+from TraderApp.models import Trader, TraderBanks
 from config.settings import CRYPTOPOLY_SECRET, CRYPTOPOLY_API_KEY
 
 
@@ -159,68 +159,147 @@ class Cryptopoly:
         return self._public_request("GET", path)
 
 
+
 class CryptopolyDataMap:
+    # {
+    #     "id": "991a0e40-8cbd-405a-80fa-c84f2e4d5c6a",
+    #     "internalId": "00001",
+    #     "userId": "uid-1",
+    #     "type": "in",
+    #     "status": "new",
+    #     "paymentMethod": "sberbank",
+    #     "paymentOption": null,
+    #     "paymentRequisites": null,
+    #     "sum": {
+    #         "amount": "1000.00",
+    #         "currency": "RUB",
+    #         "subunit": 2
+    #     },
+    #     "storeId": 1,
+    #     "storeName": "Demo Test",
+    #     "receivedSumFromTaker": null,
+    #     "receivedSumFromMaker": null,
+    #     "serviceFeeSum": null,
+    #     "payoutSum": null,
+    #     "createdAt": "2024-11-04T13:55:45+00:00",
+    #     "expireAt": "2024-11-04T14:55:45+00:00",
+    #     "updatedAt": "2024-11-04T13:58:34+00:00",
+    #     "invoiceUrl": "http:\/\/pay.doamin.com\/invoice?id=991a0e40-8cbd-405a-80fa-c84f2e4d5c6a",
+    #     "deals": [
+    #         {
+    #             "id": "595af0e7-261d-4451-b651-3cfeecc0755c",
+    #             "type": "in",
+    #             "status": "transfer_waiting",
+    #             "paymentMethodName": "Сбербанк",
+    #             "paymentMethod": "sberbank",
+    #             "paymentOption": "SBP",
+    #             "requisites": {
+    #                 "requisites": "+7(996)777-99-77",
+    #                 "holder": "holder name"
+    #             },
+    #             "canceledAt": "2024-11-04T14:25:48+00:00",
+    #             "disputeAttachment": null,
+    #             "disputeReason": null,
+    #             "disputeReasonData": [],
+    #             "payment": null,
+    #             "rate": "99.23",
+    #             "isActive": true,
+    #             "qrCodeLink": "https:\/\/www.sberbank.com\/sms\/pbpn?requisiteNumber=79967779977"
+    #         }
+    #     ]
+    # }
     STATUS_MAPPING = {
-        # "new": Orders.Status.PENDING,
+        "new": "",
         "transfer_waiting": Orders.Status.PENDING,
-        # "transfer_confirmed": Orders.Status.PENDING,
+        "transfer_confirmed": "",
         "completed": Orders.Status.COMPLETED,
         "canceled": Orders.Status.CANCELED,
-        "dispute": Orders.Status.DISPUTE,
+        "dispute": Orders.Status.PENDING,
+    }
+    operation_type = {
+        "in": "IN",
+        "out": "OUT",
     }
     PAYMENT_METHOD_MAPPING = {
         "TO_CARD": "card",
         "SBP": "sbp",
-        # "TO_ACCOUNT": "bank_account",
-        # "CROSS_BORDER": "trans_gran",
+        "TO_ACCOUNT": "bank_account",
+        "CROSS_BORDER": "",
     }
 
     def __init__(self, raw: dict):
-        self.raw = raw.get("invoice") or {}
+        # print(raw)
+        # print(raw.get("invoice", {}))
+        self.raw = raw or {}
 
     def id(self) -> str:
         return self.raw.get("internalId", "").strip()
 
-    #
-    def payment_method(self) -> str:
-        deals = self.raw.get("deals")
-        return self.PAYMENT_METHOD_MAPPING.get(deals.get("paymentOption").strip(), "") if deals else ""
+    def operation(self) -> str:
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        return self.STATUS_MAPPING.get(deals.get("type", "").strip(), "")
 
-    #
+    def payment_method(self) -> str:
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        return self.PAYMENT_METHOD_MAPPING.get(deals.get("paymentOption"), "")
+
     def status(self) -> str:
-        deals = self.raw.get("deals")
-        return self.STATUS_MAPPING.get(deals.get("status").strip(), "") if deals else ""
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        return self.STATUS_MAPPING.get(deals.get("status"), "")
 
     def incoming_amount(self) -> float:
-        sum = self.raw.get("sum")
-        return sum.get("amount", 0.0) if sum else 0.0
+        sum = self.raw.get("sum", {})
+        return sum.get("amount", 0.0)
+
+    def outgoing_amount(self) -> float:
+        return 0.0
 
     def rate(self) -> float:
-        deals = self.raw.get("deals")
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         return deals.get("rate", 0.0)
 
     def bank(self) -> str:
-        deals = self.raw.get("deals")
-        trader_bank = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("bank") else []
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        trader_bank = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("paymentMethod") else []
         return trader_bank.goatx_bank.code if trader_bank else ""
 
+    def requisite_card(self) -> str:
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        requisites = deals.get("requisites", {})
+        return requisites.get("requisites", "").strip() if self.payment_method() == "card" else ""
 
-#
-#     def requisite_card(self) -> str:
-#         return self.raw.get("bank_details", "").strip() if self.payment_method() == "card" else ""
-#
-#     def requisite_phone(self) -> str:
-#         return self.raw.get("bank_details", "").strip() if self.payment_method() == "sbp" else ""
-#
-#     def clean(self):
-#         return {
-#             "id": self.id(),
-#             "payment_method": self.payment_method(),
-#             "status": self.status(),
-#             "incoming_amount": self.incoming_amount(),
-#             "outgoing_amount": self.outgoing_amount(),
-#             "rate": self.rate(),
-#             "bank": self.bank(),
-#             "requisite_card": self.requisite_card(),
-#             "requisite_phone": self.requisite_phone(),
-#         }
+    def requisite_phone(self) -> str:
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        requisites = deals.get("requisites", {})
+        return requisites.get("requisites", "").strip() if self.payment_method() == "sbp" else ""
+
+    def requisite_bank_account(self) -> str:
+        return ""
+
+    def requisite_fio(self) -> str:
+        deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
+        requisites = deals.get("requisites", {})
+        return requisites.get("holder", "").strip()
+
+    def status_url(self) -> str:
+        return self.raw.get("invoiceUrl", "").strip()
+
+    def clean(self) -> dict:
+        return {
+            "id": self.id(),
+            "operation": self.operation(),
+            "payment_method": self.payment_method(),
+            "status": self.status(),
+            "incoming_amount": self.incoming_amount(),
+            "outgoing_amount": self.outgoing_amount(),
+            "rate": self.rate(),
+            "bank": self.bank(),
+            "requisite_card": self.requisite_card(),
+            "requisite_phone": self.requisite_phone(),
+            "requisite_bank_account": self.requisite_bank_account(),
+            "requisite_fio": self.requisite_fio(),
+            "status_url": self.status_url(),
+        }
+
+    def __str__(self) -> str:
+        return str(self.clean())

@@ -12,11 +12,12 @@ from django.forms.models import model_to_dict
 
 from MainApp.models import Currencies
 from MerchantApp.models import MerchantContracts
+from TraderApp.integrations import ORDER_DATA
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
-from TraderApp.models import Trader, TraderContractRange, TraderDetails, TraderBanks
+from TraderApp.models import Trader, TraderContractRange, TraderDetails
 from utils.calculate import CalcCourse
 
 from .models import Orders
@@ -195,87 +196,21 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     for range_id, data in responses:
         if not data:
             continue
-        if card_data := data.get("card"):  # TODO временное решение только по X-payments
-            card = card_data.get("number") or None
-            phone = card_data.get("telefon") or None
-            account = card_data.get("account_number") or None
-            bank_id_code = card_data.get("bank_id_code") or None
-            fio = card_data.get("fio") or None
-            update_status_url = data.get("update_status_url") or None
-            tb = TraderBanks.objects.filter(trader__title="XPayments", code=data.get("bank")).first()
-            if not tb:
-                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                continue
-            else:
-                if not tb.goatx_bank:
-                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                    continue
-            bank_requisite = tb.goatx_bank.code
-        elif deals_data := data.get("deals"):  # TODO временное решение только по Cryptopoly
-            if not deals_data:
-                txn_logger.warning(f"Requisite not found", extra={"start_time": start})
-                continue
-            deals_data = deals_data[0]
-            card = deals_data.get("requisites").get("requisites") if "TO_CARD" == deals_data.get("paymentOption") else None
-            phone = deals_data.get("requisites").get("requisites") if "SBP" == deals_data.get("paymentOption") else None
-            account = deals_data.get("account_number", None) or None
-            bank_id_code = deals_data.get("bank_id_code", None) or None
-            fio = deals_data.get("requisites").get("holder") or None
-            option_requisite = deals_data.get("paymentOption", None)
-            update_status_url = data.get("update_status_url") or None
-            tb = TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals_data.get("paymentMethod")).first()
-            if not tb:
-                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                continue
-            else:
-                if not tb.goatx_bank:
-                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                    continue
-            bank_requisite = tb.goatx_bank.code
-        elif order_data := data.get("order"):  # TODO временное решение только по PayUp
-            requisite_data = order_data.get("requisite")
-            card = requisite_data.get("value") or None if "CARD" == requisite_data.get("payment_method") else None
-            phone = requisite_data.get("value") or None if "MTP" == requisite_data.get("payment_method") else None
-            account = requisite_data.get("account_number") or None
-            bank_id_code = requisite_data.get("bank_id_code") or None
-            fio = requisite_data.get("holder") or None
-            option_requisite = requisite_data.get("payment_method")
-            update_status_url = data.get("update_status_url") or None
-            tb = TraderBanks.objects.filter(trader__title="PayUp", code=requisite_data.get("bank").get("name")).first()
-            if not tb:
-                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                continue
-            else:
-                if not tb.goatx_bank:
-                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                    continue
-            bank_requisite = tb.goatx_bank.code
-        elif data.get("platform_id"):  # TODO временное решение только по Sweets
-            card = data.get("bank_details") or None if "c2c" == data.get("type_pay") else None
-            phone = data.get("bank_details") or None if "sbp" == data.get("type_pay") else None
-            account = data.get("account_number") or None
-            bank_id_code = data.get("bank_id_code") or None
-            fio = data.get("full_name") or None
-            option_requisite = data.get("type_pay") or None
-            update_status_url = data.get("result_url") or None
-            tb = TraderBanks.objects.filter(trader__title="Sweets", code=data.get("bank")).first()
-            if not tb:
-                txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                continue
-            else:
-                if not tb.goatx_bank:
-                    txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком", extra={"start_time": start})
-                    continue
-            bank_requisite = tb.goatx_bank.code
-        else:
-            card = data.get("card_number") or None
-            phone = data.get("phone_number") or None
-            account = data.get("account") or None
-            bank_id_code = data.get("bank_id_code") or None
-            fio = data.get("fio") or None
-            bank_requisite = data.get("bank") or None
-            option_requisite = data.get("metod") or None
-            update_status_url = data.get("update_status_url") or None
+        trader_obj = ranges.get(id=range_id).contract.trader
+        trader_handler = ORDER_DATA.get(trader_obj.title)
+        trader_order_data = trader_handler(data)
+        card = trader_order_data.requisite_card()
+        phone = trader_order_data.requisite_phone()
+        fio = trader_order_data.requisite_fio()
+        # account = trader_order_data
+        # bank_id_code = trader_order_data
+        update_status_url = trader_order_data.status_url()
+        method_requisite = trader_order_data.payment_method()
+        bank_requisite = trader_order_data.bank()
+        if not bank_requisite:
+            txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком: ({bank_requisite})",
+                               extra={"start_time": start})
+            continue
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
         if not tc.trader.is_active:

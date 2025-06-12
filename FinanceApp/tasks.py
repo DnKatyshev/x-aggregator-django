@@ -8,7 +8,7 @@ from celery import shared_task
 from django.utils import timezone
 from django_celery_beat.models import PeriodicTask, IntervalSchedule
 from FinanceApp.models import Orders
-from TraderApp.integrations import INTEGRATIONS_DATA
+from TraderApp.integrations import ORDER_DATA, REQUEST_DATA
 from utils.tron_service import check_wallet_deposit
 
 from .models import Deposit
@@ -125,7 +125,7 @@ def send_order_task(url, data):
 
 
 def run_check_status(order: Orders, url=None):
-    if not url:
+    if not url or order.trader.title not in REQUEST_DATA:
         return
     task_name = f"check_order_status_{str(order.id)}"
 
@@ -153,7 +153,6 @@ def check_status(self, order_id, url: str) -> None:
     try:
         order = Orders.objects.get(id=order_id)
     except Orders.DoesNotExist:
-        # PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False, expires = timezone.now())
         pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
         pt.enabled = False
         pt.expires = timezone.now()
@@ -162,7 +161,6 @@ def check_status(self, order_id, url: str) -> None:
         return
 
     if order.status in [Orders.Status.COMPLETED, Orders.Status.CANCELED]:
-        # PeriodicTask.objects.filter(name=f"check_order_status_{order_id}").update(enabled=False, expires = timezone.now())
         pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
         pt.enabled = False
         pt.expires = timezone.now()
@@ -170,8 +168,12 @@ def check_status(self, order_id, url: str) -> None:
         logger.info(f"Order {order_id} уже в финальном статусе ({order.status}). Отключаю таск.")
         return
     try:
-        response = httpx.get(url, timeout=5, follow_redirects=True)
-        response.raise_for_status()
+        if order.trader.title in REQUEST_DATA:
+            trader_data = REQUEST_DATA[order.trader.title]
+            response = trader_data.check_order()
+        else:
+            response = httpx.get(url, timeout=5, follow_redirects=True)
+            response.raise_for_status()
     except httpx.RequestError as exc:
         logger.error(f"[Order {order.id}] Сетевая ошибка {exc!r}. Повтор в следующую итерацию.")
         return
@@ -183,7 +185,7 @@ def check_status(self, order_id, url: str) -> None:
     except json.JSONDecodeError:
         logger.error(f"[Order {order.id}] Некорректный JSON: {response.text!r}")
         return
-    trader_handler = INTEGRATIONS_DATA.get(order.trader.title)
+    trader_handler = ORDER_DATA.get(order.trader.title)
     trader_data = trader_handler(data)
     if trader_data.status() == Orders.Status.COMPLETED:
         order.completed()
