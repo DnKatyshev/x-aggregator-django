@@ -5,7 +5,7 @@ import path from 'path'
 
 export default defineConfig({
   root: path.resolve(__dirname, 'static/flow'),
-  base: '/static/flow/dist/',
+  base: '/',
   publicDir: path.resolve(__dirname, 'static/flow/public'),
   plugins: [react()],
   resolve: {
