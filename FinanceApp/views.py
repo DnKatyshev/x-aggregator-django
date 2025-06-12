@@ -399,17 +399,18 @@ class ReceiveOrderStatus(APIView):
             order.cancelled()
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
-    def get(self, request):  # TODO это только для XPayments
-        order_id = request.data.get("InvId")
-        status_value = request.data.get("Status")
-        signature = request.data.get("SignatureValue")
-        bank = request.data.get("PaymentMethod")
-        incoming_amount = request.data.get("OutSum")
-        og_amount = request.data.get("FactSum")
+    def get(self, request, *args, **kwargs):     # TODO это только для XPayments
+        order_id = request.GET.get("InvId")
+        status_value = request.GET.get("Status")
+        signature = request.GET.get("SignatureValue")
+        bank = request.GET.get("PaymentMethod")
+        incoming_amount = request.GET.get("OutSum")
+        og_amount = request.GET.get("FactSum")
         xp = XPayments()
-        txn_logger.warning(f"{request} | {request.data} | {og_amount} | {order_id} | {xp.api_key}")
+        txn_logger.warning(f"{request} | {request.GET} | {og_amount} | {order_id} | {xp.api_key}")
+        txn_logger.warning(f"{signature} == {xp._signature(f'{og_amount}:{order_id}:{xp.api_key}')}")
         if signature != xp._signature(f"{og_amount}:{order_id}:{xp.api_key}"):
-            txn_logger.warning(f"Error change order status: {request.data}")
+            txn_logger.warning(f"Error change order status: {request.GET}")
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
         order_status = XPaymentsDataMap.STATUS_MAPPING.get(status_value)
         order = get_object_or_404(Orders, id=order_id)
