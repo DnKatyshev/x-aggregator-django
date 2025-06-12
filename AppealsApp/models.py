@@ -30,7 +30,7 @@ class File(models.Model):
     code = models.UUIDField(default=uuid.uuid4, editable=False)
 
     def __str__(self):
-        return f"{self.get_type_display()} - {self.code}"
+        return f"{self.get_type_display()} - {self.order.id if self.order else ''}"
 
     @property
     def mimetype(self) -> str:
