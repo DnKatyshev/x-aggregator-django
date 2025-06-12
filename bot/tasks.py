@@ -41,7 +41,7 @@ def get_appeal_and_groups(appeal_id):
 async def _send_appeal_created_message(appeal_id):
     appeal, groups = await get_appeal_and_groups(appeal_id)
     message = (
-        f"По ордеру {appeal.order.id} была создана аппеляция на сумму {appeal.sum}\nid аппеляции - {appeal.id}, сейчас ее статус - {appeal.status}"
+        f"По ордеру {appeal.order.id} была создана апелляция на сумму {appeal.sum}\nid аппеляции - {appeal.id}, сейчас ее статус - {appeal.status}"
     )
     for group in groups:
         await bot.send_message(chat_id=group.chat_id, text=message)
@@ -49,6 +49,6 @@ async def _send_appeal_created_message(appeal_id):
 
 async def _send_appeal_status_changed_message(appeal_id):
     appeal, groups = await get_appeal_and_groups(appeal_id)
-    message = f"Аппеляция {appeal.id} по ордеру {appeal.order.id} теперь {appeal.status}"
+    message = f"Апелляция {appeal.id} по ордеру {appeal.order.id} теперь {appeal.status}"
     for group in groups:
         await bot.send_message(chat_id=group.chat_id, text=message)

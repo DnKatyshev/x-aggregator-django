@@ -16,7 +16,7 @@ xcreads = XPayments()
 
 @receiver(post_save, sender=Appeal)
 def appeal_status_handler(sender, instance, created, **kwargs):
-    if created:
+    if created and instance.status == Appeal.Status.PENDING:
         instance.order.dispute()
         send_appeal_created_message.delay(instance.id)
     elif instance.status == Appeal.Status.APPROVED:

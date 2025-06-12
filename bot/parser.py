@@ -213,7 +213,7 @@ async def parse_message(message: types.Message):
         if image_path:
             os.unlink(image_path)
         print("appeal successfully created")
-        return await message.reply(f"аппеляция по ордеру {invid} создана")
+        return await message.reply(f"апелляция по ордеру {invid} создана")
     except Exception as e:
         print(f"error with appeal creation {e!s}")
         return await support_group_fallback(message, merchant_user, True)

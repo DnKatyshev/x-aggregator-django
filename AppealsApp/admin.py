@@ -203,7 +203,7 @@ class AppealsAdmin(admin.ModelAdmin):
                 order.commission = abs_fee
                 order.commission_trader = abs_fee * selected_range.fee * 0.1
                 order.save()
-        self.message_user(request, f"Подтверждено {count} аппеляций.")
+        self.message_user(request, f"Подтверждено {count} апелляций.")
         return redirect(request.get_full_path())
 
     approve_with_sum.short_description = "✅ Подтвердить с новой суммой"
@@ -223,7 +223,7 @@ class AppealsAdmin(admin.ModelAdmin):
                         appeal.expiration_datetime += timezone.timedelta(minutes=minutes)
                         appeal.save()
                         count += 1
-                self.message_user(request, f"Продлено {count} аппеляций.")
+                self.message_user(request, f"Продлено {count} апелляций.")
                 return redirect(request.get_full_path())
         else:
             form = ExtendExpirationForm(initial={"_selected_action": request.POST.getlist(helpers.ACTION_CHECKBOX_NAME)})
@@ -246,9 +246,9 @@ class AppealsAdmin(admin.ModelAdmin):
             self.message_user(request, "Недостаточно прав.", level=messages.ERROR)
             return
         count = queryset.update(status=Appeal.Status.CANCELLED)
-        self.message_user(request, f"Отклонено {count} аппеляций.")
+        self.message_user(request, f"Отклонено {count} ляций.")
 
-    reject_appeal.short_description = "❌ Отклонить аппеляции"
+    reject_appeal.short_description = "❌ Отклонить апелляции"
 
     def save_model(self, request, obj, form, change):
         if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
