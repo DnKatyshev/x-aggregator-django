@@ -126,7 +126,7 @@ def send_order_task(url, data):
 
 
 def run_check_status(order: Orders, url=None):
-    if not url or order.trader.title not in REQUEST_DATA:
+    if not url and order.trader.title not in REQUEST_DATA:
         return
     task_name = f"check_order_status_{order.id!s}"
 

@@ -53,6 +53,8 @@ class SweetsDataMap:
 
     def __init__(self, raw: dict):
         self.raw = raw or {}
+        if not self.raw:
+            raise ValueError("Реквезиты не получены")
 
     def id(self) -> str:
         return self.raw.get("deal_id", "").strip()
