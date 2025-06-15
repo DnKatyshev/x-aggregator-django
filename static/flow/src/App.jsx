@@ -1,7 +1,7 @@
 // src/App.jsx
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import PaymentFlowPage from './pages/PaymentFlowPage';
-import MerchantTestForm from './pages/MerchantTestForm';  // новый компонент
+import MerchantTestForm from './pages/MerchantTestForm'; 
 import React from 'react';
 
 function App() {

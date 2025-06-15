@@ -1,22 +1,27 @@
-// vite.config.js
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
 export default defineConfig({
   root: path.resolve(__dirname, 'static/flow'),
-  base: '/',
+
+  base: '/static/flow/dist/',
+
   publicDir: path.resolve(__dirname, 'static/flow/public'),
+
   plugins: [react()],
+
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'static/flow/src'),
     }
   },
+
   build: {
-    outDir: 'dist', // относительный путь от root
+    manifest: 'manifest.json',
+    outDir: path.resolve(__dirname, 'static/flow/dist'),
     emptyOutDir: true,
-    manifest: 'manifest.json', // явно указываем путь к манифесту
+
     rollupOptions: {
       input: path.resolve(__dirname, 'static/flow/src/main.jsx'),
       output: {
@@ -27,4 +32,3 @@ export default defineConfig({
     },
   },
 })
-
