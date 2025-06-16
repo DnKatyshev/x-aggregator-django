@@ -76,7 +76,7 @@ class AppealsAdmin(admin.ModelAdmin):
     search_fields = [
         "id",
         "order__id",
-        "orde__invid",
+        "order__invid",
         "sum",
         "user__login",
         "status",
