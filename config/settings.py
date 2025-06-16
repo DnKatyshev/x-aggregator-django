@@ -182,7 +182,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # 2) Where Django finds your “source” static assets in dev
 STATICFILES_DIRS = [
-    BASE_DIR / "static",       
+    BASE_DIR / "static",
 ]
 
 DJANGO_VITE = {
@@ -190,10 +190,7 @@ DJANGO_VITE = {
         "dev_mode": DEBUG,
         # in prod, after collectstatic, this file lives in STATIC_ROOT/flow/dist/manifest.json
         "manifest_path": (
-            BASE_DIR / "static" / "flow" / "dist" / "manifest.json"
-            if DEBUG
-            else
-            BASE_DIR / "staticfiles" / "flow" / "dist" / "manifest.json"
+            BASE_DIR / "static" / "flow" / "dist" / "manifest.json" if DEBUG else BASE_DIR / "staticfiles" / "flow" / "dist" / "manifest.json"
         ),
         "static_url_prefix": "flow/dist/",
     }
