@@ -23,6 +23,7 @@ schema_view = get_schema_view(
 api_patterns = [
     path("order/", include("FinanceApp.urls")),
     path("appeals/", include("AppealsApp.urls")),
+    path("data/", include("MainApp.urls")),
 ]
 
 urlpatterns = [
