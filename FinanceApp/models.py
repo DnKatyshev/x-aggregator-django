@@ -225,6 +225,7 @@ class BalanceOperation(models.Model):
         MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
         TRADER_DEPOSIT = ("trader_deposit", "Зачисление средств трейдеру")
         PLATFORM_FEE = ("platform_fee", "Начисление комиссии платформе")
+        FROZEN_BALANCE_REFUND = ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке")
         FROZEN_BALANCE_WITHDRAW = ("frozen_balance_withdraw", "Списание замороженного баланса платежки")
         TRADER_BALANCE_WITHDRAW = ("trader_balance_withdraw", "списание средств с основного баланса платежки")
         BALANCE_FREEZE = ("balance_freeze", "зачисление средств на замороженный баланс платежки")
