@@ -108,7 +108,7 @@ def balance_operations(sender, instance, created, **kwargs):
         ],
         Orders.Status.CANCELED: [
             {
-                "type": BalanceOperation.Type.FROZEN_BALANCE_REFUND,
+                "type": BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
                 "user": trader.user_account,
                 "sum": total_trader_deduction,
                 "amount_before": trader.frozen_balance,
