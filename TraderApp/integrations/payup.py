@@ -2,13 +2,14 @@ import binascii
 import hashlib
 import json
 import time
-import httpx
 
+import httpx
 from nacl.signing import SigningKey
 
 from AppealsApp.models import Appeal
-from FinanceApp.models import Orders
 from config.settings import PAYUP_API_KEY, PAYUP_API_SECRET
+from FinanceApp.models import Orders
+from TraderApp.models import TraderBanks
 
 
 class PayUp:
@@ -66,7 +67,7 @@ class PayUp:
                 "id": str(order.merchant.id),
             },
             "payment_method": "CARD",  # "CARD" "MTP" "MTP_INTERNATIONAL" "MTP" — Mobile Transfer Protocol
-            "webhook_url": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
+            "webhook_url": f"https://goatx.me/api/order/order_webhook/{order.id!s}/",
         }
         return self._gen_header_and_payload(uri, payload=payload)
 
@@ -141,3 +142,140 @@ class PayUp:
         appeal.status = Appeal.Status.CANCELLED
         appeal.save()
         return True
+
+
+class PayupDataMap:
+    # {
+    #     "amount": {
+    #         "fiat_value": 0,
+    #         "usdt_exchange_rate": 0,
+    #         "usdt_value": 0
+    #     },
+    #     "created_at": "2019-08-24T14:15:22Z",
+    #     "custom_order_id": "string",
+    #     "disputes": [],
+    #     "expires_at": "2019-08-24T14:15:22Z",
+    #     "fee": {
+    #         "amount": {
+    #             "fiat_value": 0,
+    #             "usdt_exchange_rate": 0,
+    #             "usdt_value": 0
+    #         },
+    #         "tariff": {
+    #             "percentage": 99,
+    #             "value": 0
+    #         }
+    #     },
+    #     "id": "string",
+    #     "requisite": {
+    #         "bank": {
+    #             "currency": "RUB",
+    #             "name": "string"
+    #         },
+    #         "holder": "string",
+    #         "payment_method": "CARD",
+    #         "value": "string"
+    #     },
+    #     "status": "PENDING",
+    #     "updated_at": "2019-08-24T14:15:22Z",
+    #     "webhook_url": "string"
+    # }
+    STATUS_MAPPING = {
+        "SUCCESS": Orders.Status.COMPLETED,
+        "FAILED": Orders.Status.CANCELED,
+        "PENDING": Orders.Status.PENDING,
+        # "dispute": Orders.Status.DISPUTE,
+        # "error": "",
+    }
+    operation_type = {
+        "PAYIN": "IN",
+        "PAYOUT": "OUT",
+    }
+    PAYMENT_METHOD_MAPPING = {
+        "CARD": "card",
+        "MTP": "sbp",
+        "MTP_INTERNATIONAL": "",
+    }
+
+    def __init__(self, raw: dict):
+        self.raw = raw or {}
+
+    def id(self) -> str:
+        order = self.raw.get("order", {})
+        return order.get("id", "").strip()
+
+    def operation(self) -> str:
+        return self.STATUS_MAPPING.get(self.raw.get("order_type", "").strip(), "")
+
+    def payment_method(self) -> str:
+        order = self.raw.get("order", {})
+        requisite = order.get("requisite", {})
+        return self.PAYMENT_METHOD_MAPPING.get(requisite.get("payment_method").strip(), "")
+
+    def status(self) -> str:
+        order = self.raw.get("order", {})
+        return self.STATUS_MAPPING.get(order.get("status").strip(), "")
+
+    def incoming_amount(self) -> float:
+        order = self.raw.get("order", {})
+        amount = order.get("amount", {})
+        return amount.get("fiat_value", 0.0)
+
+    def outgoing_amount(self) -> float:
+        order = self.raw.get("order", {})
+        amount = order.get("amount", {})
+        return amount.get("usdt_value", 0.0)
+
+    def rate(self) -> float:
+        order = self.raw.get("order", {})
+        amount = order.get("amount", {})
+        return amount.get("usdt_exchange_rate", 0.0)
+
+    def bank(self) -> str:
+        order = self.raw.get("order", {})
+        requisite = order.get("requisite", {})
+        bank = requisite.get("bank", {})
+        trader_bank = TraderBanks.objects.filter(trader__title="PayUp", code=bank.get("name")).first() if bank.get("bank") else []
+        return trader_bank.goatx_bank.code if trader_bank else ""
+
+    def requisite_card(self) -> str:
+        order = self.raw.get("order", {})
+        requisite = order.get("requisite", {})
+        return requisite.get("value", "").strip() if self.payment_method() == "card" else ""
+
+    def requisite_phone(self) -> str:
+        order = self.raw.get("order", {})
+        requisite = order.get("requisite", {})
+        return requisite.get("value", "").strip() if self.payment_method() == "sbp" else ""
+
+    def requisite_bank_account(self) -> str:
+        return ""
+
+    def requisite_fio(self) -> str:
+        order = self.raw.get("order", {})
+        requisite = order.get("requisite", {})
+        return requisite.get("holder", "").strip()
+
+    def status_url(self) -> str:
+        order = self.raw.get("order", {})
+        return order.get("webhook_url", "").strip()
+
+    def clean(self) -> dict:
+        return {
+            "id": self.id(),
+            "operation": self.operation(),
+            "payment_method": self.payment_method(),
+            "status": self.status(),
+            "incoming_amount": self.incoming_amount(),
+            "outgoing_amount": self.outgoing_amount(),
+            "rate": self.rate(),
+            "bank": self.bank(),
+            "requisite_card": self.requisite_card(),
+            "requisite_phone": self.requisite_phone(),
+            "requisite_bank_account": self.requisite_bank_account(),
+            "requisite_fio": self.requisite_fio(),
+            "status_url": self.status_url(),
+        }
+
+    def __str__(self) -> str:
+        return str(self.clean())

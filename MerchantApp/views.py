@@ -1,19 +1,19 @@
 # MerchantApp/views.py
-from django.urls import reverse
-from django.shortcuts import render, get_object_or_404, redirect
+import hashlib
+import logging
+from collections import OrderedDict
+
+import requests
 from django.conf import settings
-from rest_framework.views import APIView
-from rest_framework.response import Response
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from collections import OrderedDict
-import hashlib
-import requests
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import Merchant, MerchantContracts
 from .serializer import MerchantSerializer
-
-import logging
 
 logger = logging.getLogger(__name__)
 

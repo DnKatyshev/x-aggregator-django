@@ -3,9 +3,12 @@ import logging
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from .models import Deposit, Orders, BalanceOperation
 from FinanceApp.models import Owner
+
+from .models import BalanceOperation, Deposit, Orders
 from .tasks import check_deposit_payment_for_deposit, send_order_task
+from .utils import round4
+
 
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
@@ -73,32 +76,32 @@ def balance_operations(sender, instance, created, **kwargs):
             {
                 "type": BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.frozen_balance,
-                "amount_after": trader.frozen_balance - total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.frozen_balance),
+                "amount_after": round(trader.frozen_balance - total_trader_deduction),
             },
             {
                 "type": BalanceOperation.Type.TRADER_REWARD,
                 "user": trader.user_account,
-                "sum": order.commission_trader,
-                "amount_before": trader.balance,
-                "amount_after": trader.balance + order.commission_trader,
+                "sum": round(order.commission_trader),
+                "amount_before": round(trader.balance),
+                "amount_after": round(trader.balance + order.commission_trader),
             },
             {
                 "type": BalanceOperation.Type.MERCHANT_DEPOSIT,
                 "user": merchant.user_account,
-                "sum": order.outgoing_amount,
-                "amount_before": merchant.balance,
-                "amount_after": merchant.balance + order.outgoing_amount,
+                "sum": round(order.outgoing_amount),
+                "amount_before": round(merchant.balance),
+                "amount_after": round(merchant.balance + order.outgoing_amount),
             },
             *(
                 [
                     {
                         "type": BalanceOperation.Type.OWNER_REWARD,
                         "user": owner.user_account,
-                        "sum": order.commission_owner,
-                        "amount_before": owner.balance,
-                        "amount_after": owner.balance + order.commission_owner,
+                        "sum": round(order.commission_owner),
+                        "amount_before": round(owner.balance),
+                        "amount_after": round(owner.balance + order.commission_owner),
                     }
                 ]
                 if owner
@@ -109,48 +112,48 @@ def balance_operations(sender, instance, created, **kwargs):
             {
                 "type": BalanceOperation.Type.FROZEN_BALANCE_REFUND,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.frozen_balance,
-                "amount_after": trader.frozen_balance - total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.frozen_balance),
+                "amount_after": round(trader.frozen_balance - total_trader_deduction),
             },
             {
                 "type": BalanceOperation.Type.TRADER_DEPOSIT,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.balance,
-                "amount_after": trader.balance + total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.balance),
+                "amount_after": round(trader.balance + total_trader_deduction),
             },
         ],
         Orders.Status.PENDING: [
             {
                 "type": BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.balance,
-                "amount_after": trader.balance - total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.balance),
+                "amount_after": round(trader.balance - total_trader_deduction),
             },
             {
                 "type": BalanceOperation.Type.BALANCE_FREEZE,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.frozen_balance,
-                "amount_after": trader.frozen_balance + total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.frozen_balance),
+                "amount_after": round(trader.frozen_balance + total_trader_deduction),
             },
         ],
         Orders.Status.DISPUTE: [
             {
                 "type": BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.balance,
-                "amount_after": trader.balance - total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.balance),
+                "amount_after": round(trader.balance - total_trader_deduction),
             },
             {
                 "type": BalanceOperation.Type.BALANCE_FREEZE,
                 "user": trader.user_account,
-                "sum": total_trader_deduction,
-                "amount_before": trader.frozen_balance,
-                "amount_after": trader.frozen_balance + total_trader_deduction,
+                "sum": round(total_trader_deduction),
+                "amount_before": round(trader.frozen_balance),
+                "amount_after": round(trader.frozen_balance + total_trader_deduction),
             },
         ],
     }

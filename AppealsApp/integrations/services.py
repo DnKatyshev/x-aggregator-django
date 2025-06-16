@@ -1,3 +1,4 @@
+import json
 import logging
 from abc import ABC, abstractmethod
 from typing import Optional
@@ -7,11 +8,11 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 from django_celery_beat.models import PeriodicTask
-import json
+
 from AppealsApp.models import Appeal, File
-from TraderApp.integrations.xpayments import XPayments
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.sweets import Sweets
+from TraderApp.integrations.xpayments import XPayments
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ class XPaymentsIntegration(IntegrationService):
         super().__init__(merchant)
         self.xcreads = XPayments()
 
-    def get_order_id(self, order) -> Optional[str]:
+    def get_order_id(self, order) -> str | None:
         start = timezone.now()
         signature = self.xcreads._signature(f"{self.xcreads.login}:{int(order.incoming_amount)}:{order.invid}:{self.xcreads.api_key}")
         check_request = self._xp_checkstatus_request(self.xcreads.id_xp, order.invid, signature)
@@ -145,7 +146,7 @@ class CryptopolyIntegrations(IntegrationService):
     def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
         """Prepare and send an appeal request to Cryptopoly API."""
         order = appeal.order
-        url = f"{self.base_url}/invoices/{str(order.id)}/dispute"
+        url = f"{self.base_url}/invoices/{order.id!s}/dispute"
         payload = self._build_appeal_payload(appeal, order)
         appeal_files = self._prepare_appeal_files(appeal)
         headers = {

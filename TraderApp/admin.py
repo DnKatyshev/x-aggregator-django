@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils import timezone
 
 from custom_admin.sites import custom_admin_site
-from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails, TraderBanks
+from TraderApp.models import Trader, TraderBanks, TraderContract, TraderContractRange, TraderDetails
 from UsersApp.models import UserAccounts, UserGroup
 
 
