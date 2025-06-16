@@ -43,8 +43,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 
-# 2) Копируем vite.config.cjs и исходники фронтенда
-COPY vite.config.cjs ./
+# 2) Копируем vite.config.js и исходники фронтенда
+COPY vite.config.js ./
 COPY static/flow/ ./static/flow/
 
 # 3) Собираем фронтенд
