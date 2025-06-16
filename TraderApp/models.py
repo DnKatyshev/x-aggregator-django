@@ -3,7 +3,7 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
-from MainApp.models import Currencies, Directions, Banks
+from MainApp.models import Banks, Currencies, Directions
 from UsersApp.models import UserAccounts
 
 

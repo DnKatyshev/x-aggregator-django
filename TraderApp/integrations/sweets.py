@@ -1,8 +1,10 @@
 import json
+
 import httpx
+
+from config.settings import SWEETS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
-from config.settings import SWEETS_API_KEY
 
 
 class Sweets:
@@ -18,7 +20,6 @@ class Sweets:
         print(response.headers)
         return response.json()
 
-    #
     def _gen_header_and_payload(self, payload=None, body_schema: str = "application/json"):
         if payload is None:
             payload = {}
@@ -37,16 +38,6 @@ class Sweets:
         }
         return self._gen_header_and_payload(payload=payload)
 
-    # def create(self):
-    #     uri = "/v1/deals/"
-    #     payload = {
-    #         "amount": 1600,
-    #         "type_pay": "sbp",   # sbp / c2c
-    #         "deal_id": "dfgmo2i2unrov2i",
-    #         "client_id": "djksnfb3lk3489347",
-    #     }
-    #     return self._request(uri, payload=payload)
-
 
 class SweetsDataMap:
     STATUS_MAPPING = {
@@ -62,9 +53,14 @@ class SweetsDataMap:
 
     def __init__(self, raw: dict):
         self.raw = raw or {}
+        if not self.raw:
+            raise ValueError("Реквезиты не получены")
 
     def id(self) -> str:
         return self.raw.get("deal_id", "").strip()
+
+    def operation(self) -> str:
+        return ""
 
     def payment_method(self) -> str:
         return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("type_pay").strip(), "")
@@ -91,9 +87,19 @@ class SweetsDataMap:
     def requisite_phone(self) -> str:
         return self.raw.get("bank_details", "").strip() if self.payment_method() == "sbp" else ""
 
-    def clean(self):
+    def requisite_bank_account(self) -> str:
+        return ""
+
+    def requisite_fio(self) -> str:
+        return self.raw.get("full_name", "").strip()
+
+    def status_url(self) -> str:
+        return self.raw.get("result_url", "").strip()
+
+    def clean(self) -> dict:
         return {
             "id": self.id(),
+            "operation": self.operation(),
             "payment_method": self.payment_method(),
             "status": self.status(),
             "incoming_amount": self.incoming_amount(),
@@ -102,4 +108,10 @@ class SweetsDataMap:
             "bank": self.bank(),
             "requisite_card": self.requisite_card(),
             "requisite_phone": self.requisite_phone(),
+            "requisite_bank_account": self.requisite_bank_account(),
+            "requisite_fio": self.requisite_fio(),
+            "status_url": self.status_url(),
         }
+
+    def __str__(self) -> str:
+        return str(self.clean())

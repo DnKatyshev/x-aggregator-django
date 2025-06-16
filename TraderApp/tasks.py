@@ -1,7 +1,7 @@
 import logging
 
-from django.utils import timezone
 from celery import shared_task
+from django.utils import timezone
 
 from TraderApp.utils import MappingBanks
 

@@ -5,17 +5,17 @@ import io
 import qrcode
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import HttpResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
-from django.db import transaction
 
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
-from FinanceApp.models import Deposit, Orders, Withdraw, BalanceOperation
+from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
@@ -313,6 +313,8 @@ class OrdersAdmin(admin.ModelAdmin):
                 obj.completed()
             elif new_status == Orders.Status.CANCELED:
                 obj.canceled()
+            elif new_status == Orders.Status.DISPUTE:
+                obj.dispute()
 
     inlines = [AppealInline, BalanceOperationInline]
 

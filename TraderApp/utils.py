@@ -1,11 +1,12 @@
 import logging
 
+from django.db import transaction
+
 from MainApp.models import Banks
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.xpayments import XPayments
-from TraderApp.models import TraderBanks, Trader
-from django.db import transaction
+from TraderApp.models import Trader, TraderBanks
 
 logger = logging.getLogger(__name__)
 
