@@ -29,7 +29,7 @@ function getCookie(name) {
 }
 
 export default function PaymentFlowPage() {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
   const [orderId, setOrderId] = useState(null);  
   const [selectedBank, setSelectedBank] = useState(null);
   const [banks, setBanks] = useState([]);

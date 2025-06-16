@@ -1,16 +1,11 @@
-{% load vite %}
-{% load static %}
-
+{% load static django_vite %}
 <!DOCTYPE html>
 <html>
   <head>
-    <meta charset="UTF-8">
-    <title>Merchant Page</title>
-    <link rel="icon" href="{% static 'flow/dist/favicon.ico' %}" type="image/x-icon" />
+    <!-- your favicon via static -->
+    <link rel="icon" href="{% static 'flow/dist/favicon.ico' %}" />
 
-    <link href="{% static 'flow/dist/assets/index.css' %}" rel="stylesheet">
-
-    {% render_vite_bundle 'src/main.jsx' %}
+    {% vite_asset 'src/main.jsx' %}
   </head>
   <body>
     <div id="root"></div>

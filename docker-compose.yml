@@ -59,9 +59,7 @@ services:
       retries: 5
 
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     user: root
     restart: unless-stopped
     env_file:
@@ -69,10 +67,10 @@ services:
     ports:
       - "8000:8000"
     command: >
-      bash -c "
-      python manage.py collectstatic --noinput &&
-      python manage.py migrate &&
-      uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --workers 3"
+      bash -c "python manage.py collectstatic --noinput 
+      && python manage.py migrate
+      && uvicorn config.asgi:application \
+      --host 0.0.0.0 --port 8000 --workers 3"
     depends_on:
       redis:
         condition: service_healthy
@@ -80,7 +78,7 @@ services:
         condition: service_healthy
     volumes:
       - ./media:/app/media
-      - ./staticfiles:/app/staticfiles   
+      - ./staticfiles:/app/staticfiles
       - ./var/logs:/app/var/logs
     networks:
       - app-network
@@ -106,7 +104,7 @@ services:
   celery-worker:
     build: .
     restart: unless-stopped
-    command: celery -A config worker -l info --logfile=./var/logs/celery/worker.log
+    command: celery -A config worker -l info --logfile=/var/logs/celery/worker.log
     env_file:
       - important/.env
     depends_on:
@@ -121,7 +119,7 @@ services:
   celery-beat:
     build: .
     restart: unless-stopped
-    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=./var/logs/celery/beat.log
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=/var/logs/celery/beat.log
     env_file:
       - important/.env
     depends_on:
@@ -133,11 +131,49 @@ services:
     networks:
       - app-network
 
+  
+  loki:
+    image: grafana/loki:2.8.0
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml
+      - ./loki_data:/tmp/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+    networks:
+      - app-network
+  
+  promtail:
+    image: grafana/promtail:2.8.0
+    volumes:
+      - ./var/logs/:/var/log/
+      - ./promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - app-network
+  
+  grafana:
+    image: grafana/grafana:10.2.3
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./var/grafana:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - app-network
+    depends_on:
+      - loki
 
 volumes:
   postgres_data:
   redis_data:
   logs:
+  grafana_data:
+  loki_data:
 
 networks:
   app-network:
