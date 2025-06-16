@@ -233,8 +233,8 @@ class BalanceOperation(models.Model):
 
     order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="balance_operations")
     user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="balance_operations")
-    sum = models.IntegerField(default=0)
-    amount_before = models.IntegerField(default=0)
-    amount_after = models.IntegerField(default=0)
+    sum = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    amount_before = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    amount_after = models.DecimalField(max_digits=18, decimal_places=4, default=0)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     type = models.CharField(max_length=50, choices=Type.choices, verbose_name="Статус заявки")
