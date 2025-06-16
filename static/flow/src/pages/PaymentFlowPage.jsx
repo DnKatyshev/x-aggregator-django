@@ -117,7 +117,6 @@ export default function PaymentFlowPage() {
     <ThemeProvider theme={theme}>
       <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white flex flex-col">
         <Navbar isDark={isDark} toggleTheme={toggleTheme} />
-
         <div className="flex-1 flex items-center justify-center p-4">
           <Card className="w-full max-w-xl bg-white dark:bg-gray-800 text-black dark:text-white">
             <CardHeader>

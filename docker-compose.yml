@@ -62,10 +62,10 @@ services:
     build: .
     user: root
     restart: unless-stopped
-    ports:
-      - "8000:8000"
     env_file:
       - important/.env
+    ports:
+      - "8000:8000"
     command: >
       bash -c "python manage.py collectstatic --noinput 
       && python manage.py migrate
@@ -80,8 +80,6 @@ services:
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
       - ./var/logs:/app/var/logs
-    environment:
-      - LOG_DIR=./var/logs
     networks:
       - app-network
     extra_hosts:
