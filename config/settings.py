@@ -143,20 +143,14 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# STATICFILES_DIRS = [
-#     os.path.join(BASE_DIR, 'static'),
-# ]
-# settings.py
 STATICFILES_DIRS = [
-    BASE_DIR / "staticfiles/flow/dist",
+    BASE_DIR / "static" / "flow" / "dist",  
 ]
 
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
-VITE_MANIFEST_PATH = BASE_DIR / "static/flow/dist/manifest.json"
-VITE_STATIC_URL_PREFIX = "/static/flow/dist/"
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")

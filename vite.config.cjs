@@ -5,7 +5,7 @@ import path from 'path'
 
 export default defineConfig({
   root: path.resolve(__dirname, 'static/flow'),
-  base: '/static/flow/dist/',
+  base: '/',
   publicDir: path.resolve(__dirname, 'static/flow/public'),
   plugins: [react()],
   resolve: {
@@ -14,7 +14,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: path.resolve(__dirname, 'staticfiles/flow/dist'),
+    outDir: path.resolve(__dirname, 'static/flow/dist'),
     emptyOutDir: true,
     manifest: 'manifest.json', // явно указываем путь к манифесту
     rollupOptions: {
