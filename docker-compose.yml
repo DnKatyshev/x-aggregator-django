@@ -58,10 +58,8 @@ services:
       timeout: 5s
       retries: 5
 
-  backend:
-    build: 
-      context: .
-      dockerfile: Dockerfile.backend
+  web:
+    build: .
     user: root
     restart: unless-stopped
     ports:
@@ -69,7 +67,7 @@ services:
     env_file:
       - important/.env
     command: >
-      bash -c "python manage.py collectstatic --noinput
+      bash -c "python manage.py collectstatic --noinput 
       && python manage.py migrate
       && uvicorn config.asgi:application \
       --host 0.0.0.0 --port 8000 --workers 3"
@@ -81,7 +79,6 @@ services:
     volumes:
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
-      - ./static:/app/static
       - ./var/logs:/app/var/logs
     environment:
       - LOG_DIR=./var/logs
@@ -89,22 +86,7 @@ services:
       - app-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
-
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.frontend
-    restart: unless-stopped
-    ports:
-      - "3001:3000"
-    volumes:
-      - ./static/flow:/app/static/flow
-      - ./staticfiles:/app/staticfiles
-    environment:
-      - VITE_API_URL=http://backend:8000
-    networks:
-      - app-network
-
+  
   bot:
     build: .
     command: python manage.py runbot
@@ -124,13 +106,13 @@ services:
   celery-worker:
     build: .
     restart: unless-stopped
-    command: celery -A config worker -l info --logfile=./var/logs/celery/worker.log
+    command: celery -A config worker -l info --logfile=/var/logs/celery/worker.log
     env_file:
       - important/.env
     depends_on:
       - redis
       - postgres
-      - backend  # Changed from 'web' to 'backend'
+      - web
     volumes:
       - ./var/logs:/var/logs/celery
     networks:
@@ -139,23 +121,61 @@ services:
   celery-beat:
     build: .
     restart: unless-stopped
-    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=./var/logs/celery/beat.log
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=/var/logs/celery/beat.log
     env_file:
       - important/.env
     depends_on:
       - redis
       - postgres
-      - backend  # Changed from 'web' to 'backend'
+      - web
     volumes:
       - ./var/logs:/var/logs/celery
     networks:
       - app-network
 
+  
+  loki:
+    image: grafana/loki:2.8.0
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml
+      - ./loki_data:/tmp/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+    networks:
+      - app-network
+  
+  promtail:
+    image: grafana/promtail:2.8.0
+    volumes:
+      - ./var/logs/:/var/log/
+      - ./promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - app-network
+  
+  grafana:
+    image: grafana/grafana:10.2.3
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./var/grafana:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - app-network
+    depends_on:
+      - loki
 
 volumes:
   postgres_data:
   redis_data:
   logs:
+  grafana_data:
+  loki_data:
 
 networks:
   app-network:
