@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('AppealsApp', '0001_initial'),
+        ("AppealsApp", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='appeal',
-            options={'verbose_name': 'Апелляции', 'verbose_name_plural': 'Апелляции'},
+            name="appeal",
+            options={"verbose_name": "Апелляции", "verbose_name_plural": "Апелляции"},
         ),
     ]

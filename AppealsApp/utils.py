@@ -20,7 +20,7 @@ def base64_to_inmemory_file(base64_str, filename):
 
     uploaded_file = InMemoryUploadedFile(
         file=file_io,
-        field_name='file',
+        field_name="file",
         name=filename,
         content_type=content_type,
         size=sys.getsizeof(decoded_file),
