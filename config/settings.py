@@ -16,15 +16,26 @@ ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
-    "custom_admin.apps.CustomAdminConfig",
+    "unfold",
+    "unfold.admin",
+    "unfold.dashboard",
+    "unfold.widgets",
+
+    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
-    "django_vite",
     "django.contrib.staticfiles",
+
+    "django_vite",
     "rest_framework",
     "django_celery_beat",
+    "drf_yasg",
+    "django_extensions",
+    "corsheaders",
+
+    "custom_admin.apps.CustomAdminConfig",
     "config",
     "MainApp",
     "UsersApp",
@@ -34,10 +45,7 @@ INSTALLED_APPS = [
     "AppealsApp",
     "OwnerApp",
     "utils",
-    "drf_yasg",
     "bot",
-    "django_extensions",
-    "corsheaders",
     "metrics",
 ]
 
@@ -46,6 +54,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -79,8 +88,8 @@ DATABASES = (
         "default": {
             "ENGINE": "django.db.backends.postgresql_psycopg2",
             "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
-            "USER": os.getenv("POSTGRES_USER", "monikazakaryan"),
-            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "Insomnia.901"),
+            "USER": os.getenv("POSTGRES_USER"),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD"),
             "HOST": os.getenv("POSTGRES_HOST", "localhost"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }
@@ -142,21 +151,6 @@ USE_I18N = True
 
 USE_TZ = True
 
-STATIC_URL = "/static/"
-STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
-
-# STATICFILES_DIRS = [
-#     os.path.join(BASE_DIR, 'static'),
-# ]
-# settings.py
-STATICFILES_DIRS = [
-    BASE_DIR / "staticfiles/flow/dist",
-]
-
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
-
-VITE_MANIFEST_PATH = BASE_DIR / "static/flow/dist/manifest.json"
-VITE_STATIC_URL_PREFIX = "/static/flow/dist/"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
@@ -186,3 +180,27 @@ PAYUP_API_KEY = os.getenv("PAYUP_API_KEY", None)
 PAYUP_API_SECRET = os.getenv("PAYUP_API_SECRET", None)
 
 SWEETS_API_KEY = os.getenv("SWEETS_API_KEY", None)
+
+
+STATIC_URL = "/static/"
+
+# 1) Where collectstatic will dump everything for production
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# 2) Where Django finds your “source” static assets in dev
+STATICFILES_DIRS = [
+    BASE_DIR / "static",
+]
+
+DJANGO_VITE = {
+    "default": {
+        "dev_mode": DEBUG,
+        # in prod, after collectstatic, this file lives in STATIC_ROOT/flow/dist/manifest.json
+        "manifest_path": (
+            BASE_DIR / "static" / "flow" / "dist" / "manifest.json" if DEBUG else BASE_DIR / "staticfiles" / "flow" / "dist" / "manifest.json"
+        ),
+        "static_url_prefix": "flow/dist/",
+    }
+}
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+

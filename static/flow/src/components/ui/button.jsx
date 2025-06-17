@@ -1,3 +1,4 @@
+// components/ui/button.jsx
 import React from 'react';
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
@@ -10,9 +11,9 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         destructive: "bg-destructive text-white hover:bg-destructive/90",
-        outline: "border border-gray-600 bg-background text-gray-200 dark:border-gray-400 dark:bg-background-dark dark:text-gray-300",
+        outline: "border border-gray-300 bg-background text-gray-700 dark:border-gray-400 dark:bg-background-dark dark:text-gray-300",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "bg-transparent hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent-dark",
+        ghost: "bg-transparent text-gray-700 hover:bg-accent hover:text-accent-foreground dark:text-gray-300 dark:hover:bg-accent-dark",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
