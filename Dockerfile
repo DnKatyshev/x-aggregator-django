@@ -1,17 +1,18 @@
 # 1) Frontend build stage
-FROM node:18-alpine AS frontend-builder
+FROM node:20-alpine AS frontend-builder
 
-# Set working dir to the frontend source
 WORKDIR /app/static/flow
 
-# Copy package.json from root into this directory
 COPY package.json package-lock.json* ./
 
-# Copy frontend source code
 COPY static/flow/ .
 
-# Install dependencies and build
-RUN npm install && npm run build
+RUN npm install 
+
+COPY vite.config.js postcss.config.cjs tailwind.config.cjs ./
+COPY static/flow/ ./static/flow/
+
+RUN npm run build
 
 # 2) Backend / final stage
 FROM python:3.13-slim
@@ -39,17 +40,8 @@ RUN mkdir -p /app /app/var /app/var/logs ./var ./var/logs ./var/redis \
 
 WORKDIR /app
 
-# 1) Фронтенд: копируем package.json и устанавливаем Node-зависимости
-COPY package*.json ./
-RUN npm install
-
-# 2) Копируем vite.config.js и исходники фронтенда
-COPY vite.config.js ./
-COPY static/flow/ ./static/flow/
-
-# 3) Собираем фронтенд
-RUN npm run build
-# → после этого в /app/static/flow/dist окажутся все сборки
+# Копируем готовый фронтенд из первого стейджа
+COPY --from=frontend-builder /app/static/flow/dist /app/static/flow/dist
 
 # 4) Установка Python-зависимостей
 COPY requirements.txt .
