@@ -4,30 +4,43 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0006_orders_screenshot'),
+        ("FinanceApp", "0006_orders_screenshot"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='balanceoperation',
-            name='amount_after',
+            model_name="balanceoperation",
+            name="amount_after",
             field=models.DecimalField(decimal_places=4, default=0, max_digits=18),
         ),
         migrations.AlterField(
-            model_name='balanceoperation',
-            name='amount_before',
+            model_name="balanceoperation",
+            name="amount_before",
             field=models.DecimalField(decimal_places=4, default=0, max_digits=18),
         ),
         migrations.AlterField(
-            model_name='balanceoperation',
-            name='sum',
+            model_name="balanceoperation",
+            name="sum",
             field=models.DecimalField(decimal_places=4, default=0, max_digits=18),
         ),
         migrations.AlterField(
-            model_name='balanceoperation',
-            name='type',
-            field=models.CharField(choices=[('merchant_deposit', 'Зачисление средств мерчанту'), ('trader_deposit', 'Зачисление средств трейдеру'), ('platform_fee', 'Начисление комиссии платформе'), ('frozen_balance_refund', 'Зачисление средств замороженых обратно трейдеру по сделке'), ('frozen_balance_withdraw', 'Списание замороженного баланса платежки'), ('trader_balance_withdraw', 'списание средств с основного баланса платежки'), ('balance_freeze', 'зачисление средств на замороженный баланс платежки'), ('trader_reward', 'начисление вознаграждения платежки'), ('owner_reward', 'начисление вознаграждения платформе')], max_length=50, verbose_name='Статус заявки'),
+            model_name="balanceoperation",
+            name="type",
+            field=models.CharField(
+                choices=[
+                    ("merchant_deposit", "Зачисление средств мерчанту"),
+                    ("trader_deposit", "Зачисление средств трейдеру"),
+                    ("platform_fee", "Начисление комиссии платформе"),
+                    ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке"),
+                    ("frozen_balance_withdraw", "Списание замороженного баланса платежки"),
+                    ("trader_balance_withdraw", "списание средств с основного баланса платежки"),
+                    ("balance_freeze", "зачисление средств на замороженный баланс платежки"),
+                    ("trader_reward", "начисление вознаграждения платежки"),
+                    ("owner_reward", "начисление вознаграждения платформе"),
+                ],
+                max_length=50,
+                verbose_name="Статус заявки",
+            ),
         ),
     ]
