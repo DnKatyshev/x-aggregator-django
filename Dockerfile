@@ -9,7 +9,7 @@ COPY static/flow/ .
 
 RUN npm install 
 
-COPY vite.config.js postcss.config.cjs tailwind.config.cjs ./
+COPY vite.config.js tailwind.config.cjs ./
 COPY static/flow/ ./static/flow/
 
 RUN npm run build

@@ -10,15 +10,15 @@ export default defineConfig({
 
   publicDir: path.resolve(__dirname, 'static/flow/public'),
 
-  plugins: [react(), tailwind(),],
+  plugins: [
+    react(),
+    tailwind(),     
+  ],
 
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'static/flow/src'),
     }
-  },
-  css: {
-    postcss: path.resolve(__dirname, 'postcss.config.cjs'),
   },
   build: {
     manifest: 'manifest.json',
