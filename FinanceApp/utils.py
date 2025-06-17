@@ -78,4 +78,7 @@ async def check_deposit_payment(deposit_id: int):
 
 
 def round4(value):
+    if not isinstance(value, Decimal):
+        value = Decimal(str(value))
+
     return value.quantize(Decimal('0.0001'), rounding=ROUND_DOWN)
