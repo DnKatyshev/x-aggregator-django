@@ -16,10 +16,10 @@ ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
-    "unfold",
-    "unfold.admin",
-    "unfold.dashboard",
-    "unfold.widgets",
+#     "unfold",
+#     "unfold.admin",
+#     "unfold.dashboard",
+#     "unfold.widgets",
 
     "django.contrib.admin",
     "django.contrib.auth",
