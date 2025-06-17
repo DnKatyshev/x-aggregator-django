@@ -16,15 +16,26 @@ ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
-    "custom_admin.apps.CustomAdminConfig",
+    "unfold",
+    "unfold.admin",
+    "unfold.dashboard",
+    "unfold.widgets",
+
+    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
-    "django_vite",
     "django.contrib.staticfiles",
+
+    "django_vite",
     "rest_framework",
     "django_celery_beat",
+    "drf_yasg",
+    "django_extensions",
+    "corsheaders",
+
+    "custom_admin.apps.CustomAdminConfig",
     "config",
     "MainApp",
     "UsersApp",
@@ -34,10 +45,7 @@ INSTALLED_APPS = [
     "AppealsApp",
     "OwnerApp",
     "utils",
-    "drf_yasg",
     "bot",
-    "django_extensions",
-    "corsheaders",
     "metrics",
 ]
 
@@ -80,8 +88,8 @@ DATABASES = (
         "default": {
             "ENGINE": "django.db.backends.postgresql_psycopg2",
             "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
-            "USER": os.getenv("POSTGRES_USER", "postgres"),
-            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "password"),
+            "USER": os.getenv("POSTGRES_USER"),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD"),
             "HOST": os.getenv("POSTGRES_HOST", "localhost"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }
@@ -195,3 +203,4 @@ DJANGO_VITE = {
     }
 }
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
