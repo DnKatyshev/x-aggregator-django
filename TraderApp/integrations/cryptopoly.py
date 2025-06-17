@@ -228,11 +228,8 @@ class CryptopolyDataMap:
     }
 
     def __init__(self, raw: dict):
-        # print(raw)
-        # print(raw.get("invoice", {}))
         self.raw = raw or {}
-        if not self.raw.get("deals"):
-            raise ValueError("Реквезиты не получены")
+        self.raw = self.raw if self.raw.get("deals") else {}
 
     def id(self) -> str:
         return self.raw.get("internalId", "").strip()
