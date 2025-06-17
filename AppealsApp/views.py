@@ -214,7 +214,7 @@ class AppealsViewset(viewsets.ViewSet):
                 raise ValidationError("Invalid file format")
         elif "file" in request.data:
             base64_file_str = request.data.get("file")
-            filename = request.data.get("filename", "uploaded_file")
+            filename = request.data.get("filename", f"{base64_file_str[:10]}.png")
             file_data = base64_to_inmemory_file(base64_file_str, filename)
         else:
             raise ValidationError("No file was provided")

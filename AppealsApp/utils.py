@@ -26,4 +26,4 @@ def base64_to_inmemory_file(base64_str, filename):
         size=sys.getsizeof(decoded_file),
         charset=None,
     )
-    return uploaded_filAppealsApp/views.pye
+    return uploaded_file
