@@ -191,6 +191,9 @@ class CryptopolyIntegrations(IntegrationService):
                 pass
         return files
 
+    def cancel_appeal(self, appeal: Appeal):
+        return
+
 
 class SweetsIntegrations(IntegrationService):
     """Handles integrations with Sweets payment service."""
@@ -236,6 +239,9 @@ class SweetsIntegrations(IntegrationService):
 
     def _prepare_data(self, appeal: Appeal) -> dict:
         return {"comment": "invalid sum" if appeal.sum != appeal.order.incoming_amount else ""}
+
+    def cancel_appeal(self, appeal: Appeal):
+        return
 
 
 XPaymentsIntegration.register("x-payments")
