@@ -22,7 +22,7 @@ from .fitlers import MerchantFilter, TraderFilter
 class FileAdmin(admin.ModelAdmin):
     list_display = ["file", "type", "side", "user", "upload_url"]
     list_filter = ["type", "side", "user"]
-    search_fields = ["file", "type", "side", "user__login"]
+    search_fields = ["file", "type", "side", "user__username"]
     autocomplete_fields = ["order"]
 
     def get_readonly_fields(self, request, obj=None):
@@ -78,7 +78,7 @@ class AppealsAdmin(admin.ModelAdmin):
         "order__id",
         "order__invid",
         "sum",
-        "user__login",
+        "user__username",
         "status",
         "expiration_datetime",
     ]
