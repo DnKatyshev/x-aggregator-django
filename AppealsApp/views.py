@@ -12,6 +12,7 @@ from MerchantApp.models import Merchant
 from TraderApp.models import Trader
 
 from .models import Appeal, File
+from .utils import base64_to_inmemory_file
 from .serializers import AppealSerializer, AppealStatusSerializer, FileSerializer
 from .signatures import get_add_file_signature, get_check_status_signature, get_create_appeal_signature, get_receive_status_signature
 
@@ -170,7 +171,7 @@ class AppealsViewset(viewsets.ViewSet):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                "file": openapi.Schema(type=openapi.TYPE_FILE, description="file you want to upload"),
+                "file": openapi.Schema(type=openapi.TYPE_STRING, description="file you want to upload"),
                 "type": openapi.Schema(type=openapi.TYPE_STRING, description="type of file - video|image|document"),
                 "side": openapi.Schema(type=openapi.TYPE_STRING, description="side of appeal - merchant|trader "),
                 "signature": openapi.Schema(type=openapi.TYPE_STRING, description="signature"),
@@ -207,16 +208,23 @@ class AppealsViewset(viewsets.ViewSet):
         if get_add_file_signature(merchant.user_account.api_key, order_id, merchant_id) != request.data.get("signature"):
             raise ValidationError("wrong signature")
 
-        if "file" not in request.FILES:
+        if "file" in request.FILES:
+            file_data = request.FILES["file"]
+            if not isinstance(file_data, InMemoryUploadedFile):
+                raise ValidationError("Invalid file format")
+        elif "file" in request.data:
+            base64_file_str = request.data.get("file")
+            filename = request.data.get("filename", f"{base64_file_str[:10]}.png")
+            file_data = base64_to_inmemory_file(base64_file_str, filename)
+        else:
             raise ValidationError("No file was provided")
 
-        file_data = request.FILES["file"]
         if not isinstance(file_data, InMemoryUploadedFile):
             raise ValidationError("Invalid file format")
 
         file_serializer = FileSerializer(data=request.data, context={"request": request})
         file_serializer.is_valid(raise_exception=True)
         file_serializer.validated_data.pop("signature")
-        file_serializer.save(file=request.FILES["file"], order=order)
+        file_serializer.save(file=file_data, order=order, user=merchant.user_account)
 
         return Response({"message": "Файл успешно добавлен", "file": file_serializer.data}, status=status.HTTP_201_CREATED)

@@ -11,6 +11,7 @@ from django.utils import timezone
 from FinanceApp.models import Deposit, Orders
 from FinanceApp.tasks import handle_merchant_timeout, handle_trader_timeout
 from utils.tron_service import check_wallet_deposit
+from decimal import Decimal, ROUND_DOWN
 
 logger = logging.getLogger(__name__)
 
@@ -74,3 +75,10 @@ async def check_deposit_payment(deposit_id: int):
     else:
         await asyncio.sleep(10)
         await check_deposit_payment(deposit_id)
+
+
+def round4(value):
+    if not isinstance(value, Decimal):
+        value = Decimal(str(value))
+
+    return value.quantize(Decimal("0.0001"), rounding=ROUND_DOWN)

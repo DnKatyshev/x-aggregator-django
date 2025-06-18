@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, Bell, Sun, User, Moon } from 'lucide-react';
 import {
   Card,
   CardHeader,
@@ -29,27 +28,8 @@ function getCookie(name) {
   return cookieValue;
 }
 
-function LanguageSelector({ i18n }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="text-2xl focus:outline-none">
-        🌐
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => i18n.changeLanguage('ru')}>
-          🇷🇺 Русский
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => i18n.changeLanguage('hy')}>
-          🇦🇲 Հայերեն
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-
 export default function PaymentFlowPage() {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
   const [orderId, setOrderId] = useState(null);  
   const [selectedBank, setSelectedBank] = useState(null);
   const [banks, setBanks] = useState([]);
@@ -137,26 +117,6 @@ export default function PaymentFlowPage() {
     <ThemeProvider theme={theme}>
       <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white flex flex-col">
         <Navbar isDark={isDark} toggleTheme={toggleTheme} />
-
-        {/* Переключение языка */}
-        <div className="flex justify-end items-center p-4 space-x-3">
-          <button
-            onClick={() => i18n.changeLanguage('ru')}
-            title="Русский"
-            className={`text-2xl ${i18n.language === 'ru' ? 'opacity-100' : 'opacity-50'}`}
-          >
-            🇷🇺
-          </button>
-          <button
-            onClick={() => i18n.changeLanguage('hy')}
-            title="Հայերեն"
-            className={`text-2xl ${i18n.language === 'hy' ? 'opacity-100' : 'opacity-50'}`}
-          >
-            🇦🇲
-          </button>
-        </div>
-
-
         <div className="flex-1 flex items-center justify-center p-4">
           <Card className="w-full max-w-xl bg-white dark:bg-gray-800 text-black dark:text-white">
             <CardHeader>
