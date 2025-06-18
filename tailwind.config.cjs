@@ -9,6 +9,8 @@ module.exports = {
   content: [
     './templates/**/*.html', // Django templates
     './static/flow/src/**/*.{js,ts,jsx,tsx}', // Frontend source files
+    './static/flow/public/**/*.html',   
+    './static/flow/dist/**/*.html',  
   ],
   theme: {
     extend: {},

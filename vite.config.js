@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
-import tailwind from '@tailwindcss/vite'
 
 export default defineConfig({
   root: path.resolve(__dirname, 'static/flow'),
@@ -10,10 +9,7 @@ export default defineConfig({
 
   publicDir: path.resolve(__dirname, 'static/flow/public'),
 
-  plugins: [
-    react(),
-    tailwind(),     
-  ],
+  plugins: [react()],
 
   resolve: {
     alias: {
