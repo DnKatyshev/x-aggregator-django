@@ -275,7 +275,6 @@ class BasicOrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
-    screenshot = serializers.ImageField(required=False, write_only=True)
 
     id = serializers.IntegerField(read_only=True)
 
@@ -284,8 +283,6 @@ class BasicOrdersSerializer(serializers.Serializer):
         contract_id = validated_data.get("contract")
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
-
-        screenshot_file = validated_data.pop("screenshot", None)
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
@@ -345,10 +342,6 @@ class BasicOrdersSerializer(serializers.Serializer):
         if fake_order.og_amount:
             order_data["og_amount"] = fake_order.og_amount
         order = Orders.objects.create(**order_data)
-
-        if screenshot_file:
-            order.screenshot = screenshot_file
-            order.save(update_fields=["screenshot"])
 
         order.pending()
         order_deadlines(order)
