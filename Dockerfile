@@ -9,8 +9,11 @@ COPY static/flow/ .
 
 RUN npm install 
 
-COPY vite.config.js tailwind.config.cjs ./
+COPY vite.config.js tailwind.config.cjs postcss.config.cjs ./
 COPY static/flow/ ./static/flow/
+
+RUN node -e "require('tailwindcss'); console.log('✅ tailwindcss found')"
+RUN node -e "require('postcss');     console.log('✅ postcss found')"
 
 RUN npm run build
 
