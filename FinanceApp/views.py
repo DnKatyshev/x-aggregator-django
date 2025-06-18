@@ -135,7 +135,7 @@ class CreateOrderView(APIView):
         operation_description=(
             "Создает заявку от имени мерчанта с валидацией подписи. \n"
             "Поля: \ncurrency (валюта платежа, например, RUB), \nmerchant (ID мерчанта), "
-            "\ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), \nbank (банк или выбранный платежный метод), "
+            "\ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), \nbank (выбранный платежный метод), "
             "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{sum}:{invid}:{api_key}')). "
             "\nДополнительно поле operation (тип операции: Пополнение) и card (номер карты получателя при выводе) могут быть переданы."
         ),
@@ -153,9 +153,9 @@ class CreateOrderView(APIView):
                     description="Уникальный идентификатор заказа",
                 ),
                 "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
-                "bank": openapi.Schema(
+                "way": openapi.Schema(
                     type=openapi.TYPE_STRING,
-                    description="Банк или выбранный платежный метод",
+                    description="Выбранный платежный метод",
                 ),
                 "signature": openapi.Schema(
                     type=openapi.TYPE_STRING,
@@ -184,7 +184,7 @@ class CreateOrderView(APIView):
         data = request.data
 
         # Проверяем наличие необходимых полей
-        required_fields = ["currency", "merchant", "invid", "sum", "bank", "signature"]
+        required_fields = ["currency", "merchant", "invid", "sum", "signature"]
         for field in required_fields:
             if field not in data:
                 return Response(
@@ -210,28 +210,22 @@ class CreateOrderView(APIView):
         serializer = OrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(x, fields=["status"])
-            data_ser["id"] = x.id
-            data_ser["invid"] = x.invid
-            data_ser["time"] = x.created_at
-            data_ser["operation"] = "Пополнение"
-            data_ser["card"] = {}
-            data_ser["card"]["number"] = x.requisite.card_number if x.requisite.card_number else None
-            data_ser["card"]["phone_number"] = x.requisite.phone_number if x.requisite.phone_number else None
-            data_ser["card"]["fio"] = x.requisite.fio
-            # data_ser['card']['account_number'] = x.requisite.account_number
-            # data_ser["card"]["bank_id_code"] = x.direction.give_away.bank.code_nspk   # Тут должен быть бик
+            data_ser = model_to_dict(x, fields=["invid", "incoming_amount", "status"])
+            field_req = ["fio"]
+            if x.way.code == 'card':
+                field_req.append("card_number")
+            elif x.way.code == 'sbp':
+                field_req.append("phone_number")
+            elif x.way.code == 'bank_account':
+                field_req.append("bank_account")
+            data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
             data_ser["currency"] = x.requisite.currency.code
-            data_ser["sum"] = x.incoming_amount
-            # data_ser["fio"] = x.requisite.fio if x.requisite.fio else None
-            data_ser["sbp"] = x.direction.give_away.code == "SBPRUB"
-            data_ser["account_transfer"] = x.direction.give_away.code == "ACCOUNTRUB"
-            data_ser["trans_gov"] = x.country.code != "RUS"
-            data_ser["trans_gov_country"] = None if x.country.code == "RUS" else x.country.code
-            # data_ser["appeal_insured"] = "false"  # Был ли ордер подтвержден чеком трейдера
+            data_ser["way"] = x.way.code
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
+            data_ser["id"] = x.id
+            data_ser["created_at"] = x.created_at.isoformat()
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -303,15 +297,22 @@ class BasicCreateOrderView(APIView):
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(x, fields=["id", "incoming_amount", "status", "rate", "invid", "card", "created_at"])
-
+            data_ser = model_to_dict(x, fields=["incoming_amount", "status", "rate", "invid"])
             data_ser["currency"] = x.requisite.currency.code
-            data_ser["requisite"] = model_to_dict(x.requisite, fields=["card_number", "phone_number", "fio"])
+            field_req = ["fio"]
+            if x.way.code == 'card':
+                field_req.append("card_number")
+            elif x.way.code == 'sbp':
+                field_req.append("phone_number")
+            elif x.way.code == 'bank_account':
+                field_req.append("bank_account")
+            data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
+            data_ser["way"] = x.way.code
             data_ser["country"] = x.country.code
             data_ser["stock_market"] = x.stock_market.name
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             data_ser["id"] = x.id
-            data_ser["created_at"] = x.created_at.isoformat()  # или str(x.created_at)
+            data_ser["created_at"] = x.created_at.isoformat()
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -466,24 +467,25 @@ class CheckOrderView(APIView):
         ).hexdigest()
         if signature_calculated != data["signature"]:
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-        order = get_object_or_404(Orders, invid=data["invid"])
-        order_ser = model_to_dict(
-            order,
-            fields=[
-                "id",
-                "incoming_amount",
-                "status",
-                "rate",
-                "invid",
-                "card",
-                "created_at",
-            ],
-        )
+        order = Orders.objects.filter(invid=data["invid"]).first()
+        if not order:
+            return Response({"order": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
+        order_ser = model_to_dict(order, fields=["id", "incoming_amount", "status", "rate", "invid", "created_at", ],)
         order_ser["rate"] = order.rate if order.rate > 1 else 1 / order.rate
         order_ser["currency"] = order.requisite.currency.code
-        order_ser["requisite"] = model_to_dict(order.requisite, fields=["card_number", "phone_number", "fio"])
+        field_req = ["fio"]
+        if order.way.code == 'card':
+            field_req.append("card_number")
+        elif order.way.code == 'sbp':
+            field_req.append("phone_number")
+        elif order.way.code == 'bank_account':
+            field_req.append("bank_account")
+        order_ser["requisite"] = model_to_dict(order.requisite, fields=field_req)
+        order_ser["way"] = order.way.code
         order_ser["country"] = order.country.code
         order_ser["stock_market"] = order.stock_market.name
+        order_ser["id"] = order.id
+        order_ser["created_at"] = order.created_at.isoformat()
         return Response(order_ser, status=status.HTTP_200_OK)
 
 

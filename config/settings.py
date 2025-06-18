@@ -186,3 +186,5 @@ PAYUP_API_KEY = os.getenv("PAYUP_API_KEY", None)
 PAYUP_API_SECRET = os.getenv("PAYUP_API_SECRET", None)
 
 SWEETS_API_KEY = os.getenv("SWEETS_API_KEY", None)
+
+GOLDENPAY_API_KEY = os.getenv("GOLDENPAY_API_KEY", None)

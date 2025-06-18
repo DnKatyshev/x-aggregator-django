@@ -103,6 +103,18 @@ class Banks(models.Model):
         return f"{self.name}"
 
 
+class Way(models.Model):
+    name = models.CharField(max_length=32, verbose_name="Название способа перевода")
+    code = models.CharField(max_length=16, unique=True, verbose_name="Код способа перевода")
+
+    class Meta:
+        verbose_name = "Способ перевода"
+        verbose_name_plural = "Способы переводов"
+
+    def __str__(self):
+        return f"{self.name}"
+
+
 class Currencies(models.Model):
     name = models.CharField(max_length=32, verbose_name="Название")
     code = models.CharField(max_length=32, unique=True, verbose_name="Код")

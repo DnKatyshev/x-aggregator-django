@@ -31,6 +31,7 @@ urlpatterns = [
     path("swagger/", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui"),
     # path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),
     # React + DRF merchant routes under /merchant/
+    path("redoc/", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc"),
     path("merchant/", include("MerchantApp.urls")),
     path("admin/", custom_admin_site.urls),
 ]
