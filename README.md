@@ -168,7 +168,8 @@ curl -X 'POST' \
 
 | Параметр    | Тип     | Обязательный | Описание                          | Пример                     |
 |--------------|----------|----------|--------------------------------------|-----------------------------------|
-| `file`       | file   | Да       | файл, который хотите загрузить | file.png              |
+| `file`       | file or string   | Да       | файл/base64, который хотите загрузить | file.png or base64             |
+| `filename`       | string   | нет       | имя файла (если отправляете b64) | "image.png"               |
 | `type`        | string  | Да      | тип файла - video|image|document                       | "image"                           |
 | `side`      | string   | Да      | сторона апелляции -   merchant|trader    | "trader" |
 | `signature`       | string   | Да       | SHA256 signature  | "3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c"              |
@@ -177,7 +178,7 @@ curl -X 'POST' \
 
 #### Формула Сигнатуры
 ```php
-$signature = hash('sha256', "{$apikey}:{$order_id}:{$appeal_id}");
+$signature = hash('sha256', "{$apikey}:{$order_id}:{$merchant_id}");
 ```
 
 #### Пример запроса
@@ -192,7 +193,7 @@ curl -X 'POST' \
   -F 'signature=3db10ac55122554ac8bc1aef93e091d46085e163a74eee4952e40e58f6ab155c' \
   -F 'appeal_id=3fa85f64-5717-4562-b3fc-2c963f66afa6' \
   -F 'merchant=3d67e167-398b-4c12-9bf6-bd05e8cf426c' \
-  -F 'file=@/path/to/your/file.jpg'
+  -F 'file=file.jpg'
 ```
 
 #### Пример ответа
@@ -252,3 +253,6 @@ curl -X 'POST' \
 400: Bad Request
 
 404: Not Found
+
+#### Appeal status:
+`approved`, `pending`, `cancelled`
