@@ -168,7 +168,20 @@ function PaymentMethods({
         try {
           const merchant_id = paymentParams.merchant_id;
           const response = await fetch(`/merchant/${merchant_id}/contracts/`);
-          if (!response.ok) throw new Error(`Ошибка сети: ${response.statusText}`);
+          if (!response.ok) 
+          {
+            const text = await res.text();
+            console.error('Сервер вернул ошибку или HTML:', text);
+            throw new Error(`Ошибка сервера ${response.status}`);
+          }
+
+          const ct = response.headers.get('Content-Type') || '';
+          if (!ct.includes('application/json')) {
+            const text = await response.text();
+            console.error('Ожидался JSON, пришёл не‑JSON:', text);
+            throw new Error('Некорректный ответ сервера');
+          }
+          
           const json = await response.json();
 
           if (!isMounted) return;
@@ -298,6 +311,13 @@ function CardForm({ onPaid, selectedBank, banks, setOrderId, paymentParams }) {
           const err = await res.json();
           throw new Error(err.detail || t('error_order_creation'));
         }
+        const ct = res.headers.get('Content-Type') || '';
+        if (!ct.includes('application/json')) {
+          const text = await res.text();
+          console.error('Ожидался JSON, пришёл не‑JSON:', text);
+          throw new Error('Некорректный ответ сервера');
+        }
+
         const data = await res.json();
         setOrderId(data.id);
         setRequisites(data.requisite);
@@ -458,8 +478,14 @@ function ScreenshotUpload({ orderId, onNext }) {
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.detail || res.statusText);
+      }     
+
+      const ct = res.headers.get('Content-Type') || '';
+      if (!ct.includes('application/json')) {
+        const text = await res.text();
+        console.error('Ожидался JSON, пришёл не‑JSON:', text);
+        throw new Error('Некорректный ответ сервера');
       }
-  
       onNext();
     } catch (err) {
       console.error(err);
