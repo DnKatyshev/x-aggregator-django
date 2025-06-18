@@ -1,7 +1,7 @@
 # 1) Frontend build stage
 FROM node:20-alpine AS frontend-builder
 
-WORKDIR /app/static/flow
+WORKDIR /app
 
 COPY package.json package-lock.json* ./
 
