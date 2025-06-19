@@ -173,8 +173,10 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 }
             )
         else:
-            for way in m_contract.ways.values('code'):  # TODO возможно надо генерить новый ид для каждого метода, Так же возможно нужно как то определять какой метод раньше
-                headers, payload = gen_payload(r.contract.trader, fake_order, way.get('code'))
+            for way in m_contract.ways.values(
+                "code"
+            ):  # TODO возможно надо генерить новый ид для каждого метода, Так же возможно нужно как то определять какой метод раньше
+                headers, payload = gen_payload(r.contract.trader, fake_order, way.get("code"))
                 tasks.append(
                     {
                         "range_id": str(r.id),
@@ -244,9 +246,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
 
     # Выбор наименьшей комиссии
     best_range, best_td, check_status_url, way = min(results, key=lambda x: x[0].fee)
-    calc_data_fee = CalcCourse().get_all_fee(
-        m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee
-    )
+    calc_data_fee = CalcCourse().get_all_fee(m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee)
     way = Way.objects.get(code=way)
     fake_order.check_status_url = check_status_url
     fake_order.way = way
@@ -337,8 +337,10 @@ class BasicOrdersSerializer(serializers.Serializer):
         order.pending()
         order_deadlines(order)
         run_check_status(order)
-        txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
-                        extra={"start_time": start, "merchant": merchant_contract.merchant.id},)
+        txn_logger.info(
+            f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
+            extra={"start_time": start, "merchant": merchant_contract.merchant.id},
+        )
         return order
 
     def to_representation(self, instance: Orders):

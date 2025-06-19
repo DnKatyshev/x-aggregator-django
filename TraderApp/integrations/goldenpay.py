@@ -14,6 +14,7 @@ class GoldenPay:
         "sbp": "sbp",
         # "worldwide": "",
     }
+
     def __init__(self, api_key: str = GOLDENPAY_API_KEY):
         self.base_endpoint = "https://api.way2pay.su"
         self.api_key = api_key

@@ -16,25 +16,22 @@ ENV_TYPE = os.getenv("ENV_TYPE", "Production")
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
-#     "unfold",
-#     "unfold.admin",
-#     "unfold.dashboard",
-#     "unfold.widgets",
-
+    #     "unfold",
+    #     "unfold.admin",
+    #     "unfold.dashboard",
+    #     "unfold.widgets",
     # "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
     "django_vite",
     "rest_framework",
     "django_celery_beat",
     "drf_yasg",
     "django_extensions",
     "corsheaders",
-
     "custom_admin.apps.CustomAdminConfig",
     "config",
     "MainApp",
@@ -205,4 +202,3 @@ DJANGO_VITE = {
     }
 }
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
-

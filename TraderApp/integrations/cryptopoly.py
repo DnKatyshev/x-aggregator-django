@@ -19,6 +19,7 @@ class Cryptopoly:
     :param api_secret: Секретный ключ для формирования X-Signature.12
     :param base_url: Базовый домен API
     """
+
     PAYMENT_METHOD_MAPPING = {
         "card": "TO_CARD",
         "sbp": "SBP",

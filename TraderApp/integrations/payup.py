@@ -18,6 +18,7 @@ class PayUp:
         "sbp": "MTP",
         # "MTP_INTERNATIONAL": "",
     }
+
     def __init__(self, api_key: str = PAYUP_API_KEY, api_secret: str = PAYUP_API_SECRET):
         self.base_endpoint = "https://api.payup.ws"
         self.api_key = api_key

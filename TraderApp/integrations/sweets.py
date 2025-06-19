@@ -12,6 +12,7 @@ class Sweets:
         "card": "c2c",
         "sbp": "sbp",
     }
+
     def __init__(self, api_key: str = SWEETS_API_KEY):
         self.base_endpoint = "https://api.sweetsfintech.com"
         self.api_key = api_key

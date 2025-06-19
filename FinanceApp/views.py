@@ -18,7 +18,6 @@ from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
 
 # from .models import WebhookService
-from rest_framework.decorators import action, api_view
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -212,11 +211,11 @@ class CreateOrderView(APIView):
             x = serializer.save()
             data_ser = model_to_dict(x, fields=["invid", "incoming_amount", "status"])
             field_req = ["fio"]
-            if x.way.code == 'card':
+            if x.way.code == "card":
                 field_req.append("card_number")
-            elif x.way.code == 'sbp':
+            elif x.way.code == "sbp":
                 field_req.append("phone_number")
-            elif x.way.code == 'bank_account':
+            elif x.way.code == "bank_account":
                 field_req.append("bank_account")
             data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
             data_ser["currency"] = x.requisite.currency.code
@@ -300,11 +299,11 @@ class BasicCreateOrderView(APIView):
             data_ser = model_to_dict(x, fields=["incoming_amount", "status", "rate", "invid"])
             data_ser["currency"] = x.requisite.currency.code
             field_req = ["fio"]
-            if x.way.code == 'card':
+            if x.way.code == "card":
                 field_req.append("card_number")
-            elif x.way.code == 'sbp':
+            elif x.way.code == "sbp":
                 field_req.append("phone_number")
-            elif x.way.code == 'bank_account':
+            elif x.way.code == "bank_account":
                 field_req.append("bank_account")
             data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
             data_ser["way"] = x.way.code
@@ -470,15 +469,25 @@ class CheckOrderView(APIView):
         order = Orders.objects.filter(invid=data["invid"]).first()
         if not order:
             return Response({"order": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
-        order_ser = model_to_dict(order, fields=["id", "incoming_amount", "status", "rate", "invid", "created_at", ],)
+        order_ser = model_to_dict(
+            order,
+            fields=[
+                "id",
+                "incoming_amount",
+                "status",
+                "rate",
+                "invid",
+                "created_at",
+            ],
+        )
         order_ser["rate"] = order.rate if order.rate > 1 else 1 / order.rate
         order_ser["currency"] = order.requisite.currency.code
         field_req = ["fio"]
-        if order.way.code == 'card':
+        if order.way.code == "card":
             field_req.append("card_number")
-        elif order.way.code == 'sbp':
+        elif order.way.code == "sbp":
             field_req.append("phone_number")
-        elif order.way.code == 'bank_account':
+        elif order.way.code == "bank_account":
             field_req.append("bank_account")
         order_ser["requisite"] = model_to_dict(order.requisite, fields=field_req)
         order_ser["way"] = order.way.code
