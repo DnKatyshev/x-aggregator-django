@@ -134,7 +134,7 @@ class CreateOrderView(APIView):
         operation_description=(
             "Создает заявку от имени мерчанта с валидацией подписи. \n"
             "Поля: \ncurrency (валюта платежа, например, RUB), \nmerchant (ID мерчанта), "
-            "\ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), \nbank (выбранный платежный метод), "
+            "\ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), \nway (выбранный платежный метод), "
             "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{sum}:{invid}:{api_key}')). "
             "\nДополнительно поле operation (тип операции: Пополнение) и card (номер карты получателя при выводе) могут быть переданы."
         ),
@@ -210,13 +210,8 @@ class CreateOrderView(APIView):
         if serializer.is_valid():
             x = serializer.save()
             data_ser = model_to_dict(x, fields=["invid", "incoming_amount", "status"])
-            field_req = ["fio"]
-            if x.way.code == "card":
-                field_req.append("card_number")
-            elif x.way.code == "sbp":
-                field_req.append("phone_number")
-            elif x.way.code == "bank_account":
-                field_req.append("bank_account")
+            field_req = ["fio", "card_number", "phone_number"]
+            # field_req.append("bank_account")
             data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
             data_ser["currency"] = x.requisite.currency.code
             data_ser["way"] = x.way.code
@@ -237,6 +232,7 @@ class BasicCreateOrderView(APIView):
             "Создает заявку по контракту с валидацией подписи. \n"
             "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), "
             "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{sum}:{invid}:{api_key}')). "
+            "\nПоле way (метод оплаты) не обязательно, если оно не передано, то реквезит может прийти с любым методом."
             "\nДополнительно поле card, а также поле screenshot (файл изображения) могут быть переданы."
         ),
         request_body=openapi.Schema(
@@ -252,6 +248,11 @@ class BasicCreateOrderView(APIView):
                 "signature": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description="SHA256 подпись для проверки подлинности",
+                ),
+                "way": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Метод оплаты",
+                    default="",
                 ),
                 "card": openapi.Schema(
                     type=openapi.TYPE_STRING,
@@ -298,13 +299,8 @@ class BasicCreateOrderView(APIView):
             x = serializer.save()
             data_ser = model_to_dict(x, fields=["incoming_amount", "status", "rate", "invid"])
             data_ser["currency"] = x.requisite.currency.code
-            field_req = ["fio"]
-            if x.way.code == "card":
-                field_req.append("card_number")
-            elif x.way.code == "sbp":
-                field_req.append("phone_number")
-            elif x.way.code == "bank_account":
-                field_req.append("bank_account")
+            field_req = ["fio", "card_number", "phone_number"]
+            # field_req.append("bank_account")
             data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
             data_ser["way"] = x.way.code
             data_ser["country"] = x.country.code
