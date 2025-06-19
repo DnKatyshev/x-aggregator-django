@@ -4,7 +4,9 @@ from django.db import transaction
 
 from MainApp.models import Banks
 from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.payup import PayUp
+from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
 from TraderApp.models import Trader, TraderBanks
 
@@ -17,6 +19,8 @@ class MappingBanks:
             "PayUp": PayUp().get_banks(),
             "XPayments": XPayments().get_banks(),
             "Cryptopoly": Cryptopoly().get_banks(),
+            "Sweets": Sweets().get_banks(),
+            "GoldenPay": GoldenPay().get_banks(),
         }
 
     def mapping(self):
@@ -60,3 +64,9 @@ class MappingBanks:
     def _cryptopoly_mapping(self, data):
         # data = data.get("identifiers", {})
         return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))
+
+    def _goldenpay_mapping(self, data):
+        return (data, data, None, None)
+
+    def _sweets_mapping(self, data):
+        return (data, data, None, None)

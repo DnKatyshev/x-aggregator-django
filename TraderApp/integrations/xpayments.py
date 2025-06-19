@@ -112,7 +112,8 @@ class XPaymentsDataMap:
 
     def bank(self) -> str:
         trader_bank = TraderBanks.objects.filter(trader__title="XPayments", code=self.raw.get("bank")).first() if self.raw.get("bank") else []
-        return trader_bank.goatx_bank.code if trader_bank else ""
+        goatx_bank = trader_bank.goatx_bank if trader_bank else ""
+        return goatx_bank.code if goatx_bank else ""
 
     def requisite_card(self) -> str:
         requisite = self.raw.get("card", {})

@@ -62,7 +62,7 @@ class MerchantContractsAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     ]
-    list_filter = ["merchant"]
+    list_filter = ["merchant", "ways__name"]
     search_fields = [
         "id",
         "merchant__title",
@@ -80,6 +80,8 @@ class MerchantContractsAdmin(admin.ModelAdmin):
                 "fields": (
                     "merchant",
                     "stock_market",
+                    "ways",
+                    "asset",
                     "direction",
                     "min_amount",
                     "max_amount",

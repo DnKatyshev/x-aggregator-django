@@ -8,6 +8,11 @@ from TraderApp.models import TraderBanks
 
 
 class Sweets:
+    PAYMENT_METHOD_MAPPING = {
+        "card": "c2c",
+        "sbp": "sbp",
+    }
+
     def __init__(self, api_key: str = SWEETS_API_KEY):
         self.base_endpoint = "https://api.sweetsfintech.com"
         self.api_key = api_key
@@ -29,14 +34,96 @@ class Sweets:
         }
         return headers, payload
 
-    def create_order(self, order: Orders):
+    def create_order(self, order: Orders, way: str):
         payload = {
             "amount": order.incoming_amount,
-            "type_pay": "c2c",  # sbp / c2c
+            "type_pay": self.PAYMENT_METHOD_MAPPING.get(way),
             "deal_id": str(order.id),
             "client_id": str(order.merchant.id),
         }
         return self._gen_header_and_payload(payload=payload)
+
+    def get_banks(self):
+        return [
+            "InfinBank",
+            "Дортрансбанк",
+            "Банк ДОМ.РФ",
+            "Ак Барс Банк",
+            "Ozon Банк",
+            "Абсолют Банк",
+            "Национальный стандарт",
+            "ПСКБ",
+            "Россельхозбанк",
+            "Агророс",
+            "Урал ФД",
+            "Солидарность",
+            "Финам",
+            "Дальневосточный банк",
+            "Севергазбанк",
+            "Венец",
+            "Монета",
+            "ЕНПЛАТ",
+            "ТКБ",
+            "Томскпромстройбанк",
+            "Кошелек Авито",
+            "Челябинвестбанк",
+            "Совкомбанк",
+            "Енергобанк",
+            "Хоум Банк",
+            "Международный банк Таджикистана",
+            "Металлинвестбанк",
+            "Уралсиб",
+            "Енисейский объединенный банк",
+            "Кубань Кредит",
+            "Фора-Банк",
+            "Реалист банк",
+            "ББР Банк",
+            "Локо-Банк",
+            "Центр-инвест",
+            "Ингосстрах Банк",
+            "Росбанк",
+            "Примсоцбанк",
+            "ЮMoney",
+            "Хлынов Банк",
+            "Вологжанин",
+            "Зенит",
+            "Приморье",
+            "Синара Банк",
+            "Новикомбанк",
+            "Цифра банк",
+            "Азиатско-Тихоокеанский Банк",
+            "Кузнецкбизнесбанк",
+            "АБ Россия",
+            "Долинск Банк",
+            "Свой Банк",
+            "Банк Авангард",
+            "Вайлдберриз Банк",
+            "Почта Банк",
+            "Генбанк",
+            "Банк Санкт-Петербург",
+            "Банк Акцепт",
+            "БКС Банк",
+            "Цупис",
+            "Юнистрим",
+            "Кредит Европа Банк",
+            "Ренессанс Банк",
+            "Московский кредитный банк",
+            "МТС Деньги",
+            "РНКБ",
+            "УБРиР",
+            "МТС Банк",
+            "Банк Левобережный",
+            "ОТП Банк",
+            "Райффайзен Банк",
+            "Альфа-Банк",
+            "Яндекс Банк",
+            "Газпромбанк",
+            "Банк Русский Стандарт",
+            "ВТБ",
+            "Т-Банк",
+            "ПСБ",
+            "Сбербанк",
+        ]
 
 
 class SweetsDataMap:
@@ -57,16 +144,16 @@ class SweetsDataMap:
             raise ValueError("Реквезиты не получены")
 
     def id(self) -> str:
-        return self.raw.get("deal_id", "").strip()
+        return self.raw.get("deal_id", "")
 
     def operation(self) -> str:
         return ""
 
     def payment_method(self) -> str:
-        return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("type_pay").strip(), "")
+        return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("type_pay"), "")
 
     def status(self) -> str:
-        return self.STATUS_MAPPING.get(self.raw.get("status").strip(), "")
+        return self.STATUS_MAPPING.get(self.raw.get("status"), "")
 
     def incoming_amount(self) -> float:
         return self.raw.get("amount_rub", 0.0)
@@ -79,22 +166,23 @@ class SweetsDataMap:
 
     def bank(self) -> str:
         trader_bank = TraderBanks.objects.filter(trader__title="Sweets", code=self.raw.get("bank")).first() if self.raw.get("bank") else []
-        return trader_bank.goatx_bank.code if trader_bank else ""
+        goatx_bank = trader_bank.goatx_bank if trader_bank else ""
+        return goatx_bank.code if goatx_bank else ""
 
     def requisite_card(self) -> str:
-        return self.raw.get("bank_details", "").strip() if self.payment_method() == "card" else ""
+        return self.raw.get("bank_details", "") if self.payment_method() == "card" else ""
 
     def requisite_phone(self) -> str:
-        return self.raw.get("bank_details", "").strip() if self.payment_method() == "sbp" else ""
+        return self.raw.get("bank_details", "") if self.payment_method() == "sbp" else ""
 
     def requisite_bank_account(self) -> str:
         return ""
 
     def requisite_fio(self) -> str:
-        return self.raw.get("full_name", "").strip()
+        return self.raw.get("full_name", "")
 
     def status_url(self) -> str:
-        return self.raw.get("result_url", "").strip()
+        return self.raw.get("result_url", "")
 
     def clean(self) -> dict:
         return {

@@ -20,6 +20,13 @@ class Cryptopoly:
     :param base_url: Базовый домен API
     """
 
+    PAYMENT_METHOD_MAPPING = {
+        "card": "TO_CARD",
+        "sbp": "SBP",
+        "bank_account": "TO_ACCOUNT",
+        # "CROSS_BORDER": "",
+    }
+
     def __init__(self, api_key: str = CRYPTOPOLY_API_KEY, api_secret: str = CRYPTOPOLY_SECRET, base_url: str = "https://api.cryptopoly.vip"):
         self.api_key = api_key
         self.api_secret = api_secret
@@ -65,7 +72,7 @@ class Cryptopoly:
 
     # Merchant API Endpoints
 
-    def create_order(self, order: Orders, trader: Trader, **kwargs):
+    def create_order(self, order: Orders, trader: Trader, option: str, **kwargs):
         path = "/api/merchant/invoices"
         token_sign = f"{order.incoming_amount}:{order.id}:{trader.user_account.api_key}"
         data = {
@@ -76,7 +83,7 @@ class Cryptopoly:
             "notificationToken": hashlib.sha256(token_sign.encode()).hexdigest(),
             "internalId": str(order.id),
             # "userId": "uid-1",
-            # "paymentOption": 'TO_CARD',
+            "paymentOption": self.PAYMENT_METHOD_MAPPING.get(option),
             # "paymentMethod": "sberbank",
             "startDeal": True,
         }
@@ -161,53 +168,6 @@ class Cryptopoly:
 
 
 class CryptopolyDataMap:
-    # {
-    #     "id": "991a0e40-8cbd-405a-80fa-c84f2e4d5c6a",
-    #     "internalId": "00001",
-    #     "userId": "uid-1",
-    #     "type": "in",
-    #     "status": "new",
-    #     "paymentMethod": "sberbank",
-    #     "paymentOption": null,
-    #     "paymentRequisites": null,
-    #     "sum": {
-    #         "amount": "1000.00",
-    #         "currency": "RUB",
-    #         "subunit": 2
-    #     },
-    #     "storeId": 1,
-    #     "storeName": "Demo Test",
-    #     "receivedSumFromTaker": null,
-    #     "receivedSumFromMaker": null,
-    #     "serviceFeeSum": null,
-    #     "payoutSum": null,
-    #     "createdAt": "2024-11-04T13:55:45+00:00",
-    #     "expireAt": "2024-11-04T14:55:45+00:00",
-    #     "updatedAt": "2024-11-04T13:58:34+00:00",
-    #     "invoiceUrl": "http:\/\/pay.doamin.com\/invoice?id=991a0e40-8cbd-405a-80fa-c84f2e4d5c6a",
-    #     "deals": [
-    #         {
-    #             "id": "595af0e7-261d-4451-b651-3cfeecc0755c",
-    #             "type": "in",
-    #             "status": "transfer_waiting",
-    #             "paymentMethodName": "Сбербанк",
-    #             "paymentMethod": "sberbank",
-    #             "paymentOption": "SBP",
-    #             "requisites": {
-    #                 "requisites": "+7(996)777-99-77",
-    #                 "holder": "holder name"
-    #             },
-    #             "canceledAt": "2024-11-04T14:25:48+00:00",
-    #             "disputeAttachment": null,
-    #             "disputeReason": null,
-    #             "disputeReasonData": [],
-    #             "payment": null,
-    #             "rate": "99.23",
-    #             "isActive": true,
-    #             "qrCodeLink": "https:\/\/www.sberbank.com\/sms\/pbpn?requisiteNumber=79967779977"
-    #         }
-    #     ]
-    # }
     STATUS_MAPPING = {
         "new": "",
         "transfer_waiting": Orders.Status.PENDING,
@@ -262,7 +222,8 @@ class CryptopolyDataMap:
         trader_bank = (
             TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("paymentMethod") else []
         )
-        return trader_bank.goatx_bank.code if trader_bank else ""
+        goatx_bank = trader_bank.goatx_bank if trader_bank else ""
+        return goatx_bank.code if goatx_bank else ""
 
     def requisite_card(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}

@@ -4,7 +4,7 @@ from functools import partial
 
 from django.db import models, transaction
 
-from MainApp.models import Countries, Directions, StockMarkets
+from MainApp.models import Countries, Directions, StockMarkets, Way
 from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
@@ -87,8 +87,8 @@ class Orders(models.Model):
     trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name="Общее время жизни заявки (в минутах)")
     merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта")
     trader_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для платежки/провайдера")
-
-    # Новое поле для пути к скриншоту оплаты
+    check_status_url = models.CharField(max_length=511, blank=True, null=True, verbose_name="URL для проверки статуса")
+    way = models.ForeignKey(Way, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Способ перевода")
     screenshot = models.ImageField(
         upload_to=upload_path_screenshots,
         blank=True,

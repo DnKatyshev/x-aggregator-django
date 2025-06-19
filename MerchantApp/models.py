@@ -2,7 +2,7 @@ import uuid
 
 from django.db import models
 
-from MainApp.models import Directions, StockMarkets
+from MainApp.models import Directions, StockMarkets, Way, Assets
 from UsersApp.models import UserAccounts
 
 
@@ -41,8 +41,8 @@ class MerchantContracts(models.Model):
         related_name="contracts",
     )
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа")
-
-    # bank ,  direction give_away, currency, bank
+    asset = models.ForeignKey(Assets, blank=True, null=True, on_delete=models.CASCADE, verbose_name="Актив")
+    ways = models.ManyToManyField(Way, related_name="merchant_contracts", verbose_name="Способы перевода")
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     fee = models.FloatField(default=0.00, verbose_name="Комиссия")
     min_amount = models.FloatField(default=0.00, verbose_name="Минимальная сумма")

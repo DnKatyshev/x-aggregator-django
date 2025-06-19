@@ -3,7 +3,7 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
-from MainApp.models import Banks, Currencies, Directions
+from MainApp.models import Banks, Currencies, Directions, Assets, Way
 from UsersApp.models import UserAccounts
 
 
@@ -79,6 +79,8 @@ class TraderDetails(models.Model):
 class TraderContract(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trader = models.ForeignKey(Trader, on_delete=models.CASCADE, verbose_name="Платежка/Провайдер")
+    asset = models.ForeignKey(Assets, blank=True, null=True, on_delete=models.CASCADE, verbose_name="Актив")
+    ways = models.ManyToManyField(Way, related_name="trader_contracts", verbose_name="Способы перевода")
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")

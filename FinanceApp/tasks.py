@@ -125,8 +125,8 @@ def send_order_task(url, data):
         logger.info(f"Callback successfully sent to {url}")
 
 
-def run_check_status(order: Orders, url=None):
-    if not url and order.trader.title not in REQUEST_DATA:
+def run_check_status(order: Orders):
+    if not order.check_status_url:
         return
     task_name = f"check_order_status_{order.id!s}"
 
@@ -135,7 +135,7 @@ def run_check_status(order: Orders, url=None):
         name=task_name,
         defaults={
             "task": "FinanceApp.tasks.check_status",
-            "args": json.dumps([str(order.id), url]),
+            "args": json.dumps([str(order.id), order.check_status_url]),
             "interval": schedule,
             "start_time": timezone.now(),
             "enabled": True,
@@ -145,7 +145,7 @@ def run_check_status(order: Orders, url=None):
         if not pt.enabled:
             pt.enabled = True
             pt.start_time = timezone.now()
-            pt.args = json.dumps([str(order.id), url])
+            pt.args = json.dumps([str(order.id), order.check_status_url])
             pt.save(update_fields=["enabled", "start_time", "args"])
 
 
@@ -170,8 +170,8 @@ def check_status(self, order_id, url: str) -> None:
         return
     try:
         if order.trader.title in REQUEST_DATA:
-            trader_data = REQUEST_DATA[order.trader.title]
-            response = trader_data.check_order()
+            trader_data = REQUEST_DATA[order.trader.title]  # TODO стоит расмотреть на сколько этот вариант универсален
+            response = trader_data().check_order(order)
         else:
             response = httpx.get(url, timeout=5, follow_redirects=True)
             response.raise_for_status()

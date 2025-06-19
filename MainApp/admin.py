@@ -117,3 +117,9 @@ class StockMarketsAdmin(admin.ModelAdmin):
         return "Нет изображения"
 
     logo_preview.short_description = "Превью логотипа"
+
+
+@admin.register(Way, site=custom_admin_site)
+class WayAdmin(admin.ModelAdmin):
+    list_display = ("name", "code")
+    search_fields = ("name", "code")
