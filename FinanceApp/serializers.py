@@ -10,10 +10,11 @@ from django.forms.models import model_to_dict
 from django.utils import timezone
 from rest_framework import serializers
 
-from MainApp.models import Currencies
+from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
 from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
@@ -33,7 +34,7 @@ class OrdersSerializer(serializers.Serializer):
     merchant = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     sum = serializers.CharField(required=True, write_only=True, allow_blank=False)
-    bank = serializers.CharField(required=True, write_only=True, allow_blank=False)
+    way = serializers.CharField(required=False, write_only=True, allow_blank=False)
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     operation = serializers.CharField(required=False, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
@@ -41,7 +42,7 @@ class OrdersSerializer(serializers.Serializer):
     def create(self, validated_data):
         start = timezone.now()
         currency = validated_data.get("currency", "RUB")
-        bank = validated_data.get("bank")
+        way = validated_data.get("way")
         operation = validated_data.get("operation", "Пополнение")
         sum_value = validated_data.get("sum")
         merchant = validated_data.get("merchant")
@@ -49,66 +50,45 @@ class OrdersSerializer(serializers.Serializer):
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
-        contracts_count = merchant_contracts.count()
-        if contracts_count == 0:
-            txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
-            raise serializers.ValidationError("Контракт мерчанта не найден")
-        elif contracts_count == 1:
-            merchant_contract = merchant_contracts.first()
-            if not self._is_valid_contract(merchant_contract, currency, bank, operation, start):
-                txn_logger.info("Create order failed: Валюта или банк не соответствует контракту", extra={"start_time": start, "merchant": merchant})
-                raise serializers.ValidationError("Валюта или банк не соответствует контракту")
-        else:
-            merchant_contract = None
-            for con in merchant_contracts:
-                if self._is_valid_contract(con, currency, bank, operation, start):
-                    merchant_contract = con
-                    break
-            if not merchant_contract:
+        match merchant_contracts.count():
+            case 0:
                 txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
                 raise serializers.ValidationError("Контракт мерчанта не найден")
+            case 1:
+                merchant_contract = merchant_contracts.first()
+            case _:
+                way_obj = Way.objects.filter(code=way).first()
+                merchant_contract = merchant_contracts.filter(Q(asset__code=currency) & Q(ways__in=[way_obj])).first()
+                if not merchant_contract:
+                    txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
+                    raise serializers.ValidationError("Контракт мерчанта не найден")
         incoming_amount = float(sum_value)
         if merchant_contract.min_amount > incoming_amount > merchant_contract.max_amount:
             txn_logger.info("Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Заявка не подзодит под условия контракта")
-        ranges = TraderContractRange.objects.filter(
-            contract__direction=merchant_contract.direction,
-            min_limit__lte=incoming_amount,
-            max_limit__gte=incoming_amount,
-        ).order_by("fee")
+        ways_qs = merchant_contract.ways.all()
+        ways_qs = ways_qs if not way else ways_qs.filter(code=way)
+        ranges = (
+            TraderContractRange.objects.select_related("contract__trader")
+            .prefetch_related("contract__ways")
+            .filter(
+                contract__asset=merchant_contract.asset,
+                min_limit__lte=incoming_amount,
+                max_limit__gte=incoming_amount,
+                contract__trader__is_active=True,
+                contract__ways__in=ways_qs,
+            )
+            .distinct()
+            .order_by("fee")
+        )
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
-        requisite, fee, check_status_url, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
-        agent_commission = 0.0
-        calc_data_fee = CalcCourse().get_all_fee(
-            merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
-        )
-        order_data = {
-            "direction": merchant_contract.direction,
-            "merchant": merchant_contract.merchant,
-            "trader": requisite.trader,
-            "requisite": requisite,
-            "incoming_amount": incoming_amount,
-            "outgoing_amount": calc_data_fee["outgoing"],
-            "country": merchant_contract.direction.give_away.bank.country,
-            "rate": calc_data_fee["sm_course"],
-            "stock_market": merchant_contract.stock_market,
-            "invid": invid,
-            "card": validated_data.get("card", ""),
-            "commission": calc_data_fee["abs_fee"],
-            "commission_trader": calc_data_fee["trader_fee"],
-            "commission_agent": calc_data_fee["agent_fee"],
-            "commission_owner": calc_data_fee["owner_fee"],
-            "merchant_deadline": merchant_contract.sla,
-            "trader_deadline": merchant_contract.lifetime_order,
-        }
-        if fake_order:
-            order_data["id"] = fake_order.id
-        order = Orders.objects.create(**order_data)
+        order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way)
+        order.invid = invid
         order.pending()
         order_deadlines(order)
-        run_check_status(order, check_status_url)
+        run_check_status(order)
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
         return order
 
@@ -175,22 +155,37 @@ async def query_trader_requisites(tasks):
     return results
 
 
-def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0):
+def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0, way_in=None) -> Orders:
     fake_order = Orders(
         id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount, og_amount=og_amount
     )
     tasks = []
     for r in ranges:
-        headers, payload = gen_payload(r.contract.trader, fake_order)
-        tasks.append(
-            {
-                "range_id": str(r.id),
-                "endpoint": r.contract.trader.address_received,
-                "payload": payload,
-                "title": r.contract.trader.title,
-                "headers": headers,
-            }
-        )
+        if way_in:
+            headers, payload = gen_payload(r.contract.trader, fake_order, way_in)
+            tasks.append(
+                {
+                    "range_id": str(r.id),
+                    "endpoint": r.contract.trader.address_received,
+                    "payload": payload,
+                    "title": r.contract.trader.title,
+                    "headers": headers,
+                }
+            )
+        else:
+            for way in m_contract.ways.values(
+                "code"
+            ):  # TODO возможно надо генерить новый ид для каждого метода, Так же возможно нужно как то определять какой метод раньше
+                headers, payload = gen_payload(r.contract.trader, fake_order, way.get("code"))
+                tasks.append(
+                    {
+                        "range_id": str(r.id),
+                        "endpoint": r.contract.trader.address_received,
+                        "payload": payload,
+                        "title": r.contract.trader.title,
+                        "headers": headers,
+                    }
+                )
     responses = async_to_sync(query_trader_requisites)(tasks)
     results = []
     for range_id, data in responses:
@@ -214,9 +209,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         tc = current_range.contract
         if not tc.trader.is_active:
             continue
-        try:
-            currency = Currencies.objects.get(asset=tc.direction.give_away.asset, bank__code=bank_requisite)
-        except Exception:
+        currency = Currencies.objects.filter(asset=tc.direction.give_away.asset, bank__code=bank_requisite).first()
+        if not currency:
             txn_logger.warning(f"Currencies not found: asset {tc.direction.give_away.asset}, bank {bank_requisite}", extra={"start_time": start})
             continue
         conditions = Q()
@@ -238,7 +232,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 phone_number=phone,
                 is_details_active=True,
             )
-        results.append((current_range, td, update_status_url))
+        results.append((current_range, td, update_status_url, method_requisite))
     if not results:
         if og_amount == 0 and m_contract.amount_up:
             txn_logger.info(
@@ -251,20 +245,39 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
 
     # Выбор наименьшей комиссии
-    best_range, best_td, check_status_url = min(results, key=lambda x: x[0].fee)
-    return best_td, best_range.fee, check_status_url, fake_order
+    best_range, best_td, check_status_url, way = min(results, key=lambda x: x[0].fee)
+    calc_data_fee = CalcCourse().get_all_fee(m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee)
+    way = Way.objects.get(code=way)
+    fake_order.check_status_url = check_status_url
+    fake_order.way = way
+    fake_order.requisite = best_td
+    fake_order.trader = best_td.trader
+    fake_order.outgoing_amount = calc_data_fee["outgoing"]
+    fake_order.rate = calc_data_fee["sm_course"]
+    fake_order.stock_market = m_contract.stock_market
+    fake_order.country = m_contract.direction.give_away.bank.country
+    fake_order.commission = calc_data_fee["abs_fee"]
+    fake_order.commission_trader = calc_data_fee["trader_fee"]
+    fake_order.commission_agent = calc_data_fee["agent_fee"]
+    fake_order.commission_owner = calc_data_fee["owner_fee"]
+    fake_order.merchant_deadline = m_contract.sla
+    fake_order.trader_deadline = m_contract.lifetime_order
+    return fake_order
 
 
-def gen_payload(trader: Trader, order: Orders):
+def gen_payload(trader: Trader, order: Orders, way):
+    """Возвращает (headers, payload)"""
     match trader.title:
         case "XPayments":
             return {}, XPayments().create_order(order)
         case "Cryptopoly":
-            return Cryptopoly().create_order(order, trader)
+            return Cryptopoly().create_order(order, trader, way)
         case "PayUp":
-            return PayUp().create_order(order)
+            return PayUp().create_order(order, way)
         case "Sweets":
-            return Sweets().create_order(order)
+            return Sweets().create_order(order, way)
+        case "GoldenPay":
+            return GoldenPay().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
@@ -285,8 +298,6 @@ class BasicOrdersSerializer(serializers.Serializer):
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
 
-        screenshot_file = validated_data.pop("screenshot", None)
-
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
         match merchant_contracts.count():
@@ -304,55 +315,28 @@ class BasicOrdersSerializer(serializers.Serializer):
                 extra={"start_time": start, "merchant": merchant_contract.merchant.id},
             )
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
+        ways_qs = merchant_contract.ways.all()
         ranges = (
             TraderContractRange.objects.select_related("contract__trader")
+            .prefetch_related("contract__ways")
             .filter(
-                contract__direction=merchant_contract.direction,
+                contract__asset=merchant_contract.asset,
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
                 contract__trader__is_active=True,
+                contract__ways__in=ways_qs,
             )
+            .distinct()
             .order_by("fee")
         )
         if not ranges:
-            txn_logger.info("Create order failed: Нет доступных платежек по лимитам, попробуйте с другой суммой", extra={"start_time": start})
+            txn_logger.info("Create order failed: Нет доступных платежек по условию контракта", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
-        requisite, fee, check_status_url, fake_order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
-        agent_commission = 0.0
-        calc_data_fee = CalcCourse().get_all_fee(
-            merchant_contract.direction, incoming_amount, merchant_contract.stock_market, merchant_contract.fee, fee, agent_commission
-        )
-        order_data = {
-            "id": fake_order.id,
-            "direction": merchant_contract.direction,
-            "merchant": merchant_contract.merchant,
-            "trader": requisite.trader,
-            "requisite": requisite,
-            "incoming_amount": incoming_amount,
-            "outgoing_amount": calc_data_fee["outgoing"],
-            "country": merchant_contract.direction.give_away.bank.country,
-            "rate": calc_data_fee["sm_course"],
-            "stock_market": merchant_contract.stock_market,
-            "invid": invid,
-            "card": validated_data.get("card", ""),
-            "commission": calc_data_fee["abs_fee"],
-            "commission_trader": calc_data_fee["trader_fee"],
-            "commission_agent": calc_data_fee["agent_fee"],
-            "commission_owner": calc_data_fee["owner_fee"],
-            "merchant_deadline": merchant_contract.sla,
-            "trader_deadline": merchant_contract.lifetime_order,
-        }
-        if fake_order.og_amount:
-            order_data["og_amount"] = fake_order.og_amount
-        order = Orders.objects.create(**order_data)
-
-        if screenshot_file:
-            order.screenshot = screenshot_file
-            order.save(update_fields=["screenshot"])
-
+        order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
+        order.invid = invid
         order.pending()
         order_deadlines(order)
-        run_check_status(order, check_status_url)
+        run_check_status(order)
         txn_logger.info(
             f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},

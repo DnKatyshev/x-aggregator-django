@@ -13,6 +13,12 @@ from TraderApp.models import TraderBanks
 
 
 class PayUp:
+    PAYMENT_METHOD_MAPPING = {
+        "card": "CARD",
+        "sbp": "MTP",
+        # "MTP_INTERNATIONAL": "",
+    }
+
     def __init__(self, api_key: str = PAYUP_API_KEY, api_secret: str = PAYUP_API_SECRET):
         self.base_endpoint = "https://api.payup.ws"
         self.api_key = api_key
@@ -49,7 +55,7 @@ class PayUp:
         }
         return headers, payload
 
-    def create_order(self, order: Orders):
+    def create_order(self, order: Orders, way: str):
         """
         Создает новый payin-ордер. Поддерживается только одна из двух стратегий:
         либо указание списка banks для подбора среди них, либо использование excluded_banks для исключения.
@@ -66,7 +72,7 @@ class PayUp:
             "customer": {
                 "id": str(order.merchant.id),
             },
-            "payment_method": "CARD",  # "CARD" "MTP" "MTP_INTERNATIONAL" "MTP" — Mobile Transfer Protocol
+            "payment_method": self.PAYMENT_METHOD_MAPPING.get(way),
             "webhook_url": f"https://goatx.me/api/order/order_webhook/{order.id!s}/",
         }
         return self._gen_header_and_payload(uri, payload=payload)
@@ -236,7 +242,8 @@ class PayupDataMap:
         requisite = order.get("requisite", {})
         bank = requisite.get("bank", {})
         trader_bank = TraderBanks.objects.filter(trader__title="PayUp", code=bank.get("name")).first() if bank.get("bank") else []
-        return trader_bank.goatx_bank.code if trader_bank else ""
+        goatx_bank = trader_bank.goatx_bank if trader_bank else ""
+        return goatx_bank.code if goatx_bank else ""
 
     def requisite_card(self) -> str:
         order = self.raw.get("order", {})
