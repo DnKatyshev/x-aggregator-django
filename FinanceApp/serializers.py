@@ -197,7 +197,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         card = trader_order_data.requisite_card()
         phone = trader_order_data.requisite_phone()
         fio = trader_order_data.requisite_fio()
-        # account = trader_order_data
+        # account = trader_order_data   # TODO раскоментить для банковских счетов
         # bank_id_code = trader_order_data
         update_status_url = trader_order_data.status_url()
         method_requisite = trader_order_data.payment_method()
@@ -215,9 +215,9 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             continue
         conditions = Q()
         if card:
-            conditions |= Q(card_number=card)
+            conditions &= Q(card_number=card)
         if phone:
-            conditions |= Q(phone_number=phone)
+            conditions &= Q(phone_number=phone)
         existing = TraderDetails.objects.filter(trader=tc.trader, currency=currency).filter(conditions).first() if conditions else None
         if existing:
             if not existing.is_details_active:
@@ -288,6 +288,7 @@ class BasicOrdersSerializer(serializers.Serializer):
     signature = serializers.CharField(required=True, write_only=True, allow_blank=False)
     invid = serializers.CharField(required=True, write_only=True, allow_blank=False)
     card = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
+    way = serializers.CharField(required=False, write_only=True, default="", allow_blank=True)
     screenshot = serializers.ImageField(required=False, write_only=True)
 
     id = serializers.IntegerField(read_only=True)
@@ -297,6 +298,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         contract_id = validated_data.get("contract")
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
+        way_str = validated_data.get("way")
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
@@ -316,6 +318,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             )
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
         ways_qs = merchant_contract.ways.all()
+        ways_qs = ways_qs if not way_str else ways_qs.filter(code=way_str)
         ranges = (
             TraderContractRange.objects.select_related("contract__trader")
             .prefetch_related("contract__ways")
