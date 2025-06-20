@@ -366,7 +366,7 @@ class ReceiveOrderStatus(APIView):
             400: openapi.Response(description="Неверные данные (нет order_id, status, signature)"),
             403: openapi.Response(description="Доступ запрещён (не владелец заявки или неверная сигнатура)"),
             404: openapi.Response(description="Заявка не найдена"),
-            405: openapi.Response(description="Несуществующий статус (Ожидает confirmed)"),
+            405: openapi.Response(description="Несуществующий статус"),
         },
         tags=["Orders"],
     )
@@ -386,14 +386,17 @@ class ReceiveOrderStatus(APIView):
         if signature_calculated != signature:
             txn_logger.warning(f"Error change order status: {request.data}")
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
-
-        if trader_data.status() not in Orders.Status.values:
+        tr_status = trader_data.status()
+        if tr_status not in Orders.Status.values:
             return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
-        if trader_data.status() == Orders.Status.COMPLETED:
-            order.completed()
-        elif trader_data.status() == Orders.Status.CANCELED:
-            order.cancelled()
+        if tr_status == Orders.Status.COMPLETED:
+            if order.status != Orders.Status.COMPLETED:
+                order.completed()
+        elif tr_status == Orders.Status.CANCELED:
+            if order.status != Orders.Status.CANCELED:
+                order.canceled()
+        txn_logger.info(f"message: От {order.trader.title} по заявке {trader_data.id()} получен статус {tr_status}")
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
 
