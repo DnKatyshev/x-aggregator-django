@@ -40,10 +40,10 @@ class GoldenPay:
     def create(self):
         uri = "/api/merchant/deposit/"
         payload = {
-            "id": "dslkfahf122335sf2sdf923",
+            "id": "d3d5ahf122335sf2sdf923",
             "county": "RUS",
             "currency": "RUB",
-            "amount": 2001.00,
+            "amount": 2002.00,
             "webhook": "http://localhost:8000/",
             "method": "sbp",
             "mRate": 80.00,
@@ -58,7 +58,6 @@ class GoldenPay:
             "amount": order.incoming_amount,
             "method": self.PAYMENT_METHOD_MAPPING.get(way),  # sbp / card / worldwide
             "webhook": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
-            "client_id": str(order.merchant.id),
         }
         return self._gen_header_and_payload(payload=payload)
 

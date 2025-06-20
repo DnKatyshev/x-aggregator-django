@@ -12,6 +12,7 @@ class XPayments:
     PAYMENT_METHOD_MAPPING = {
         "card": "any-bank",
         "sbp": "sbp",
+        "bank_account": "account-transfer",
     }
     def __init__(self, api_key=XPAYMENTS_API_KEY):
         self.id_xp = "512" if ENV_TYPE != "development" else "44"

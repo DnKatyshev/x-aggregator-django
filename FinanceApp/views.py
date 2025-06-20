@@ -23,7 +23,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from MerchantApp.models import Merchant, MerchantContracts
-from TraderApp.integrations import XPayments, XPaymentsDataMap
+from TraderApp.integrations import XPayments, XPaymentsDataMap, ORDER_DATA
 
 from .models import Deposit, Orders, Trader
 from .serializers import BasicOrdersSerializer, OrderScreenshotSerializer, OrdersSerializer
@@ -373,12 +373,13 @@ class ReceiveOrderStatus(APIView):
     def post(self, request):
         order_id = request.data.get("order_id") or request.data.get("InvId")
         status_value = request.data.get("status") or request.data.get("Status")
-        status_value = "confirmed" if status_value == "completed" else status_value
         signature = request.data.get("signature") or request.data.get("SignatureValue")
         if not order_id or not status_value or not signature:
             return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
         order = get_object_or_404(Orders, id=order_id)
+        trader_hendler = ORDER_DATA.get(order.trader.title) # TODO продумать унификацию под любые платежки
+        trader_data = trader_hendler(request.data)
         api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
 
         signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
@@ -386,40 +387,14 @@ class ReceiveOrderStatus(APIView):
             txn_logger.warning(f"Error change order status: {request.data}")
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
 
-        if status_value not in Orders.Status.values:
+        if trader_data.status() not in Orders.Status.values:
             return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
-        if status_value == Orders.Status.COMPLETED:
+        if trader_data.status() == Orders.Status.COMPLETED:
             order.completed()
-        elif status_value == Orders.Status.CANCELED:
+        elif trader_data.status() == Orders.Status.CANCELED:
             order.cancelled()
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
-
-    def get(self, request, *args, **kwargs):  # TODO это только для XPayments
-        order_id = request.GET.get("InvId")
-        status_value = request.GET.get("Status")
-        signature = request.GET.get("SignatureValue")
-        bank = request.GET.get("PaymentMethod")
-        incoming_amount = request.GET.get("OutSum")
-        og_amount = request.GET.get("FactSum")
-        xp = XPayments()
-        txn_logger.warning(f"{request} | {request.GET} | {og_amount} | {order_id} | {xp.api_key}")
-        txn_logger.warning(f"{signature} == {xp._signature(f'{og_amount}:{order_id}:{xp.api_key}')}")
-        if signature != xp._signature(f"{og_amount}:{order_id}:{xp.api_key}"):
-            txn_logger.warning(f"Error change order status: {request.GET}")
-            return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
-        order_status = XPaymentsDataMap.STATUS_MAPPING.get(status_value)
-        order = get_object_or_404(Orders, id=order_id)
-        if order_status == Orders.Status.COMPLETED:
-            if incoming_amount != og_amount:
-                order.incoming_amount = og_amount
-                order.save()
-            order.completed()
-        elif order_status == Orders.Status.CANCELED:
-            order.cancelled()
-        else:
-            return Response({"error": "Не конечный статус"}, status=status.HTTP_400_BAD_REQUEST)
-        return Response({"message": "Статус обновлён"})
 
 
 class CheckOrderView(APIView):
