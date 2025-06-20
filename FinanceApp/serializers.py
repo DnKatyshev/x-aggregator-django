@@ -157,7 +157,8 @@ async def query_trader_requisites(tasks):
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0, way_in=None) -> Orders:
     fake_order = Orders(
-        id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount, og_amount=og_amount
+        id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount,
+        og_amount=og_amount, country=m_contract.direction.give_away.bank.country
     )
     tasks = []
     for r in ranges:
@@ -255,7 +256,6 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.outgoing_amount = calc_data_fee["outgoing"]
     fake_order.rate = calc_data_fee["sm_course"]
     fake_order.stock_market = m_contract.stock_market
-    fake_order.country = m_contract.direction.give_away.bank.country
     fake_order.commission = calc_data_fee["abs_fee"]
     fake_order.commission_trader = calc_data_fee["trader_fee"]
     fake_order.commission_agent = calc_data_fee["agent_fee"]
@@ -269,7 +269,7 @@ def gen_payload(trader: Trader, order: Orders, way):
     """Возвращает (headers, payload)"""
     match trader.title:
         case "XPayments":
-            return {}, XPayments().create_order(order)
+            return {}, XPayments().create_order(order, way)
         case "Cryptopoly":
             return Cryptopoly().create_order(order, trader, way)
         case "PayUp":
