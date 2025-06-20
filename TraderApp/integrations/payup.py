@@ -66,7 +66,7 @@ class PayUp:
         uri = "/v1/payin"
         payload = {
             "amount": order.incoming_amount,
-            "banks": [] if order.direction.give_away.bank.code == "any-bank" else [order.direction.give_away.bank.code],
+            "banks": [],
             "currency": order.direction.give_away.asset.code,  # "RUB" "UZS" "AZN"
             "custom_order_id": str(order.id),
             "customer": {

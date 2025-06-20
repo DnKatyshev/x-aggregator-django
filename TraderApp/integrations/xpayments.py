@@ -9,18 +9,22 @@ from TraderApp.models import TraderBanks
 
 
 class XPayments:
+    PAYMENT_METHOD_MAPPING = {
+        "card": "any-bank",
+        "sbp": "sbp",
+    }
     def __init__(self, api_key=XPAYMENTS_API_KEY):
         self.id_xp = "512" if ENV_TYPE != "development" else "44"
         self.login = "GOATX" if ENV_TYPE != "development" else "Goat"
         self.api_key = api_key
 
-    def create_order(self, order: Orders) -> dict:
+    def create_order(self, order: Orders, way: str) -> dict:
         data = {
             "currency": order.direction.give_away.asset.code,
             "merchant": self.id_xp,
             "invid": str(order.id),
             "sum": int(order.incoming_amount),
-            "bank": order.direction.give_away.bank.code,
+            "bank": self.PAYMENT_METHOD_MAPPING.get(way), # order.direction.give_away.bank.code,
             "signature": self._signature(f"{self.login}:{int(order.incoming_amount)}:{order.id}:{self.api_key}"),
             "operation": "Пополнение",
         }
@@ -94,7 +98,7 @@ class XPaymentsDataMap:
             return "bank_account"
         elif self.raw.get("trans_gov"):
             return ""
-        return ""
+        return "card"
 
     def status(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("status").strip(), "")
@@ -117,15 +121,15 @@ class XPaymentsDataMap:
 
     def requisite_card(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("number", "").strip() if self.payment_method() == "card" else ""
+        return requisite.get("number", "").strip()
 
     def requisite_phone(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("telefon", "").strip() if self.payment_method() == "sbp" else ""
+        return requisite.get("telefon", "").strip()
 
     def requisite_bank_account(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("account_number", "").strip() if self.payment_method() == "bank_account" else ""
+        return requisite.get("account_number", "").strip()
 
     def requisite_fio(self) -> str:
         requisite = self.raw.get("card", {})
