@@ -20,7 +20,7 @@ class XPayments:
             "merchant": self.id_xp,
             "invid": str(order.id),
             "sum": int(order.incoming_amount),
-            "bank": order.direction.give_away.bank.code,
+            "bank": "any-bank", # order.direction.give_away.bank.code,
             "signature": self._signature(f"{self.login}:{int(order.incoming_amount)}:{order.id}:{self.api_key}"),
             "operation": "Пополнение",
         }

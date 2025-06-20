@@ -42,7 +42,7 @@ class OrdersSerializer(serializers.Serializer):
     def create(self, validated_data):
         start = timezone.now()
         currency = validated_data.get("currency", "RUB")
-        way = validated_data.get("way")
+        way_str = validated_data.get("way")
         operation = validated_data.get("operation", "Пополнение")
         sum_value = validated_data.get("sum")
         merchant = validated_data.get("merchant")
@@ -57,7 +57,7 @@ class OrdersSerializer(serializers.Serializer):
             case 1:
                 merchant_contract = merchant_contracts.first()
             case _:
-                way_obj = Way.objects.filter(code=way).first()
+                way_obj = Way.objects.filter(code=way_str).first()
                 merchant_contract = merchant_contracts.filter(Q(asset__code=currency) & Q(ways__in=[way_obj])).first()
                 if not merchant_contract:
                     txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
@@ -67,7 +67,7 @@ class OrdersSerializer(serializers.Serializer):
             txn_logger.info("Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Заявка не подзодит под условия контракта")
         ways_qs = merchant_contract.ways.all()
-        ways_qs = ways_qs if not way else ways_qs.filter(code=way)
+        ways_qs = ways_qs if not way_str else ways_qs.filter(code=way_str)
         ranges = (
             TraderContractRange.objects.select_related("contract__trader")
             .prefetch_related("contract__ways")
@@ -84,7 +84,7 @@ class OrdersSerializer(serializers.Serializer):
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
-        order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way)
+        order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
         order.pending()
         order_deadlines(order)
@@ -238,7 +238,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             txn_logger.info(
                 f"Retry get_best_requisite: initial amount {incoming_amount} failed, retry with {incoming_amount + 1}", extra={"start_time": start}
             )
-            return get_best_requisite(m_contract, incoming_amount + 1, ranges, start, og_amount=incoming_amount)
+            return get_best_requisite(m_contract, incoming_amount + 1, ranges, start, og_amount=incoming_amount, way_in=way_in)
         txn_logger.info(
             f"Create order failed: Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})", extra={"start_time": start}
         )
@@ -335,7 +335,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных платежек по условию контракта", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
-        order = get_best_requisite(merchant_contract, incoming_amount, ranges, start)
+        order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
         order.pending()
         order_deadlines(order)
