@@ -371,7 +371,6 @@ class ReceiveOrderStatus(APIView):
         tags=["Orders"],
     )
     def post(self, request):
-        logger.info(f"ReceiveOrderStatus: {request.data}")
         order_id = request.data.get("order_id") or request.data.get("InvId")
         status_value = request.data.get("status") or request.data.get("Status")
         signature = request.data.get("signature") or request.data.get("SignatureValue")
@@ -380,7 +379,7 @@ class ReceiveOrderStatus(APIView):
 
         order = get_object_or_404(Orders, id=order_id)
         trader_hendler = ORDER_DATA.get(order.trader.title) # TODO продумать унификацию под любые платежки
-        trader_data = trader_hendler(request.data)
+        trader_data = trader_hendler(request.data, new=False)
         api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
 
         signature_calculated = hashlib.sha256(f"{order.incoming_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()

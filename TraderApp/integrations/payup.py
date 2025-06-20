@@ -203,8 +203,9 @@ class PayupDataMap:
         "MTP_INTERNATIONAL": "",
     }
 
-    def __init__(self, raw: dict):
+    def __init__(self, raw: dict, new=True):
         self.raw = raw or {}
+        self.new = new
 
     def id(self) -> str:
         order = self.raw.get("order", {})
