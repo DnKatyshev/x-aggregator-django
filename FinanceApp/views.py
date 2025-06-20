@@ -371,6 +371,7 @@ class ReceiveOrderStatus(APIView):
         tags=["Orders"],
     )
     def post(self, request):
+        logger.info(f"ReceiveOrderStatus: {request.data}")
         order_id = request.data.get("order_id") or request.data.get("InvId")
         status_value = request.data.get("status") or request.data.get("Status")
         signature = request.data.get("signature") or request.data.get("SignatureValue")

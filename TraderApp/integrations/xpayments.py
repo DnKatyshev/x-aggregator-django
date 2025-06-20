@@ -85,10 +85,10 @@ class XPaymentsDataMap:
         self.raw = raw or {}
 
     def id(self) -> str:
-        return self.raw.get("invid", "").strip()
+        return self.raw.get("invid", "")
 
     def operation(self) -> str:
-        return self.raw.get("operation", "").strip()
+        return self.raw.get("operation", "")
 
     def payment_method(self) -> str:
         if not self.raw.get("sbp") and not self.raw.get("account_transfer") and not self.raw.get("trans_gov"):
@@ -102,7 +102,7 @@ class XPaymentsDataMap:
         return "card"
 
     def status(self) -> str:
-        return self.STATUS_MAPPING.get(self.raw.get("status").strip(), "")
+        return self.STATUS_MAPPING.get(self.raw.get("status"), "")
 
     def incoming_amount(self) -> float:
         return self.raw.get(
@@ -122,19 +122,19 @@ class XPaymentsDataMap:
 
     def requisite_card(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("number", "").strip()
+        return requisite.get("number", "")
 
     def requisite_phone(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("telefon", "").strip()
+        return requisite.get("telefon", "")
 
     def requisite_bank_account(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("account_number", "").strip()
+        return requisite.get("account_number", "")
 
     def requisite_fio(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("fio", "").strip()
+        return requisite.get("fio", "")
 
     def status_url(self) -> str:
         return ""
