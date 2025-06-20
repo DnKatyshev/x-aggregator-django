@@ -5,7 +5,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from AppealsApp.models import Appeal
-from bot.tasks import send_appeal_created_message, send_appeal_status_changed_message
+from bot.tasks import send_appeal_status_changed_message
 from TraderApp.integrations.xpayments import XPayments
 
 from .integrations.services import INTEGRATION_REGISTRY
@@ -20,16 +20,14 @@ xcreads = XPayments()
 def appeal_status_handler(sender, instance, created, **kwargs):
     if created and instance.order.status != Orders.Status.DISPUTE:
         instance.order.dispute()
-        send_appeal_created_message.delay(instance.id)
-
-    if not created and instance.status == Appeal.Status.PENDING:
+    elif not created and instance.status == Appeal.Status.PENDING:
         instance.order.dispute()
-    if instance.status == Appeal.Status.APPROVED:
+    elif instance.status == Appeal.Status.APPROVED:
         instance.order.completed()
-        send_appeal_status_changed_message.delay(instance.id)
-    if instance.status == Appeal.Status.CANCELLED:
+    elif instance.status == Appeal.Status.CANCELLED:
         instance.order.canceled()
-        send_appeal_status_changed_message.delay(instance.id)
+    logger.info("Calling send_appeal_status_changed_message for appeal %s", instance.id)
+    send_appeal_status_changed_message.delay(instance.id)
 
 
 @receiver(post_save, sender=Appeal)
