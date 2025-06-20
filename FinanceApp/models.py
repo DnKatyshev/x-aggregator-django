@@ -127,8 +127,11 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             self.merchant.balance -= self.outgoing_amount
+            create_merchant_withdraw_balance_operation(self)
+            self.merchant.save()
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
+                create_owner_withdraw_balance_operation(self, owner)
                 owner.save()
         self.status = self.Status.CANCELED
         self.save()
@@ -143,8 +146,11 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             self.merchant.balance -= self.outgoing_amount
+            create_merchant_withdraw_balance_operation(self)
+            self.merchant.save()
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
+                create_owner_withdraw_balance_operation(self, owner)
                 owner.save()
         self.status = self.Status.PENDING
         self.save()
@@ -159,8 +165,11 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             self.merchant.balance -= self.outgoing_amount
+            create_merchant_withdraw_balance_operation(self)
+            self.merchant.save()
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
+                create_owner_withdraw_balance_operation(self, owner)
                 owner.save()
         self.status = self.Status.DISPUTE
         self.save()
@@ -238,6 +247,7 @@ class Withdraw(models.Model):
 class BalanceOperation(models.Model):
     class Type(models.TextChoices):
         MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
+        MERCHANT_WITHDRAW = ("merchant_withdraw", "списание средств с баланса мерчанта")
         TRADER_DEPOSIT = ("trader_deposit", "Зачисление средств трейдеру")
         PLATFORM_FEE = ("platform_fee", "Начисление комиссии платформе")
         FROZEN_BALANCE_REFUND = ("frozen_balance_refund", "Зачисление средств замороженых обратно трейдеру по сделке")
@@ -246,6 +256,7 @@ class BalanceOperation(models.Model):
         BALANCE_FREEZE = ("balance_freeze", "зачисление средств на замороженный баланс платежки")
         TRADER_REWARD = ("trader_reward", "начисление вознаграждения платежки")
         OWNER_REWARD = ("owner_reward", "начисление вознаграждения платформе")
+        OWNER_WITHDRAW = ("owner_withdraw", "списание средств с баланса платформы")
 
     order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="balance_operations")
     user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="balance_operations")
@@ -254,3 +265,23 @@ class BalanceOperation(models.Model):
     amount_after = models.DecimalField(max_digits=18, decimal_places=4, default=0)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     type = models.CharField(max_length=50, choices=Type.choices, verbose_name="Статус заявки")
+
+
+def create_merchant_withdraw_balance_operation(order):
+    return order.balance_operations.create(
+        user=order.merchant.user_account,
+        sum=order.outgoing_amount,
+        amount_before=order.merchant.balance,
+        amount_after=order.merchant.balance - order.outgoing_amount,
+        type=BalanceOperation.Type.MERCHANT_WITHDRAW,
+    )
+
+
+def create_owner_withdraw_balance_operation(order, owner):
+    return order.balance_operations.create(
+        user=owner.user_account,
+        sum=order.commission_owner,
+        amount_before=owner.balance,
+        amount_after=owner.balance - order.commission_owner,
+        type=BalanceOperation.Type.OWNER_WITHDRAW,
+    )
