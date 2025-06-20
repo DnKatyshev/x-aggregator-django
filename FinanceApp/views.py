@@ -381,7 +381,7 @@ class ReceiveOrderStatus(APIView):
         trader_hendler = ORDER_DATA.get(order.trader.title) # TODO продумать унификацию под любые платежки
         trader_data = trader_hendler(request.data, new=False)
         api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
-        in_amount = str(trader_data.incoming_amount())
+        in_amount = trader_data.incoming_amount()
         signature_calculated = hashlib.sha256(f"{in_amount:.2f}:{order.id}:{api_key}".encode()).hexdigest()
         if signature_calculated != signature:
             txn_logger.warning(f"Error change order status: {request.data}")
