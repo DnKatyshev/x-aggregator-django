@@ -125,6 +125,11 @@ class Orders(models.Model):
         Зачисление средств замороженых обратно трейдеру по сделке
         :return:
         """
+        if self.status == self.Status.COMPLETED:
+            self.merchant.balance -= self.outgoing_amount
+            if owner := Owner.objects.filter().first():
+                owner.balance -= self.commission_owner
+                owner.save()
         self.status = self.Status.CANCELED
         self.save()
         self.trader.frozen_balance -= self.outgoing_amount + self.commission
@@ -136,6 +141,11 @@ class Orders(models.Model):
         Заморозка средств платежки по сделке
         :return:
         """
+        if self.status == self.Status.COMPLETED:
+            self.merchant.balance -= self.outgoing_amount
+            if owner := Owner.objects.filter().first():
+                owner.balance -= self.commission_owner
+                owner.save()
         self.status = self.Status.PENDING
         self.save()
         self.trader.balance -= self.outgoing_amount + self.commission
@@ -147,6 +157,11 @@ class Orders(models.Model):
         Заморозка средств платежки при споре
         :return:
         """
+        if self.status == self.Status.COMPLETED:
+            self.merchant.balance -= self.outgoing_amount
+            if owner := Owner.objects.filter().first():
+                owner.balance -= self.commission_owner
+                owner.save()
         self.status = self.Status.DISPUTE
         self.save()
         self.trader.balance -= self.outgoing_amount + self.commission
