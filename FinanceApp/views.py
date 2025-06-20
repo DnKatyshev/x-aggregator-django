@@ -378,7 +378,7 @@ class ReceiveOrderStatus(APIView):
             return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
 
         order = get_object_or_404(Orders, id=order_id)
-        trader_hendler = ORDER_DATA.get(order.trader.title) # TODO продумать унификацию под любые платежки
+        trader_hendler = ORDER_DATA.get(order.trader.title)  # TODO продумать унификацию под любые платежки
         trader_data = trader_hendler(request.data, new=False)
         api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
         in_amount = trader_data.incoming_amount()
