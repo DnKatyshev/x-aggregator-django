@@ -6,4 +6,4 @@ from .models import Merchant
 class MerchantSerializer(serializers.ModelSerializer):
     class Meta:
         model = Merchant
-        fields = ["id", "title", "is_active"]
+        fields = ["id", "title", "is_active", "ways"]

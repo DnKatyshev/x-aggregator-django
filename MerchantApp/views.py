@@ -94,7 +94,9 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
             # Запрашиваем контракты, связанные с мерчантом
             contracts_qs = MerchantContracts.objects.filter(merchant=merchant).select_related(
                 "direction", "direction__give_away", "direction__give_away__bank"
-            )
+            ).prefetch_related(
+        'ways',  # подгружаем связи many-to-many
+    )
         except Exception as e:
             # Логируем неожиданную ошибку при запросе к базе
             logger.error(f"Ошибка при запросе contracts для Merchant {pk}: {e}")
@@ -132,7 +134,8 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         },
                         "contracts": [],
                     }
-
+                 # extract way names from the m2m
+                way_names = [way.name for way in c.ways.all()]
                 # Добавляем сам контракт в список
                 grouped[key]["contracts"].append(
                     {
@@ -142,6 +145,7 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         "max_amount": c.max_amount,
                         "sla": c.sla,
                         "lifetime_order": c.lifetime_order,
+                        "ways": way_names,
                     }
                 )
         except Exception as e:
