@@ -80,9 +80,11 @@ class PayupWebhookHandler(BaseWebhookHandler):
         status = self._status_mapping(data.get("status"))
         match status:
             case Orders.Status.COMPLETED:
-                order.completed()
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
             case Orders.Status.CANCELED:
-                order.canceled()
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"Payup: Order {order_id} updated to {status}"
@@ -123,14 +125,17 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
             return False, error or f"Order {order_id} not found"
         match status := self._status_mapping(deal.get("status")):
             case Orders.Status.COMPLETED:
-                order.completed()
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
                 if appeal:
                     appeal.status = Appeal.Status.APPROVED
                     appeal.save()
             case Orders.Status.CANCELED:
-                order.canceled()
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
             case Orders.Status.DISPUTE:
-                order.dispute()
+                if order.status != Orders.Status.DISPUTE:
+                    order.dispute()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"Cryptopoly: Order {order_id} updated to {status}"
@@ -161,14 +166,17 @@ class GoldenPayWebhookHandler(BaseWebhookHandler):
             return False, error or f"Order {order_id} not found"
         match status := self._status_mapping(self.data.get("status")):
             case Orders.Status.COMPLETED:
-                order.completed()
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
                 if appeal:
                     appeal.status = Appeal.Status.APPROVED
                     appeal.save()
             case Orders.Status.CANCELED:
-                order.canceled()
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
             case Orders.Status.DISPUTE:
-                order.dispute()
+                if order.status != Orders.Status.DISPUTE:
+                    order.dispute()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"GoldenPay: Order {order_id} updated to {status}"
