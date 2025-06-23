@@ -5,4 +5,6 @@ def get_service_name(callback_url):
         return "cryptopoly"
     if "sweetsfintech" in callback_url:
         return "sweetsfintech"
+    if "way2pay" in callback_url:
+        return "way2pay"
     return ""
