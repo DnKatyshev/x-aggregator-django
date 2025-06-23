@@ -127,12 +127,14 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             self.merchant.balance -= self.outgoing_amount
+            self.trader.balance -= self.commission_trader
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
                 owner.save()
+        else:
+            self.trader.frozen_balance -= self.outgoing_amount + self.commission
         self.status = self.Status.CANCELED
         self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
         self.trader.balance += self.outgoing_amount + self.commission
         self.trader.save()
 
@@ -143,12 +145,14 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             self.merchant.balance -= self.outgoing_amount
+            self.trader.balance -= self.commission_trader
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
                 owner.save()
+        else:
+            self.trader.balance -= self.outgoing_amount + self.commission
         self.status = self.Status.PENDING
         self.save()
-        self.trader.balance -= self.outgoing_amount + self.commission
         self.trader.frozen_balance += self.outgoing_amount + self.commission
         self.trader.save()
 
@@ -159,12 +163,14 @@ class Orders(models.Model):
         """
         if self.status == self.Status.COMPLETED:
             self.merchant.balance -= self.outgoing_amount
+            self.trader.balance -= self.commission_trader
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
                 owner.save()
+        else:
+            self.trader.balance -= self.outgoing_amount + self.commission
         self.status = self.Status.DISPUTE
         self.save()
-        self.trader.balance -= self.outgoing_amount + self.commission
         self.trader.frozen_balance += self.outgoing_amount + self.commission
         self.trader.save()
 
