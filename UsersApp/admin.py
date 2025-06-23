@@ -3,7 +3,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
 
 from custom_admin.sites import custom_admin_site
-from UsersApp.models import UserAccounts, UserGroup
+from UsersApp.models import UserAccounts, UserGroup, UserTwoFactorAuthData
 
 admin.site.unregister(Group)
 
@@ -100,3 +100,11 @@ class UserAccountsAdmin(BaseUserAdmin):
     )
 
     ordering = ("username",)
+
+
+@admin.register(UserTwoFactorAuthData, site=custom_admin_site)
+class UserTwoFactorAuthDataAdmin(admin.ModelAdmin):
+    list_display = ("user", "otp_secret", "session_identifier")
+    search_fields = ("user__username", "otp_secret", "session_identifier")
+    readonly_fields = ("otp_secret", "session_identifier")
+    list_select_related = ("user",)
