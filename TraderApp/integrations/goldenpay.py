@@ -118,7 +118,7 @@ class GoldenPayDataMap:
         return "card" if pattern.search(number) else "sbp"
 
     def status(self) -> str:
-        return self.STATUS_MAPPING.get("pending", "")
+        return self.STATUS_MAPPING.get("pending", "") if self.new else self.STATUS_MAPPING.get(self.raw.get("status", ""), "")
 
     def incoming_amount(self) -> float:
         return self.raw.get("amount", 0.0)
@@ -131,7 +131,7 @@ class GoldenPayDataMap:
 
     def bank(self) -> str:
         requisite = self.raw.get("requisite", {})
-        trader_bank = TraderBanks.objects.filter(trader__title="Sweets", code=requisite.get("bank")).first() if requisite.get("bank") else []
+        trader_bank = TraderBanks.objects.filter(trader__title="GoldenPay", code=requisite.get("bank")).first() if requisite.get("bank") else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 

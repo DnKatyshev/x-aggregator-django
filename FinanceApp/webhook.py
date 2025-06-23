@@ -161,16 +161,16 @@ class GoldenPayWebhookHandler(BaseWebhookHandler):
         if order_id is None:
             return False, "Missing order ID"
         order, error = self._get_order(order_id)
-        appeal = Appeal.objects.filter(order=order).last()
+        # appeal = Appeal.objects.filter(order=order).last()
         if order is None:
             return False, error or f"Order {order_id} not found"
         match status := self._status_mapping(self.data.get("status")):
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
                     order.completed()
-                if appeal:
-                    appeal.status = Appeal.Status.APPROVED
-                    appeal.save()
+                # if appeal:
+                #     appeal.status = Appeal.Status.APPROVED
+                #     appeal.save()
             case Orders.Status.CANCELED:
                 if order.status != Orders.Status.CANCELED:
                     order.canceled()

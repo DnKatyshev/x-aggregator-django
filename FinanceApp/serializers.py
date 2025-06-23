@@ -123,7 +123,7 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
         response.raise_for_status()
         logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}, ответ: {response.text}")
     except httpx.RequestError as e:
-        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}")
+        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}, ответ: {response.text}")
         return None
     else:
         return response.json()

@@ -376,7 +376,6 @@ class ReceiveOrderStatus(APIView):
         signature = request.data.get("signature") or request.data.get("SignatureValue")
         if not order_id or not status_value or not signature:
             return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
-
         order = get_object_or_404(Orders, id=order_id)
         trader_hendler = ORDER_DATA.get(order.trader.title)  # TODO продумать унификацию под любые платежки
         trader_data = trader_hendler(request.data, new=False)
@@ -389,7 +388,6 @@ class ReceiveOrderStatus(APIView):
         tr_status = trader_data.status()
         if tr_status not in Orders.Status.values:
             return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
-
         if tr_status == Orders.Status.COMPLETED:
             if order.status != Orders.Status.COMPLETED:
                 order.completed()
