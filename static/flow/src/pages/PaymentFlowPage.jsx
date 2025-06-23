@@ -149,52 +149,41 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         if (!res.ok) throw new Error(`Error ${res.status}`);
         const json = await res.json();
         if (!isMounted) return;
-
-        console.log('💡 Fetched merchant contracts directions:', json.directions);
+    
+        // Сохраняем полные данные
         setContracts(json.directions || []);
-
-        // ➜ DEBUG: log all contract.ways arrays
-        const allWays = json.directions.flatMap(dir =>
+    
+        // Извлекаем все ways как объекты {code, name}
+        const allWayObjs = json.directions.flatMap(dir =>
           dir.contracts.flatMap(c => c.ways || [])
         );
-        console.log('💡 Extracted all ways from contracts:', allWays);
-        // ➜ DEBUG: log full contract objects to inspect available method fields
-        console.log('💡 Full contract objects:', json.directions[0].contracts);
-
-        // ➜ Added fallback here: if API doesn't return any `ways`, use core methods
-        if (!allWays.length) {
+        console.log('💡 All way objects:', allWayObjs);
+    
+        if (!allWayObjs.length) {
           console.warn('⚠️ No ways in contract, falling back to default methods');
-          const fallback = ['card', 'sbp'];
-          const mappedFallback = fallback.map(code => ({
-            id: code,
-            label: code === 'card' ? t('payment.card_button') : t('payment.sbp_button'),
-          }));
+          const fallback = [
+            { code: 'card',         name: t('payment.card_button') },
+            { code: 'sbp',          name: t('payment.sbp_button') },
+          ];
+          const mappedFallback = fallback.map(({ code, name }) => ({ id: code, label: name }));
           setMethods(mappedFallback);
           onError(null);
           setLoading(false);
           return;
         }
-
-        // Extract unique methods from ways field
-        const uniqueMethods = allWays
-          .filter(way => typeof way === 'string')
-          .filter((way, idx, arr) => arr.indexOf(way) === idx);
-
-        console.log('💡 Unique payment methods to display:', uniqueMethods);
-        if (!uniqueMethods.length) {
-          throw new Error('Нет способов оплаты');
-        }
-
-        const mapped = uniqueMethods.map(code => ({
-          id: code,
-          label:
-            code === 'По номеру карты' || code.toLowerCase().includes('card')
-              ? t('payment.card_button')
-              : code.toLowerCase().includes('сбп')
-              ? t('payment.sbp_button')
-              : code,
+    
+        // Убираем дубликаты по code
+        const uniqueWayMap = allWayObjs.reduce((acc, { code, name }) => {
+          if (!acc.has(code)) acc.set(code, name);
+          return acc;
+        }, new Map());
+    
+        // Формируем список кнопок
+        const mapped = Array.from(uniqueWayMap.entries()).map(([code, name]) => ({
+          id:    code,  // код передаётся в запрос как way
+          label: name,  // человекочитаемое название кнопки
         }));
-
+    
         console.log('💡 Mapped payment buttons:', mapped);
         setMethods(mapped);
         onError(null);
@@ -207,6 +196,7 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         isMounted && setLoading(false);
       }
     }
+    
 
     fetchContracts();
     return () => { isMounted = false; };
@@ -248,18 +238,43 @@ function CardForm({ onPaid, selectedMethod, contracts, setOrderId, paymentParams
     if (!selectedMethod) return;
     setLoading(true);
     setError(null);
-
+    
+    console.log('🔍 Selected method:', selectedMethod);
     async function submitOrder() {
+      // Find the first contract whose .ways includes the selectedMethod
+      let foundContract = null;
+      for (const dir of contracts) {
+        for (const c of dir.contracts) {
+          if (
+            Array.isArray(c.ways) &&
+            c.ways.some(w => w.code === selectedMethod)   // ← UPDATED
+          ) {
+            foundContract = c;
+            break;
+          }
+        }
+        if (foundContract) break;
+      }
+
+      if (!foundContract) {
+        setError('Не удалось найти способ оплаты');
+        setLoading(false);
+        return;
+      }
       try {
-        const dir = contracts.find(d => d.code === selectedMethod);
-        const contract = dir.contracts[0];
+        const way = selectedMethod
+        const { contract_id } = foundContract;
         const { invid, sum } = paymentParams;
         const res = await fetch('/merchant/submit-order/', {
-          method: 'POST', credentials: 'include', headers: {
-            'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
           },
-          body: JSON.stringify({ contract_id: contract.contract_id, invid, sum })
+          body: JSON.stringify({ contract_id, invid, sum, way}),
         });
+
         if (!res.ok) {
           const err = await res.json();
           throw new Error(err.detail || t('error_order_creation'));
@@ -274,19 +289,10 @@ function CardForm({ onPaid, selectedMethod, contracts, setOrderId, paymentParams
         setLoading(false);
       }
     }
-
-    // ➜ Added error handling if no matching contract direction
-    const dir = contracts.find(d => d.give_away.code === selectedMethod);
-    if (!dir) {
-      const msg = 'Не удалось найти способ оплаты';
-      setError(msg);
-      setLoading(false);
-      return;
-    }
-
+  
     submitOrder();
   }, [selectedMethod, contracts, paymentParams, t]);
-
+  
   const formatTime = sec => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');
@@ -316,15 +322,17 @@ function CardForm({ onPaid, selectedMethod, contracts, setOrderId, paymentParams
       {/* Bank logo */}
       {bank?.logo && <img src={bank.logo} alt={`${bank.name} logo`} className="h-6 w-6" />}
 
-      {/* Requisites */}
-      {selectedMethod?.includes('card') && (
-        <CopyBlock label={t('payment.card_number')} value={card_number} />
+      {/* Для «По номеру карты» */}
+      {selectedMethod?.includes('card') && (                                                  
+        <CopyBlock label={t('payment.card_number')} value={card_number} />                   
       )}
 
-      {selectedMethod?.includes('sbp') && (
-        <div className="flex items-center space-x-2 text-sm">
-          <p>{t('payment.phone')}:</p>
-          <Button size="sm" onClick={() => navigator.clipboard.writeText(phone_number)} className="text-xs bg-gray-700 hover:bg-gray-600">
+      {/* Для «СБП» */}
+      {selectedMethod?.includes('sbp') && (                                                   
+        <div className="flex items-center space-x-2 text-sm">                                
+          <p>{t('payment.phone')}:</p>                                                       
+          <Button size="sm" onClick={() => navigator.clipboard.writeText(phone_number)} 
+                  className="text-xs bg-gray-700 hover:bg-gray-600">
             {phone_number}
           </Button>
         </div>

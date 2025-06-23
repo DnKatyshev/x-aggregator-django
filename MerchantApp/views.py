@@ -134,8 +134,13 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         },
                         "contracts": [],
                     }
-                 # extract way names from the m2m
-                way_names = [way.name for way in c.ways.all()]
+                way_items = [
+        {
+            "code": w.code,       # Код способа перевода, "sbp", "card", "bank_account"
+            "name": w.name        # название, например "Система быстрых платежей(СБП)"
+        }
+        for w in c.ways.all()
+    ]
                 # Добавляем сам контракт в список
                 grouped[key]["contracts"].append(
                     {
@@ -145,7 +150,7 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         "max_amount": c.max_amount,
                         "sla": c.sla,
                         "lifetime_order": c.lifetime_order,
-                        "ways": way_names,
+                        "ways": way_items,
                     }
                 )
         except Exception as e:
@@ -181,12 +186,13 @@ class SubmitCreateOrderView(APIView):
         contract_id = data.get("contract_id")
         invid = data.get("invid")
         sum_ = data.get("sum")
+        way = data.get("way")
 
-        logger.info(f"Получен запрос на создание заказа с contract_id={contract_id}, invid={invid}, sum={sum_}")
+        logger.info(f"Получен запрос на создание заявки с contract_id={contract_id}, invid={invid}, sum={sum_} way={way}")
 
         # 1) Проверяем, что все поля есть
-        if not all([contract_id, invid, sum_]):
-            logger.warning("Отсутствуют обязательные поля contract_id, invid или sum")
+        if not all([contract_id, invid, sum_, way]):
+            logger.warning("Отсутствуют обязательные поля contract_id, invid, way или sum")
             return Response({"detail": "Отсутствуют обязательные поля contract_id, invid или sum"}, status=status.HTTP_400_BAD_REQUEST)
 
         # 2) Находим контракт и merchant
@@ -211,6 +217,7 @@ class SubmitCreateOrderView(APIView):
             "invid": invid,
             "sum": sum_,
             "signature": signature,
+            "way" : way
         }
         logger.info(f"Формируем внутренний запрос с payload: {internal_payload}")
         # 5) Отправляем запрос во внутренний /api/order/
@@ -227,7 +234,7 @@ class SubmitCreateOrderView(APIView):
 
         if resp.status_code not in (200, 201):
             logger.error(f"Внутренний API вернул ошибку: {resp.status_code}")
-            return Response({"detail": "Ошибка при создании заказа", "errors": resp.json()}, status=status.HTTP_502_BAD_GATEWAY)
+            return Response({"detail": "Ошибка при создании заявки", "errors": resp.json()}, status=status.HTTP_502_BAD_GATEWAY)
 
         # 6) Возвращаем клиенту JSON с данными из внутреннего API
         try:
@@ -236,6 +243,6 @@ class SubmitCreateOrderView(APIView):
             logger.error(f"Ошибка парсинга JSON из ответа внутреннего API: {e}")
             return Response({"detail": "Ошибка обработки ответа внутреннего API"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        logger.info(f"Успешно создан заказ с данными: {resp_json}")
+        logger.info(f"Успешно создана заявка с данными: {resp_json}")
 
         return Response(resp_json, status=resp.status_code)

@@ -87,8 +87,8 @@ DATABASES = (
             "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
             "USER": os.getenv("POSTGRES_USER"),
             "PASSWORD": os.getenv("POSTGRES_PASSWORD"),
-            "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-            "PORT": os.getenv("POSTGRES_PORT", "5432"),
+            "HOST": "localhost",
+            "PORT": "5432",
         }
     }
     if ENV_TYPE != "development"
