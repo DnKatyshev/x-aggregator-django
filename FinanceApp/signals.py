@@ -66,6 +66,10 @@ def balance_operations(sender, instance, created, **kwargs):
     order = instance
     if order.status == Orders.Status.PENDING and not created:
         return
+    if order.status == Orders.Status.COMPLETED and order.balance_operations.filter(type=BalanceOperation.Type.TRADER_REWARD).exists():
+        return
+    if order.status == Orders.Status.CANCELED and order.balance_operations.filter(type=BalanceOperation.Type.FROZEN_BALANCE_REFUND).exists():
+        return
 
     trader = order.trader
     merchant = order.merchant

@@ -157,8 +157,12 @@ async def query_trader_requisites(tasks):
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0, way_in=None) -> Orders:
     fake_order = Orders(
-        id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount,
-        og_amount=og_amount, country=m_contract.direction.give_away.bank.country
+        id=uuid.uuid4(),
+        direction=m_contract.direction,
+        merchant=m_contract.merchant,
+        incoming_amount=incoming_amount,
+        og_amount=og_amount,
+        country=m_contract.direction.give_away.bank.country,
     )
     tasks = []
     for r in ranges:
