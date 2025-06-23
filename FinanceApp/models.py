@@ -129,6 +129,7 @@ class Orders(models.Model):
             self.merchant.balance -= self.outgoing_amount
             self.trader.balance -= self.commission_trader
             create_merchant_withdraw_balance_operation(self)
+            create_trader_withdraw_balance_operation(self)
             self.merchant.save()
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
@@ -150,6 +151,7 @@ class Orders(models.Model):
             self.merchant.balance -= self.outgoing_amount
             self.trader.balance -= self.commission_trader
             create_merchant_withdraw_balance_operation(self)
+            create_trader_withdraw_balance_operation(self)
             self.merchant.save()
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
@@ -171,6 +173,7 @@ class Orders(models.Model):
             self.merchant.balance -= self.outgoing_amount
             self.trader.balance -= self.commission_trader
             create_merchant_withdraw_balance_operation(self)
+            create_trader_withdraw_balance_operation(self)
             self.merchant.save()
             if owner := Owner.objects.filter().first():
                 owner.balance -= self.commission_owner
@@ -290,4 +293,14 @@ def create_owner_withdraw_balance_operation(order, owner):
         amount_before=owner.balance,
         amount_after=owner.balance - order.commission_owner,
         type=BalanceOperation.Type.OWNER_WITHDRAW,
+    )
+
+
+def create_trader_withdraw_balance_operation(order):
+    return order.balance_operations.create(
+        user=order.trader.user_account,
+        sum=order.commission_trader,
+        amount_before=order.trader.balance,
+        amount_after=order.trader.balance - order.commission_trader,
+        type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
     )
