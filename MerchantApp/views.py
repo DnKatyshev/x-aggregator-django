@@ -24,67 +24,38 @@ def main_view(request):
     """
     return render(request, "main/main_site.html", {"title": "Главная"})
 
-
-class VerifyPaymentView(APIView):
-    """
-    Принимает POST JSON:
-      {
-        "invid":      "<order id>",
-        "sum":        "<amount>",
-        "merchant_id":"<merchant UUID>",
-        "signature":  "<sha256hex>"
-      }
-    Считает:
-      sha256(f"{sum}:{invid}:{api_key}:{merchant_id}")
-    и сравнивает.
-    """
-
-    def post(self, request):
-        data = request.data
-        invid = data.get("invid")
-        sum_ = data.get("sum")
-        merchant_id = data.get("merchant_id")
-        sig = data.get("signature")
-
-        # 1) Проверяем, что всё есть
-        if not all([invid, sum_, merchant_id, sig]):
-            return Response({"detail": "Missing params"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # 2) Достаём merchant и api_key
-        merchant = get_object_or_404(Merchant, pk=merchant_id)
-        api_key = merchant.user_account.api_key
-
-        # 3) Пересчитываем sha256
-        raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
-        signature_calculated = hashlib.sha256(raw.encode()).hexdigest()
-        # 4) Сравниваем
-        if signature_calculated != sig:
-            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-        # 5) Если всё ок — формируем динамический redirect_url
-        #    Получаем относительный путь к корню React-флоу через reverse("merchant-main")
-        merchant_path = reverse("merchant-main")  # вернёт "/merchant/"
-        query = f"?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
-        absolute_url = request.build_absolute_uri(f"{merchant_path}{query}")
-
-        return Response(
-            {
-                "invid": invid,
-                "sum": sum_,
-                "merchant_id": merchant_id,
-                "redirect_url": absolute_url,
-            },
-            status=200,
-        )
-
-
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    Остальной ваш ViewSet без изменений:
+    GET /merchant/?invid=…&sum=…&merchant_id=…        — верификация подписи (X-Signature)
     GET /merchant/, GET /merchant/{pk}/, GET /merchant/{pk}/contracts/
     """
-
     queryset = Merchant.objects.filter(is_active=True)
     serializer_class = MerchantSerializer
+
+    def list(self, request, *args, **kwargs):
+        invid       = request.query_params.get('invid')
+        sum_        = request.query_params.get('sum')
+        merchant_id = request.query_params.get('merchant_id')
+        signature   = request.headers.get('X-Signature')
+
+        # Если пришли все четыре — это попытка зайти в React-флоу
+        if all([invid, sum_, merchant_id, signature]):
+            merchant = get_object_or_404(Merchant, pk=merchant_id)
+            api_key = merchant.user_account.api_key
+
+            raw  = f"{sum_}:{invid}:{api_key}:{merchant_id}"
+            calc = hashlib.sha256(raw.encode()).hexdigest()
+
+            if calc != signature:
+                return Response(
+                    {"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Подпись верна → рендерим React-приложение
+            return main_view(request)
+
+        # Иначе — возвращаем JSON со списком мерчантов
+        return super().list(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):

@@ -79,7 +79,10 @@ export default function PaymentFlowPage() {
       ),
     },
     {
-      title: t('step2_title'),
+      title: // если выбрали SBP, показываем «Система Быстрых Платежей (СБП)»
+      selectedMethod === 'sbp'
+             ? t('payment.sbp_full_name')
+           : t('step2_title'),
       content: (
         <CardForm
           onPaid={() => setStep(3)}
@@ -172,18 +175,18 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
           return;
         }
     
-        // Убираем дубликаты по code
-        const uniqueWayMap = allWayObjs.reduce((acc, { code, name }) => {
-          if (!acc.has(code)) acc.set(code, name);
-          return acc;
-        }, new Map());
-    
-        // Формируем список кнопок
-        const mapped = Array.from(uniqueWayMap.entries()).map(([code, name]) => ({
-          id:    code,  // код передаётся в запрос как way
-          label: name,  // человекочитаемое название кнопки
-        }));
-    
+         // Убираем дубликаты просто по коду
+        const uniqueCodes = Array.from(
+            new Set(allWayObjs.map(w => w.code))
+          );
+  
+          // Формируем список кнопок, используя i18n-ключи
+          const mapped = uniqueCodes.map(code => ({
+            id: code,
+            // для каждого way-кода берём ваш перевод
+            label: t(`payment.${code}_button`),
+          }));
+
         console.log('💡 Mapped payment buttons:', mapped);
         setMethods(mapped);
         onError(null);
@@ -241,13 +244,12 @@ function CardForm({ onPaid, selectedMethod, contracts, setOrderId, paymentParams
     
     console.log('🔍 Selected method:', selectedMethod);
     async function submitOrder() {
-      // Find the first contract whose .ways includes the selectedMethod
       let foundContract = null;
       for (const dir of contracts) {
         for (const c of dir.contracts) {
           if (
             Array.isArray(c.ways) &&
-            c.ways.some(w => w.code === selectedMethod)   // ← UPDATED
+            c.ways.some(w => w.code === selectedMethod)   
           ) {
             foundContract = c;
             break;

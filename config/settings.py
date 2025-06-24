@@ -11,8 +11,8 @@ load_dotenv(BASE_DIR / "important/.env")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
-ENV_TYPE = os.getenv("ENV_TYPE", "Production")
-
+ENV_TYPE = os.getenv("ENV_TYPE", "development")
+print("ENV_TYPE (raw):", os.getenv("ENV_TYPE"))
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
@@ -80,26 +80,12 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = (
-    {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql_psycopg2",
-            "NAME": os.getenv("POSTGRES_NAME", "xaggregator"),
-            "USER": os.getenv("POSTGRES_USER"),
-            "PASSWORD": os.getenv("POSTGRES_PASSWORD"),
-            "HOST": "localhost",
-            "PORT": "5432",
-        }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': os.getenv('DB_NAME', BASE_DIR / 'db.sqlite3'),
     }
-    if ENV_TYPE != "development"
-    else {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
-    }
-)
-
+}
 
 CORS_ALLOW_ALL_ORIGINS = True
 
