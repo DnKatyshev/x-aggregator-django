@@ -122,6 +122,9 @@ def get_data(text: str, start_exp=None, end_exp=None):
         invid = text[(start + len(start_exp)) : end].strip()
     else:
         invid = text[(start + len(start_exp)) :].strip()
+
+    if start_exp is None and end_exp is None:
+        invid = text.strip()
     return invid
 
 
@@ -237,7 +240,7 @@ async def parse_message(message: types.Message):
     provider = await sync_to_async(lambda: group.provider)()
 
     amounts = find_amount(message_text)
-    merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group.merchant else None
+    merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group.merchant_id else None
     if pattern is None or group is None:
         logger.info("pattern or amount or group couldnt be parsed")
         logger.info(pattern, len(amounts), group)
@@ -245,6 +248,7 @@ async def parse_message(message: types.Message):
             return await support_group_fallback(message, merchant_user, True)
         return await support_group_fallback(message)
     try:
+        logger.info(message_text, pattern.start_exp, pattern.end_exp)
         invid = get_data(message_text, pattern.start_exp, pattern.end_exp)
     except Exception:
         logger.info("parsing problem")
