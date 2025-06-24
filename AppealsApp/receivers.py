@@ -32,42 +32,48 @@ def appeal_status_handler(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=Appeal)
 def send_merchant_callback(sender, instance: Appeal, created: bool, **kwargs):
-    start = timezone.now()
-    order = instance.order
-    if order is None or not order.merchant or not order.merchant.callback_appeal:
-        return
+    try:
+        start = timezone.now()
+        order = instance.order
+        if order is None or not order.merchant or not order.merchant.callback_appeal:
+            return
 
-    merchant_service_name = get_service_name(order.merchant.callback_appeal)
-    merchant_integration_class = INTEGRATION_REGISTRY.get(merchant_service_name)
-    if not merchant_integration_class:
-        logger.warning(f"No integration found for service: {merchant_service_name}", extra={"start_time": start})
-        return
+        merchant_service_name = get_service_name(order.merchant.callback_appeal)
+        merchant_integration_class = INTEGRATION_REGISTRY.get(merchant_service_name)
+        if not merchant_integration_class:
+            logger.warning(f"No integration found for service: {merchant_service_name}", extra={"start_time": start})
+            return
 
-    merchant_integration = merchant_integration_class(order.merchant)
+        merchant_integration = merchant_integration_class(order.merchant)
 
-    if created:
-        merchant_integration.create_appeal(instance, order)
-    elif instance.status == Appeal.Status.CANCELLED:
-        merchant_integration.cancel_appeal(instance)
+        if created:
+            merchant_integration.create_appeal(instance, order)
+        elif instance.status == Appeal.Status.CANCELLED:
+            merchant_integration.cancel_appeal(instance)
+    except Exception as e:
+        logger.exception(f"Error in send_merchant_callback: {e}")
 
 
 @receiver(post_save, sender=Appeal)
 def send_trader_callback(sender, instance: Appeal, created: bool, **kwargs):
-    start = timezone.now()
-    order = instance.order
-    if order is None or not order.trader or not order.trader.callback_appeal:
-        return
+    try:
+        start = timezone.now()
+        order = instance.order
+        if order is None or not order.trader or not order.trader.callback_appeal:
+            return
 
-    # Payment system callback
-    ps_service_name = get_service_name(order.trader.callback_appeal)
-    ps_integration_class = INTEGRATION_REGISTRY.get(ps_service_name)
-    if not ps_integration_class:
-        logger.warning(f"No integration found for service: {ps_service_name}", extra={"start_time": start})
-        return
+        # Payment system callback
+        ps_service_name = get_service_name(order.trader.callback_appeal)
+        ps_integration_class = INTEGRATION_REGISTRY.get(ps_service_name)
+        if not ps_integration_class:
+            logger.warning(f"No integration found for service: {ps_service_name}", extra={"start_time": start})
+            return
 
-    ps_integration = ps_integration_class(order.merchant)
+        ps_integration = ps_integration_class(order.merchant)
 
-    if created:
-        ps_integration.create_appeal(instance, order)
-    elif instance.status == Appeal.Status.CANCELLED:
-        ps_integration.cancel_appeal(instance)
+        if created:
+            ps_integration.create_appeal(instance, order)
+        elif instance.status == Appeal.Status.CANCELLED:
+            ps_integration.cancel_appeal(instance)
+    except Exception as e:
+        logger.exception(f"Error in send_trader_callback: {e}")
