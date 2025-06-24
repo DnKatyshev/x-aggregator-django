@@ -387,6 +387,7 @@ class ReceiveOrderStatus(APIView):
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
         tr_status = trader_data.status()
         if tr_status not in Orders.Status.values:
+            logger.warning(f"Error status: {tr_status} - {request.data}")
             return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
         if tr_status == Orders.Status.COMPLETED:
             if order.status != Orders.Status.COMPLETED:
