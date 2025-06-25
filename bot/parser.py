@@ -248,7 +248,6 @@ async def parse_message(message: types.Message):
         logger.info("invid is none, so parsing is not success")
         return await support_group_fallback(message, merchant_user, True)
     order = await get_order(invid)
-    logger.info(order.id, invid)
     if order is None:
         logger.info("no such order")
         return await support_group_fallback(message, merchant_user, True)
