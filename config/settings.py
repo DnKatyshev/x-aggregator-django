@@ -12,7 +12,7 @@ load_dotenv(BASE_DIR / "important/.env")
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
 ENV_TYPE = os.getenv("ENV_TYPE", "development")
-print("ENV_TYPE (raw):", os.getenv("ENV_TYPE"))
+
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
