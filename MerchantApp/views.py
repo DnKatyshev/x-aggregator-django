@@ -24,32 +24,32 @@ def main_view(request):
     """
     return render(request, "main/main_site.html", {"title": "Главная"})
 
+
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
     GET /merchant/?invid=…&sum=…&merchant_id=…        — верификация подписи (X-Signature)
     GET /merchant/, GET /merchant/{pk}/, GET /merchant/{pk}/contracts/
     """
+
     queryset = Merchant.objects.filter(is_active=True)
     serializer_class = MerchantSerializer
 
     def list(self, request, *args, **kwargs):
-        invid       = request.query_params.get('invid')
-        sum_        = request.query_params.get('sum')
-        merchant_id = request.query_params.get('merchant_id')
-        signature   = request.headers.get('X-Signature')
+        invid = request.query_params.get("invid")
+        sum_ = request.query_params.get("sum")
+        merchant_id = request.query_params.get("merchant_id")
+        signature = request.headers.get("X-Signature")
 
         # Если пришли все четыре — это попытка зайти в React-флоу
         if all([invid, sum_, merchant_id, signature]):
             merchant = get_object_or_404(Merchant, pk=merchant_id)
             api_key = merchant.user_account.api_key
 
-            raw  = f"{sum_}:{invid}:{api_key}:{merchant_id}"
+            raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
             calc = hashlib.sha256(raw.encode()).hexdigest()
 
             if calc != signature:
-                return Response(
-                    {"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST)
 
             # Подпись верна → рендерим React-приложение
             return main_view(request)
@@ -63,11 +63,13 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
 
         try:
             # Запрашиваем контракты, связанные с мерчантом
-            contracts_qs = MerchantContracts.objects.filter(merchant=merchant).select_related(
-                "direction", "direction__give_away", "direction__give_away__bank"
-            ).prefetch_related(
-        'ways',  # подгружаем связи many-to-many
-    )
+            contracts_qs = (
+                MerchantContracts.objects.filter(merchant=merchant)
+                .select_related("direction", "direction__give_away", "direction__give_away__bank")
+                .prefetch_related(
+                    "ways",  # подгружаем связи many-to-many
+                )
+            )
         except Exception as e:
             # Логируем неожиданную ошибку при запросе к базе
             logger.error(f"Ошибка при запросе contracts для Merchant {pk}: {e}")
@@ -106,12 +108,12 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         "contracts": [],
                     }
                 way_items = [
-        {
-            "code": w.code,       # Код способа перевода, "sbp", "card", "bank_account"
-            "name": w.name        # название, например "Система быстрых платежей(СБП)"
-        }
-        for w in c.ways.all()
-    ]
+                    {
+                        "code": w.code,  # Код способа перевода, "sbp", "card", "bank_account"
+                        "name": w.name,  # название, например "Система быстрых платежей(СБП)"
+                    }
+                    for w in c.ways.all()
+                ]
                 # Добавляем сам контракт в список
                 grouped[key]["contracts"].append(
                     {
@@ -183,13 +185,7 @@ class SubmitCreateOrderView(APIView):
         logger.info(f"Сгенерирована подпись: {signature}")
 
         # 4) Формируем тело запроса к внутреннему API
-        internal_payload = {
-            "contract": contract_id,
-            "invid": invid,
-            "sum": sum_,
-            "signature": signature,
-            "way" : way
-        }
+        internal_payload = {"contract": contract_id, "invid": invid, "sum": sum_, "signature": signature, "way": way}
         logger.info(f"Формируем внутренний запрос с payload: {internal_payload}")
         # 5) Отправляем запрос во внутренний /api/order/
         internal_url = request.build_absolute_uri("/api/order/")

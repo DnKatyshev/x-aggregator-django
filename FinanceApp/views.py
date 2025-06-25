@@ -227,72 +227,59 @@ class CreateOrderView(APIView):
 # Эндпоинт для создания заявки
 class BasicCreateOrderView(APIView):
     @swagger_auto_schema(
-    operation_summary="Создание заявки (Рекомендуемый способ)",
-    operation_description=(
-        "Создаёт заявку по контракту с валидацией подписи.\n"
-        "Поля в теле запроса:\n"
-        "- contract (ID контракта)\n"
-        "- invid (уникальный идентификатор заказа)\n"
-        "- sum (сумма платежа)\n"
-        "- signature (SHA256 подпись, hash('sha256', '{login}:{sum}:{invid}:{api_key}'))\n"
-        "- way (код и название способа перевода) — **обязательно**\n"
-        "    • По номеру карты — `card`\n"
-        "    • Система быстрых платежей (СБП) — `sbp`\n"
-        "    • На банковский счёт — `bank_account`\n"
-        "- card (необязательно, номер карты получателя при выводе)\n"
-    ),
-    request_body=openapi.Schema(
-        type=openapi.TYPE_OBJECT,
-        required=[
-            "contract",
-            "invid",
-            "sum",
-            "signature",
-            "way",            
-        ],
-        properties={
-            "contract": openapi.Schema(
-                type=openapi.TYPE_STRING,
-                description="ID контракта"
-            ),
-            "invid": openapi.Schema(
-                type=openapi.TYPE_STRING,
-                description="Уникальный идентификатор заказа"
-            ),
-            "sum": openapi.Schema(
-                type=openapi.TYPE_STRING,
-                description="Сумма платежа"
-            ),
-            "signature": openapi.Schema(
-                type=openapi.TYPE_STRING,
-                description="SHA256 подпись для проверки подлинности"
-            ),
-            "way": openapi.Schema(          
-                type=openapi.TYPE_STRING,
-                description=(
-                    "Код метода перевода (обязательно). Возможные значения:\n"
-                    "• По номеру карты — `card`\n"
-                    "• Система быстрых платежей (СБП) — `sbp`\n"
-                    "• На банковский счёт — `bank_account`"
+        operation_summary="Создание заявки (Рекомендуемый способ)",
+        operation_description=(
+            "Создаёт заявку по контракту с валидацией подписи.\n"
+            "Поля в теле запроса:\n"
+            "- contract (ID контракта)\n"
+            "- invid (уникальный идентификатор заказа)\n"
+            "- sum (сумма платежа)\n"
+            "- signature (SHA256 подпись, hash('sha256', '{login}:{sum}:{invid}:{api_key}'))\n"
+            "- way (код и название способа перевода) — **обязательно**\n"
+            "    • По номеру карты — `card`\n"
+            "    • Система быстрых платежей (СБП) — `sbp`\n"
+            "    • На банковский счёт — `bank_account`\n"
+            "- card (необязательно, номер карты получателя при выводе)\n"
+        ),
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=[
+                "contract",
+                "invid",
+                "sum",
+                "signature",
+                "way",
+            ],
+            properties={
+                "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
+                "invid": openapi.Schema(type=openapi.TYPE_STRING, description="Уникальный идентификатор заказа"),
+                "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
+                "signature": openapi.Schema(type=openapi.TYPE_STRING, description="SHA256 подпись для проверки подлинности"),
+                "way": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description=(
+                        "Код метода перевода (обязательно). Возможные значения:\n"
+                        "• По номеру карты — `card`\n"
+                        "• Система быстрых платежей (СБП) — `sbp`\n"
+                        "• На банковский счёт — `bank_account`"
+                    ),
+                    enum=["card", "sbp", "bank_account"],
+                    example="card",
                 ),
-                enum=["card", "sbp", "bank_account"],  
-                example="card"                         
-            ),
-            "card": openapi.Schema(
-                type=openapi.TYPE_STRING,
-                description="Номер карты получателя (при выводе)",
-                default="",
-            ),
+                "card": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Номер карты получателя (при выводе)",
+                    default="",
+                ),
+            },
+        ),
+        responses={
+            201: openapi.Response(description="Заявка успешно создана"),
+            400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
+            404: openapi.Response(description="Контракт не найден"),
         },
-    ),
-    responses={
-        201: openapi.Response(description="Заявка успешно создана"),
-        400: openapi.Response(description="Ошибка валидации или неверная сигнатура"),
-        404: openapi.Response(description="Контракт не найден"),
-    },
-    tags=["Orders"],
-)
-
+        tags=["Orders"],
+    )
     def post(self, request):
         data = request.data
 

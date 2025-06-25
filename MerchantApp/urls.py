@@ -12,5 +12,4 @@ urlpatterns = [
     # основной роутер для мерчантов
     path("", include(router.urls)),
     path("", main_view, name="merchant-main"),
-
 ]
