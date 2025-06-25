@@ -229,37 +229,47 @@ class BasicCreateOrderView(APIView):
     @swagger_auto_schema(
         operation_summary="Создание заявки (Рекомендуемый способ)",
         operation_description=(
-            "Создает заявку по контракту с валидацией подписи. \n"
-            "Поля: \ncontract (ID контракта), \ninvid (уникальный идентификатор заказа), \nsum (сумма платежа), "
-            "\nsignature (SHA256 подпись, вычисляемая как hash('sha256', '{login}:{sum}:{invid}:{api_key}')). "
-            "\nПоле way (метод оплаты) не обязательно, если оно не передано, то реквезит может прийти с любым методом."
-            "\nДополнительно поле card, а также поле screenshot (файл изображения) могут быть переданы."
+            "Создаёт заявку по контракту с валидацией подписи.\n"
+            "Поля в теле запроса:\n"
+            "- contract (ID контракта)\n"
+            "- invid (уникальный идентификатор заказа)\n"
+            "- sum (сумма платежа)\n"
+            "- signature (SHA256 подпись, hash('sha256', '{login}:{sum}:{invid}:{api_key}'))\n"
+            "- way (код и название способа перевода)\n"
+            "    • По номеру карты — `card`\n"
+            "    • Система быстрых платежей (СБП) — `sbp`\n"
+            "    • На банковский счёт — `bank_account`\n"
+            "- card (необязательно, номер карты получателя при выводе)\n"
         ),
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
-            required=["contract", "invid", "sum", "signature"],
+            required=[
+                "contract",
+                "invid",
+                "sum",
+                "signature",
+            ],
             properties={
                 "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
-                "invid": openapi.Schema(
-                    type=openapi.TYPE_STRING,
-                    description="Уникальный идентификатор заказа",
-                ),
+                "invid": openapi.Schema(type=openapi.TYPE_STRING, description="Уникальный идентификатор заказа"),
                 "sum": openapi.Schema(type=openapi.TYPE_STRING, description="Сумма платежа"),
-                "signature": openapi.Schema(
-                    type=openapi.TYPE_STRING,
-                    description="SHA256 подпись для проверки подлинности",
-                ),
+                "signature": openapi.Schema(type=openapi.TYPE_STRING, description="SHA256 подпись для проверки подлинности"),
                 "way": openapi.Schema(
                     type=openapi.TYPE_STRING,
-                    description="Метод оплаты",
-                    default="",
+                    description=(
+                        "Код метода перевода. Возможные значения:\n"
+                        "• По номеру карты — `card`\n"
+                        "• Система быстрых платежей (СБП) — `sbp`\n"
+                        "• На банковский счёт — `bank_account`"
+                    ),
+                    enum=["card", "sbp", "bank_account"],
+                    example="card",
                 ),
                 "card": openapi.Schema(
                     type=openapi.TYPE_STRING,
-                    description="Номер карты получателя (при Выводе)",
+                    description="Номер карты получателя (при выводе)",
                     default="",
                 ),
-                "screenshot": openapi.Schema(type=openapi.TYPE_FILE, description="Скриншот подтверждения (image/png, image/jpeg)"),
             },
         ),
         responses={

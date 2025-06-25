@@ -45,6 +45,7 @@ export default function MerchantTestForm() {
       
       if (!res.ok) {
         log(`Ошибка: ${res.status}`);
+        log('❌ Ошибка: ' + res.statusText);
         return;
       }
       

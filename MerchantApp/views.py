@@ -25,66 +25,37 @@ def main_view(request):
     return render(request, "main/main_site.html", {"title": "Главная"})
 
 
-class VerifyPaymentView(APIView):
-    """
-    Принимает POST JSON:
-      {
-        "invid":      "<order id>",
-        "sum":        "<amount>",
-        "merchant_id":"<merchant UUID>",
-        "signature":  "<sha256hex>"
-      }
-    Считает:
-      sha256(f"{sum}:{invid}:{api_key}:{merchant_id}")
-    и сравнивает.
-    """
-
-    def post(self, request):
-        data = request.data
-        invid = data.get("invid")
-        sum_ = data.get("sum")
-        merchant_id = data.get("merchant_id")
-        sig = data.get("signature")
-
-        # 1) Проверяем, что всё есть
-        if not all([invid, sum_, merchant_id, sig]):
-            return Response({"detail": "Missing params"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # 2) Достаём merchant и api_key
-        merchant = get_object_or_404(Merchant, pk=merchant_id)
-        api_key = merchant.user_account.api_key
-
-        # 3) Пересчитываем sha256
-        raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
-        signature_calculated = hashlib.sha256(raw.encode()).hexdigest()
-        # 4) Сравниваем
-        if signature_calculated != sig:
-            return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-        # 5) Если всё ок — формируем динамический redirect_url
-        #    Получаем относительный путь к корню React-флоу через reverse("merchant-main")
-        merchant_path = reverse("merchant-main")  # вернёт "/merchant/"
-        query = f"?invid={invid}&sum={sum_}&merchant_id={merchant_id}"
-        absolute_url = request.build_absolute_uri(f"{merchant_path}{query}")
-
-        return Response(
-            {
-                "invid": invid,
-                "sum": sum_,
-                "merchant_id": merchant_id,
-                "redirect_url": absolute_url,
-            },
-            status=200,
-        )
-
-
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    Остальной ваш ViewSet без изменений:
+    GET /merchant/?invid=…&sum=…&merchant_id=…        — верификация подписи (X-Signature)
     GET /merchant/, GET /merchant/{pk}/, GET /merchant/{pk}/contracts/
     """
 
     queryset = Merchant.objects.filter(is_active=True)
     serializer_class = MerchantSerializer
+
+    def list(self, request, *args, **kwargs):
+        invid = request.query_params.get("invid")
+        sum_ = request.query_params.get("sum")
+        merchant_id = request.query_params.get("merchant_id")
+        signature = request.headers.get("X-Signature")
+
+        # Если пришли все четыре — это попытка зайти в React-флоу
+        if all([invid, sum_, merchant_id, signature]):
+            merchant = get_object_or_404(Merchant, pk=merchant_id)
+            api_key = merchant.user_account.api_key
+
+            raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
+            calc = hashlib.sha256(raw.encode()).hexdigest()
+
+            if calc != signature:
+                return Response({"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Подпись верна → рендерим React-приложение
+            return main_view(request)
+
+        # Иначе — возвращаем JSON со списком мерчантов
+        return super().list(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):
@@ -92,8 +63,12 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
 
         try:
             # Запрашиваем контракты, связанные с мерчантом
-            contracts_qs = MerchantContracts.objects.filter(merchant=merchant).select_related(
-                "direction", "direction__give_away", "direction__give_away__bank"
+            contracts_qs = (
+                MerchantContracts.objects.filter(merchant=merchant)
+                .select_related("direction", "direction__give_away", "direction__give_away__bank")
+                .prefetch_related(
+                    "ways",  # подгружаем связи many-to-many
+                )
             )
         except Exception as e:
             # Логируем неожиданную ошибку при запросе к базе
@@ -132,7 +107,13 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         },
                         "contracts": [],
                     }
-
+                way_items = [
+                    {
+                        "code": w.code,  # Код способа перевода, "sbp", "card", "bank_account"
+                        "name": w.name,  # название, например "Система быстрых платежей(СБП)"
+                    }
+                    for w in c.ways.all()
+                ]
                 # Добавляем сам контракт в список
                 grouped[key]["contracts"].append(
                     {
@@ -142,6 +123,7 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
                         "max_amount": c.max_amount,
                         "sla": c.sla,
                         "lifetime_order": c.lifetime_order,
+                        "ways": way_items,
                     }
                 )
         except Exception as e:
@@ -177,12 +159,13 @@ class SubmitCreateOrderView(APIView):
         contract_id = data.get("contract_id")
         invid = data.get("invid")
         sum_ = data.get("sum")
+        way = data.get("way")
 
-        logger.info(f"Получен запрос на создание заказа с contract_id={contract_id}, invid={invid}, sum={sum_}")
+        logger.info(f"Получен запрос на создание заявки с contract_id={contract_id}, invid={invid}, sum={sum_} way={way}")
 
         # 1) Проверяем, что все поля есть
-        if not all([contract_id, invid, sum_]):
-            logger.warning("Отсутствуют обязательные поля contract_id, invid или sum")
+        if not all([contract_id, invid, sum_, way]):
+            logger.warning("Отсутствуют обязательные поля contract_id, invid, way или sum")
             return Response({"detail": "Отсутствуют обязательные поля contract_id, invid или sum"}, status=status.HTTP_400_BAD_REQUEST)
 
         # 2) Находим контракт и merchant
@@ -202,12 +185,7 @@ class SubmitCreateOrderView(APIView):
         logger.info(f"Сгенерирована подпись: {signature}")
 
         # 4) Формируем тело запроса к внутреннему API
-        internal_payload = {
-            "contract": contract_id,
-            "invid": invid,
-            "sum": sum_,
-            "signature": signature,
-        }
+        internal_payload = {"contract": contract_id, "invid": invid, "sum": sum_, "signature": signature, "way": way}
         logger.info(f"Формируем внутренний запрос с payload: {internal_payload}")
         # 5) Отправляем запрос во внутренний /api/order/
         internal_url = request.build_absolute_uri("/api/order/")
@@ -223,7 +201,7 @@ class SubmitCreateOrderView(APIView):
 
         if resp.status_code not in (200, 201):
             logger.error(f"Внутренний API вернул ошибку: {resp.status_code}")
-            return Response({"detail": "Ошибка при создании заказа", "errors": resp.json()}, status=status.HTTP_502_BAD_GATEWAY)
+            return Response({"detail": "Ошибка при создании заявки", "errors": resp.json()}, status=status.HTTP_502_BAD_GATEWAY)
 
         # 6) Возвращаем клиенту JSON с данными из внутреннего API
         try:
@@ -232,6 +210,6 @@ class SubmitCreateOrderView(APIView):
             logger.error(f"Ошибка парсинга JSON из ответа внутреннего API: {e}")
             return Response({"detail": "Ошибка обработки ответа внутреннего API"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        logger.info(f"Успешно создан заказ с данными: {resp_json}")
+        logger.info(f"Успешно создана заявка с данными: {resp_json}")
 
         return Response(resp_json, status=resp.status_code)
