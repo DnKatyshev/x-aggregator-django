@@ -68,6 +68,7 @@ services:
   
   bot:
     build: .
+    user: root
     command: python manage.py runbot
     env_file:
       - important/.env
@@ -114,6 +115,7 @@ services:
 
   bot-worker:
     build: .
+    user: root 
     command: >
       bash -c "python manage.py wait_for_db
       && python manage.py run_bot_worker"
