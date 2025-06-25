@@ -136,9 +136,9 @@ async def support_group_fallback(message, user=None, to_send=False):
 
 
 async def process_merchant_logic(message, order, amounts, merchant_user, invid):
-    if order.status != "canceled":
-        logger.info("status not cancelled")
-        return await message.reply(f"данный ордер имеет статус - {order.status}")
+    # if order.status != "canceled":
+    #     logger.info("status not cancelled")
+    #     return await message.reply(f"данный ордер имеет статус - {order.status}")
     amount = str(int(amounts[0])) if amounts else order.incoming_amount
     image_path = None
     file_instance = None
