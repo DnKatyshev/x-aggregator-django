@@ -306,14 +306,14 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            # calc = CalcCourse().get_all_fee(
-            #     obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
-            # )
-            obj.outgoing_amount = 22.2
-            obj.commission = 0.2
-            obj.commission_trader = 0.2
-            obj.commission_agent = 0.1
-            obj.commission_owner = 0.3
+            calc = CalcCourse().get_all_fee(
+                obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
+            )
+            obj.outgoing_amount = calc.get("outgoing")
+            obj.commission = calc.get("abs_fee")
+            obj.commission_trader = calc.get("trader_fee")
+            obj.commission_agent = calc.get("agent_fee")
+            obj.commission_owner = calc.get("owner_fee")
             obj.save()
         if "status" in form.changed_data:
             if old_status == Orders.Status.CANCELED and new_status == Orders.Status.COMPLETED:
