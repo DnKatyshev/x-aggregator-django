@@ -11,6 +11,7 @@ class XPayments:
     PAYMENT_METHOD_MAPPING = {
         "card": "any-bank",
         "sbp": "sbp",
+        "bank_account": "account-transfer",
     }
     def __init__(self, api_key=XPAYMENTS_API_KEY):
         self.id_xp = "512" if ENV_TYPE != "development" else "44"
@@ -73,40 +74,56 @@ class XPayments:
 
 class XPaymentsDataMap:
     STATUS_MAPPING = {
-        "confirmed": Orders.Status.COMPLETED,
+        "completed": Orders.Status.COMPLETED,
         "cancelled": Orders.Status.CANCELED,
         "pending": Orders.Status.PENDING,
         "dispute": Orders.Status.DISPUTE,
         # "error": "",
     }
+    PAYMENT_METHOD_MAPPING = {
+        "any-bank": "card",
+        "sbp": "sbp",
+        "account-transfer": "bank_account",
+    }
 
-    def __init__(self, raw: dict):
+    def __init__(self, raw: dict, new=True):
         self.raw = raw or {}
+        self.new = new
 
     def id(self) -> str:
-        return self.raw.get("invid", "").strip()
+        if self.new:
+            return self.raw.get("invid", "")
+        else:
+            return self.raw.get("InvId", "")
 
     def operation(self) -> str:
-        return self.raw.get("operation", "").strip()
+        return self.raw.get("operation", "")
 
     def payment_method(self) -> str:
-        if not self.raw.get("sbp") and not self.raw.get("account_transfer") and not self.raw.get("trans_gov"):
+        if self.new:
+            if not self.raw.get("sbp") and not self.raw.get("account_transfer") and not self.raw.get("trans_gov"):
+                return "card"
+            elif self.raw.get("sbp"):
+                return "sbp"
+            elif self.raw.get("account_transfer"):
+                return "bank_account"
+            elif self.raw.get("trans_gov"):
+                return ""
             return "card"
-        elif self.raw.get("sbp"):
-            return "sbp"
-        elif self.raw.get("account_transfer"):
-            return "bank_account"
-        elif self.raw.get("trans_gov"):
-            return ""
-        return "card"
+        else:
+            return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("PaymentMethod"), "")
 
     def status(self) -> str:
-        return self.STATUS_MAPPING.get(self.raw.get("status").strip(), "")
+        if self.new:
+            return self.STATUS_MAPPING.get(self.raw.get("status"), "")
+        else:
+            return self.STATUS_MAPPING.get(self.raw.get("Status"), "")
 
     def incoming_amount(self) -> float:
-        return self.raw.get(
-            "sum", 0.0
-        )  # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0) # Вариант если разрешаем изменение суммы платежкой
+        if self.new:
+            return self.raw.get("sum", 0.0)  # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0)
+        else:
+            return self.raw.get("OutSum", 0.0)  # FactSum
 
     def outgoing_amount(self) -> float:
         return 0.0
@@ -121,19 +138,19 @@ class XPaymentsDataMap:
 
     def requisite_card(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("number", "").strip()
+        return requisite.get("number", "")
 
     def requisite_phone(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("telefon", "").strip()
+        return requisite.get("telefon", "")
 
     def requisite_bank_account(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("account_number", "").strip()
+        return requisite.get("account_number", "")
 
     def requisite_fio(self) -> str:
         requisite = self.raw.get("card", {})
-        return requisite.get("fio", "").strip()
+        return requisite.get("fio", "")
 
     def status_url(self) -> str:
         return ""

@@ -187,9 +187,10 @@ class CryptopolyDataMap:
         "CROSS_BORDER": "",
     }
 
-    def __init__(self, raw: dict):
+    def __init__(self, raw: dict, new=True):
         self.raw = raw or {}
         self.raw = self.raw if self.raw.get("deals") else {}
+        self.new = new
 
     def id(self) -> str:
         return self.raw.get("internalId", "").strip()

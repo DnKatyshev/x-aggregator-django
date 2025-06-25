@@ -123,7 +123,7 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
         response.raise_for_status()
         logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}, ответ: {response.text}")
     except httpx.RequestError as e:
-        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}")
+        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}, ответ: {response.text}")
         return None
     else:
         return response.json()
@@ -157,8 +157,12 @@ async def query_trader_requisites(tasks):
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0, way_in=None) -> Orders:
     fake_order = Orders(
-        id=uuid.uuid4(), direction=m_contract.direction, merchant=m_contract.merchant, incoming_amount=incoming_amount,
-        og_amount=og_amount, country=m_contract.direction.give_away.bank.country
+        id=uuid.uuid4(),
+        direction=m_contract.direction,
+        merchant=m_contract.merchant,
+        incoming_amount=incoming_amount,
+        og_amount=og_amount,
+        country=m_contract.direction.give_away.bank.country,
     )
     tasks = []
     for r in ranges:

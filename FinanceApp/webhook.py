@@ -80,9 +80,11 @@ class PayupWebhookHandler(BaseWebhookHandler):
         status = self._status_mapping(data.get("status"))
         match status:
             case Orders.Status.COMPLETED:
-                order.completed()
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
             case Orders.Status.CANCELED:
-                order.canceled()
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"Payup: Order {order_id} updated to {status}"
@@ -123,20 +125,70 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
             return False, error or f"Order {order_id} not found"
         match status := self._status_mapping(deal.get("status")):
             case Orders.Status.COMPLETED:
-                order.completed()
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
                 if appeal:
                     appeal.status = Appeal.Status.APPROVED
                     appeal.save()
             case Orders.Status.CANCELED:
-                order.canceled()
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
             case Orders.Status.DISPUTE:
-                order.dispute()
+                if order.status != Orders.Status.DISPUTE:
+                    order.dispute()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"Cryptopoly: Order {order_id} updated to {status}"
 
 
+class GoldenPayWebhookHandler(BaseWebhookHandler):
+    LOOKUP_FIELD = "status"
+
+    def _status_mapping(self, status):
+        map = {
+            "verify": None,
+            "pending": Orders.Status.PENDING,
+            "confirmed": Orders.Status.COMPLETED,
+            "caceled": Orders.Status.CANCELED,
+            "dispute": Orders.Status.DISPUTE,
+        }
+        return map.get(status)
+
+    def verify(self, request, order: Orders):
+        return True
+
+    def process(self):
+        order_id = self.data.get("id")
+        if order_id is None:
+            return False, "Missing order ID"
+        order, error = self._get_order(order_id)
+        # appeal = Appeal.objects.filter(order=order).last()
+        if order is None:
+            return False, error or f"Order {order_id} not found"
+        appeal = order.appeals.last()
+        match status := self._status_mapping(self.data.get("status")):
+            case Orders.Status.COMPLETED:
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
+                if appeal:
+                    appeal.status = Appeal.Status.APPROVED
+                    appeal.save()
+            case Orders.Status.CANCELED:
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
+                if appeal:
+                    appeal.status = Appeal.Status.CANCELLED
+                    appeal.save()
+            case Orders.Status.DISPUTE:
+                if order.status != Orders.Status.DISPUTE:
+                    order.dispute()
+            case _:
+                return False, f"Invalid status: {status}"
+        return True, f"GoldenPay: Order {order_id} updated to {status}"
+
+
 WEBHOOK_HANDLERS = {
     "PayUp": PayupWebhookHandler,
     "Cryptopoly": CryptopolyWebhookHandler,
+    "GoldenPay": GoldenPayWebhookHandler,
 }

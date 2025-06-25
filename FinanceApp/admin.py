@@ -68,6 +68,7 @@ class OrdersAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "direction",
+        "way",
         "merchant",
         "trader",
         "incoming_sum",
@@ -75,7 +76,14 @@ class OrdersAdmin(admin.ModelAdmin):
         "status",
         "timestamps",
     )
-    list_filter = ("status", "stock_market", "merchant", "trader", "created_at")
+    list_filter = (
+        "status",
+        "stock_market",
+        "merchant",
+        "trader",
+        "created_at",
+        "way",
+    )
 
     def get_list_filter(self, request):
         group_names = set(request.user.groups.values_list("name", flat=True))
@@ -88,6 +96,7 @@ class OrdersAdmin(admin.ModelAdmin):
 
     search_fields = (
         "id",
+        "invid",
         "merchant__user_account__username",
         "trader__user_account__username",
     )
@@ -101,6 +110,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 "fields": (
                     "invid",
                     "direction",
+                    "way",
                     "merchant",
                     "trader",
                     "country",
@@ -154,6 +164,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "created_at",
                     "updated_at",
                     "status",
+                    "way",
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
@@ -165,7 +176,7 @@ class OrdersAdmin(admin.ModelAdmin):
             },
         ),
     )
-    merchant_list_display = ("id", "timestamps", "status", "requisite_str", "incoming_sum", "outgoing_merch")
+    merchant_list_display = ("id", "timestamps", "status", "way", "requisite_str", "incoming_sum", "outgoing_merch")
 
     trader_fieldsets = (
         (
@@ -175,6 +186,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "created_at",
                     "updated_at",
                     "status",
+                    "way",
                     "requisite",
                     "incoming_amount",
                     "outgoing_amount",
@@ -187,7 +199,7 @@ class OrdersAdmin(admin.ModelAdmin):
             },
         ),
     )
-    trader_list_display = ("id", "timestamps", "status", "requisite_str", "incoming_sum", "comm_trader")
+    trader_list_display = ("id", "timestamps", "status", "way", "requisite_str", "incoming_sum", "comm_trader")
 
     def timestamps(self, obj):
         return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
@@ -294,14 +306,14 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            calc = CalcCourse().get_all_fee(
-                obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
-            )
-            obj.outgoing_amount = calc.get("outgoing")
-            obj.commission = calc.get("abs_fee")
-            obj.commission_trader = calc.get("trader_fee")
-            obj.commission_agent = calc.get("agent_fee")
-            obj.commission_owner = calc.get("owner_fee")
+            # calc = CalcCourse().get_all_fee(
+            #     obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
+            # )
+            obj.outgoing_amount = 22.2
+            obj.commission = 0.2
+            obj.commission_trader = 0.2
+            obj.commission_agent = 0.1
+            obj.commission_owner = 0.3
             obj.save()
         if "status" in form.changed_data:
             if old_status == Orders.Status.CANCELED and new_status == Orders.Status.COMPLETED:
@@ -336,6 +348,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 "id",
                 "invid",
                 "direction__give_away",
+                "way",
                 "status",
                 "created_at",
                 "country",
@@ -363,6 +376,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 "id",
                 "invid",
                 "direction__give_away",
+                "way",
                 "status",
                 "created_at",
                 "country",
@@ -382,6 +396,7 @@ class OrdersAdmin(admin.ModelAdmin):
             return (
                 "id",
                 "direction__give_away",
+                "way",
                 "status",
                 "created_at",
                 "country",
@@ -401,6 +416,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 "id",
                 "invid",
                 "direction__give_away",
+                "way",
                 "status",
                 "created_at",
                 "country",
@@ -412,7 +428,19 @@ class OrdersAdmin(admin.ModelAdmin):
                 "commission_agent",
             )
         else:
-            return ("id", "invid", "direction__give_away", "status", "created_at", "country", "stock_market", "rate", "incoming_amount", "og_amount")
+            return (
+                "id",
+                "invid",
+                "direction__give_away",
+                "way",
+                "status",
+                "created_at",
+                "country",
+                "stock_market",
+                "rate",
+                "incoming_amount",
+                "og_amount",
+            )
 
     def _percent(self, commission, obj):
         try:

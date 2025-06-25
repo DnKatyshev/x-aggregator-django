@@ -40,10 +40,10 @@ class GoldenPay:
     def create(self):
         uri = "/api/merchant/deposit/"
         payload = {
-            "id": "dslkfahf122335sf2sdf923",
+            "id": "d3d5ahf122335sf2sdf923",
             "county": "RUS",
             "currency": "RUB",
-            "amount": 2001.00,
+            "amount": 2002.00,
             "webhook": "http://localhost:8000/",
             "method": "sbp",
             "mRate": 80.00,
@@ -58,7 +58,6 @@ class GoldenPay:
             "amount": order.incoming_amount,
             "method": self.PAYMENT_METHOD_MAPPING.get(way),  # sbp / card / worldwide
             "webhook": f"https://goatx.me/api/order/order_webhook/{str(order.id)}/",
-            "client_id": str(order.merchant.id),
         }
         return self._gen_header_and_payload(payload=payload)
 
@@ -102,10 +101,9 @@ class GoldenPayDataMap:
         "worldwide": "",
     }
 
-    def __init__(self, raw: dict):
+    def __init__(self, raw: dict, new=True):
         self.raw = raw or {}
-        if not self.raw:
-            raise ValueError("Реквезиты не получены")
+        self.new = new
 
     def id(self) -> str:
         return self.raw.get("id", "").strip()
@@ -120,7 +118,7 @@ class GoldenPayDataMap:
         return "card" if pattern.search(number) else "sbp"
 
     def status(self) -> str:
-        return self.STATUS_MAPPING.get("pending", "")
+        return self.STATUS_MAPPING.get("pending", "") if self.new else self.STATUS_MAPPING.get(self.raw.get("status", ""), "")
 
     def incoming_amount(self) -> float:
         return self.raw.get("amount", 0.0)
@@ -133,7 +131,7 @@ class GoldenPayDataMap:
 
     def bank(self) -> str:
         requisite = self.raw.get("requisite", {})
-        trader_bank = TraderBanks.objects.filter(trader__title="Sweets", code=requisite.get("bank")).first() if requisite.get("bank") else []
+        trader_bank = TraderBanks.objects.filter(trader__title="GoldenPay", code=requisite.get("bank")).first() if requisite.get("bank") else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 

@@ -1,18 +1,15 @@
-import json
 import logging
 from abc import ABC, abstractmethod
-from typing import Optional
 
 import httpx
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 from django.utils import timezone
-from django_celery_beat.models import PeriodicTask
 
 from AppealsApp.models import Appeal, File
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
+from TraderApp.integrations.goldenpay import GoldenPay
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +241,58 @@ class SweetsIntegrations(IntegrationService):
         return
 
 
+class GoldenPayIntegrations(IntegrationService):
+    """Handles integrations with Goldenpay payment service."""
+
+    def __init__(self, merchant):
+        super().__init__(merchant)
+        self.goldenpay_creds = GoldenPay()
+        self.base_url = "https://api.way2pay.su"
+
+    def create_appeal(self, appeal: Appeal, order) -> bool:
+        """Create an appeal for a disputed order."""
+        start = timezone.now()
+        appeal_request = self._create_appeal_request(appeal)
+        if appeal_request.status_code == 201:
+            self.logger.info("Goldenpay appeal successfully created", extra={"start_time": start})
+            return True
+        elif appeal_request.status_code == 200:
+            self.logger.info("Goldenpay deal already confirmed", extra={"start_time": start})
+            appeal.status = Appeal.Status.APPROVED
+            appeal.save()
+            return True
+        else:
+            self.logger.warning(
+                f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}", extra={"start_time": start}
+            )
+            return False
+
+    def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
+        """Prepare and send an appeal request to Goldenpay API."""
+        url = f"{self.base_url}/api/merchant/appeal/"
+        headers = {"Authorization": f"{self.goldenpay_creds.api_key}"}
+        data = self._prepare_data(appeal)
+        return httpx.post(url, headers=headers, data=data)
+
+    def _prepare_data(self, appeal: Appeal) -> dict:
+        return {
+            "id": str(appeal.order.id),
+            "file_link": self._get_file_link(appeal),
+            "amount": f"{float(appeal.sum)}",
+            "webhook": "",
+        }
+
+    def _get_file_link(self, appeal):
+        file = File.objects.filter(order=appeal.order).last()
+        if file is None:
+            return ""
+        return f"{settings.BASE_URL}{file.file.url}"
+
+    def cancel_appeal(self, appeal: Appeal):
+        return
+
+
 XPaymentsIntegration.register("x-payments")
 CryptopolyIntegrations.register("cryptopoly")
 SweetsIntegrations.register("sweetsfintech")
+GoldenPayIntegrations.register("way2pay")

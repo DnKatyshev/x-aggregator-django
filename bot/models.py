@@ -37,6 +37,8 @@ class MessageTemplate(models.Model):
     template_content = models.TextField()
     start_exp = models.CharField(max_length=255, blank=True, null=True)
     end_exp = models.CharField(max_length=255, blank=True, null=True)
+    start_status_exp = models.CharField(max_length=255, blank=True, null=True)
+    end_status_exp = models.CharField(max_length=255, blank=True, null=True)
 
     def __str__(self):
         return f"{self.template_name} ({self.group.chat_id})"

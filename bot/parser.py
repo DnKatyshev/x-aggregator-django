@@ -107,21 +107,24 @@ def find_amount(text):
     return amounts
 
 
-def get_invid(text: str, pattern):
-    if pattern.start_exp:
-        start = text.find(pattern.start_exp)
+def get_data(text: str, start_exp=None, end_exp=None):
+    if start_exp:
+        start = text.find(start_exp)
     else:
         start = 0
 
-    if pattern.end_exp:
-        end = text.find(pattern.end_exp, start)
+    if end_exp:
+        end = text.find(end_exp, start)
     else:
         end = None
 
     if end is not None:
-        invid = text[(start + len(pattern.start_exp)) : end].strip()
+        invid = text[(start + len(start_exp)) : end].strip()
     else:
-        invid = text[(start + len(pattern.start_exp)) :].strip()
+        invid = text[(start + len(start_exp)) :].strip()
+
+    if start_exp is None and end_exp is None:
+        invid = text.strip()
     return invid
 
 
@@ -140,50 +143,7 @@ async def support_group_fallback(message, user=None, to_send=False):
         )
 
 
-async def parse_message(message: types.Message):
-    message_text = message.text or message.caption or ""
-    if message_text.startswith("/status"):
-        args = message.text.split()
-        if len(args) < 2:
-            await message.answer("ℹ️ Используйте так: /status <order_id>")
-            return
-        invid = args[1].strip()
-        return await process_order_status(message, invid)
-
-    pattern = await recognize_pattern(message)
-    group = await get_group(message.chat.id)
-    if group == await get_admin_group():
-        return
-
-    provider = await sync_to_async(lambda: group.provider)()
-    if provider and provider.callback_appeal:
-        if "payup" in group.provider.callback_appeal:
-            cancel_appeal = await sync_to_async(payup.cancel_appeal)(message_text)
-            if cancel_appeal:
-                return await message.reply("мы обновили статус по данной заявке")
-
-    amounts = find_amount(message_text)
-    merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group else None
-    if pattern is None or group is None:
-        logger.info("pattern or amount or group couldnt be parsed")
-        logger.info(pattern, len(amounts), group)
-        if pattern:
-            return await support_group_fallback(message, merchant_user, True)
-        return await support_group_fallback(message)
-    try:
-        invid = get_invid(message_text, pattern)
-    except Exception:
-        logger.info("parsing problem")
-        return await support_group_fallback(message, merchant_user, True)
-
-    if invid is None:
-        logger.info("invid is none, so parsing is not success")
-        return await support_group_fallback(message, merchant_user, True)
-    order = await get_order(invid)
-    if order is None:
-        logger.info("no such order")
-        return await support_group_fallback(message, merchant_user, True)
-
+async def process_merchant_logic(message, order, amounts, merchant_user, invid):
     if order.status != "canceled":
         logger.info("status not cancelled")
         return await message.reply(f"данный ордер имеет статус - {order.status}")
@@ -243,6 +203,68 @@ async def parse_message(message: types.Message):
     except Exception as e:
         logger.info(f"error with appeal creation {e!s}")
         return await support_group_fallback(message, merchant_user, True)
+
+
+async def process_provider_logic(message, order, group, provider, pattern):
+    message_text = message.text or message.caption or ""
+    if provider and provider.callback_appeal:
+        if "payup" in group.provider.callback_appeal:
+            cancel_appeal = await sync_to_async(payup.cancel_appeal)(message_text)
+            if cancel_appeal:
+                return await message.reply("мы обновили статус по данной заявке")
+    status = get_data(message_text, pattern.start_status_exp, pattern.end_status_exp)
+    appeal = await sync_to_async(order.appeals.last)()
+    if appeal is None:
+        logger.info("trader processing is not possible, cause appeal is not found")
+        return
+    if "успех" in status:
+        appeal.status = Orders.Status.COMPLETED
+        await sync_to_async(appeal.save)()
+
+
+async def parse_message(message: types.Message):
+    message_text = message.text or message.caption or ""
+    if message_text.startswith("/status"):
+        args = message.text.split()
+        if len(args) < 2:
+            await message.answer("ℹ️ Используйте так: /status <order_id>")
+            return
+        invid = args[1].strip()
+        return await process_order_status(message, invid)
+
+    pattern = await recognize_pattern(message)
+    group = await get_group(message.chat.id)
+    if group == await get_admin_group():
+        return
+
+    provider = await sync_to_async(lambda: group.provider)()
+
+    amounts = find_amount(message_text)
+    merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group.merchant_id else None
+    if pattern is None or group is None:
+        logger.info("pattern or amount or group couldnt be parsed")
+        logger.info(pattern, len(amounts), group)
+        if pattern:
+            return await support_group_fallback(message, merchant_user, True)
+        return await support_group_fallback(message)
+    try:
+        logger.info(message_text, pattern.start_exp, pattern.end_exp)
+        invid = get_data(message_text, pattern.start_exp, pattern.end_exp)
+    except Exception:
+        logger.info("parsing problem")
+        return await support_group_fallback(message, merchant_user, True)
+
+    if invid is None:
+        logger.info("invid is none, so parsing is not success")
+        return await support_group_fallback(message, merchant_user, True)
+    order = await get_order(invid)
+    if order is None:
+        logger.info("no such order")
+        return await support_group_fallback(message, merchant_user, True)
+    if merchant_user:
+        await process_merchant_logic(message, order, amounts, merchant_user, invid)
+    if provider:
+        await process_provider_logic(message, order, group, provider, pattern)
 
 
 # proces status command

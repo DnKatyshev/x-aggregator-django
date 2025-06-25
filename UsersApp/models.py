@@ -105,6 +105,10 @@ class UserTwoFactorAuthData(models.Model):
     otp_secret = models.CharField(max_length=255)
     session_identifier = models.UUIDField(blank=True, null=True)
 
+    class Meta:
+        verbose_name = "Токен 2fa"
+        verbose_name_plural = "Токены 2fa"
+
     def generate_qr_code(self, name) -> str:
         totp = pyotp.TOTP(self.otp_secret)
         qr_uri = totp.provisioning_uri(name=name, issuer_name="XGOAT 2FA")
