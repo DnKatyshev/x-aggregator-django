@@ -235,7 +235,7 @@ class BasicCreateOrderView(APIView):
             "- invid (уникальный идентификатор заказа)\n"
             "- sum (сумма платежа)\n"
             "- signature (SHA256 подпись, hash('sha256', '{login}:{sum}:{invid}:{api_key}'))\n"
-            "- way (код и название способа перевода) — **обязательно**\n"
+            "- way (код и название способа перевода)\n"
             "    • По номеру карты — `card`\n"
             "    • Система быстрых платежей (СБП) — `sbp`\n"
             "    • На банковский счёт — `bank_account`\n"
@@ -248,7 +248,6 @@ class BasicCreateOrderView(APIView):
                 "invid",
                 "sum",
                 "signature",
-                "way",
             ],
             properties={
                 "contract": openapi.Schema(type=openapi.TYPE_STRING, description="ID контракта"),
@@ -258,7 +257,7 @@ class BasicCreateOrderView(APIView):
                 "way": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description=(
-                        "Код метода перевода (обязательно). Возможные значения:\n"
+                        "Код метода перевода. Возможные значения:\n"
                         "• По номеру карты — `card`\n"
                         "• Система быстрых платежей (СБП) — `sbp`\n"
                         "• На банковский счёт — `bank_account`"
@@ -284,7 +283,7 @@ class BasicCreateOrderView(APIView):
         data = request.data
 
         # Проверяем наличие необходимых полей
-        required_fields = ["contract", "invid", "sum", "signature", "way"]
+        required_fields = ["contract", "invid", "sum", "signature"]
         for field in required_fields:
             if field not in data:
                 return Response(
