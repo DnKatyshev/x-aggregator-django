@@ -40,22 +40,21 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
         merchant_id = request.query_params.get("merchant_id")
         signature = request.headers.get("X-Signature")
 
+        if not all([invid, sum_, merchant_id, signature]):
+            return render(request, "errors/missing_param.html", status=400)
+
         # Если пришли все четыре — это попытка зайти в React-флоу
-        if all([invid, sum_, merchant_id, signature]):
-            merchant = get_object_or_404(Merchant, pk=merchant_id)
-            api_key = merchant.user_account.api_key
+        merchant = get_object_or_404(Merchant, pk=merchant_id)
+        api_key = merchant.user_account.api_key
 
-            raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
-            calc = hashlib.sha256(raw.encode()).hexdigest()
+        raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
+        calc = hashlib.sha256(raw.encode()).hexdigest()
 
-            if calc != signature:
-                return Response({"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST)
+        if calc != signature:
+            return Response({"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Подпись верна → рендерим React-приложение
-            return main_view(request)
-
-        # Иначе — возвращаем JSON со списком мерчантов
-        return super().list(request, *args, **kwargs)
+        # Подпись верна → рендерим React-приложение
+        return main_view(request)
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):
