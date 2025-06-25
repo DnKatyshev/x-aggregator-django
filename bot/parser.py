@@ -15,7 +15,7 @@ from TraderApp.integrations.payup import PayUp
 from .models import MessageTemplate, TelegramGroup
 from .utils import detect_file_type
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger()
 
 payup = PayUp()
 
@@ -108,24 +108,16 @@ def find_amount(text):
 
 
 def get_data(text: str, start_exp=None, end_exp=None):
-    if start_exp:
-        start = text.find(start_exp)
-    else:
-        start = 0
-
-    if end_exp:
-        end = text.find(end_exp, start)
-    else:
-        end = None
-
-    if end is not None:
-        invid = text[(start + len(start_exp)) : end].strip()
-    else:
-        invid = text[(start + len(start_exp)) :].strip()
-
     if start_exp is None and end_exp is None:
-        invid = text.strip()
-    return invid
+        return text.strip()
+
+    start = text.find(start_exp) if start_exp else 0
+    if start_exp:
+        start += len(start_exp)
+
+    end = text.find(end_exp, start) if end_exp else None
+
+    return text[start:end].strip() if end is not None else text[start:].strip()
 
 
 async def support_group_fallback(message, user=None, to_send=False):
@@ -237,10 +229,9 @@ async def parse_message(message: types.Message):
     if group == await get_admin_group():
         return
 
-    provider = await sync_to_async(lambda: group.provider)()
-
     amounts = find_amount(message_text)
     merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group.merchant_id else None
+    provider = await sync_to_async(lambda: group.provider)()
     if pattern is None or group is None:
         logger.info("pattern or amount or group couldnt be parsed")
         logger.info(pattern, len(amounts), group)
@@ -250,14 +241,14 @@ async def parse_message(message: types.Message):
     try:
         logger.info(message_text, pattern.start_exp, pattern.end_exp)
         invid = get_data(message_text, pattern.start_exp, pattern.end_exp)
-    except Exception:
-        logger.info("parsing problem")
+    except Exception as e:
+        logger.info(f"parsing problem {e}")
         return await support_group_fallback(message, merchant_user, True)
-
     if invid is None:
         logger.info("invid is none, so parsing is not success")
         return await support_group_fallback(message, merchant_user, True)
     order = await get_order(invid)
+    logger.info(order.id, invid)
     if order is None:
         logger.info("no such order")
         return await support_group_fallback(message, merchant_user, True)
