@@ -180,6 +180,8 @@ SWEETS_API_KEY = os.getenv("SWEETS_API_KEY", None)
 
 GOLDENPAY_API_KEY = os.getenv("GOLDENPAY_API_KEY", None)
 
+PANDAPAY_API_KEY = os.getenv("PANDAPAY_API_KEY", None)
+PANDAPAY_SECRET = os.getenv("PANDAPAY_SECRET", None)
 
 STATIC_URL = "/static/"
 
