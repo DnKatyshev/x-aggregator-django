@@ -4,20 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('TraderApp', '0011_tradercontract_asset_tradercontract_ways'),
+        ("TraderApp", "0011_tradercontract_asset_tradercontract_ways"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='traderbanks',
-            name='code',
-            field=models.CharField(max_length=64, verbose_name='Код банка'),
+            model_name="traderbanks",
+            name="code",
+            field=models.CharField(max_length=64, verbose_name="Код банка"),
         ),
         migrations.AlterField(
-            model_name='traderbanks',
-            name='name',
-            field=models.CharField(blank=True, max_length=64, null=True, verbose_name='Название'),
+            model_name="traderbanks",
+            name="name",
+            field=models.CharField(blank=True, max_length=64, null=True, verbose_name="Название"),
         ),
     ]

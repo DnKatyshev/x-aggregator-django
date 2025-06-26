@@ -21,6 +21,7 @@ from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
+from UsersApp.models import UserAccounts
 
 
 class AppealInline(admin.TabularInline):
@@ -36,6 +37,12 @@ class AppealInline(admin.TabularInline):
             return qs.filter(user=request.user)
         return qs
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+                kwargs["queryset"] = kwargs.get("queryset", UserAccounts.objects.all()).filter(id=request.user.id)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 class BalanceOperationInline(admin.TabularInline):
     model = BalanceOperation
@@ -49,7 +56,7 @@ class BalanceOperationInline(admin.TabularInline):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(
-                type_in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT]
+                type__in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT]
             )
         elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
             return qs.filter(
@@ -169,7 +176,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "incoming_amount",
                     "outgoing_amount",
                     "merch_percent",
-                    "stock_market__name",
+                    "stock_market",
                     "rate",
                     "rev_rate",
                 )
@@ -192,7 +199,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "outgoing_amount",
                     "trader_percent",
                     "commission_trader",
-                    "stock_market__name",
+                    "stock_market",
                     "rate",
                     "rev_rate",
                 )
