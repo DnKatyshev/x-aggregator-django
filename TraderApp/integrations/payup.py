@@ -209,19 +209,19 @@ class PayupDataMap:
 
     def id(self) -> str:
         order = self.raw.get("order", {})
-        return order.get("id", "").strip()
+        return order.get("id", "")
 
     def operation(self) -> str:
-        return self.STATUS_MAPPING.get(self.raw.get("order_type", "").strip(), "")
+        return self.STATUS_MAPPING.get(self.raw.get("order_type", ""), "")
 
     def payment_method(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
-        return self.PAYMENT_METHOD_MAPPING.get(requisite.get("payment_method").strip(), "")
+        return self.PAYMENT_METHOD_MAPPING.get(requisite.get("payment_method"), "")
 
     def status(self) -> str:
         order = self.raw.get("order", {})
-        return self.STATUS_MAPPING.get(order.get("status").strip(), "")
+        return self.STATUS_MAPPING.get(order.get("status"), "")
 
     def incoming_amount(self) -> float:
         order = self.raw.get("order", {})
@@ -249,12 +249,12 @@ class PayupDataMap:
     def requisite_card(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
-        return requisite.get("value", "").strip() if self.payment_method() == "card" else ""
+        return requisite.get("value", "") if self.payment_method() == "card" else ""
 
     def requisite_phone(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
-        return requisite.get("value", "").strip() if self.payment_method() == "sbp" else ""
+        return requisite.get("value", "") if self.payment_method() == "sbp" else ""
 
     def requisite_bank_account(self) -> str:
         return ""
@@ -262,11 +262,11 @@ class PayupDataMap:
     def requisite_fio(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
-        return requisite.get("holder", "").strip()
+        return requisite.get("holder", "")
 
     def status_url(self) -> str:
         order = self.raw.get("order", {})
-        return order.get("webhook_url", "").strip()
+        return order.get("webhook_url", "")
 
     def clean(self) -> dict:
         return {

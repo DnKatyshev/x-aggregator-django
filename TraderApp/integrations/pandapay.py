@@ -869,7 +869,7 @@ class PandaPayDataMap:
         self.new = new
 
     def id(self) -> str:
-        return self.raw.get("merchant_order_id", "").strip()
+        return self.raw.get("merchant_order_id", "")
 
     def operation(self) -> str:
         return self.OPERATION_TYPE.get(self.raw.get("type", "payin"), "")
@@ -899,18 +899,18 @@ class PandaPayDataMap:
 
     def requisite_card(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
-        return requisite_data.get("requisites", "").strip() if self.payment_method() == "card" else ""
+        return requisite_data.get("requisites", "") if self.payment_method() == "card" else ""
 
     def requisite_phone(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
-        return requisite_data.get("requisites", "").strip() if self.payment_method() == "sbp" else ""
+        return requisite_data.get("requisites", "") if self.payment_method() == "sbp" else ""
 
     def requisite_bank_account(self) -> str:
         return ""
 
     def requisite_fio(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
-        return requisite_data.get("owner_full_name", "").strip()
+        return requisite_data.get("owner_full_name", "")
 
     def status_url(self) -> str:
         return f"https://api.pandapay24.com/orders/{self.raw.get("uuid", "")}"

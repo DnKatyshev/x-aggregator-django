@@ -193,11 +193,11 @@ class CryptopolyDataMap:
         self.new = new
 
     def id(self) -> str:
-        return self.raw.get("internalId", "").strip()
+        return self.raw.get("internalId", "")
 
     def operation(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
-        return self.STATUS_MAPPING.get(deals.get("type", "").strip(), "")
+        return self.STATUS_MAPPING.get(deals.get("type", ""), "")
 
     def payment_method(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
@@ -229,12 +229,12 @@ class CryptopolyDataMap:
     def requisite_card(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
-        return requisites.get("requisites", "").strip() if self.payment_method() == "card" else ""
+        return requisites.get("requisites", "") if self.payment_method() == "card" else ""
 
     def requisite_phone(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
-        return requisites.get("requisites", "").strip() if self.payment_method() == "sbp" else ""
+        return requisites.get("requisites", "") if self.payment_method() == "sbp" else ""
 
     def requisite_bank_account(self) -> str:
         return ""
@@ -242,10 +242,10 @@ class CryptopolyDataMap:
     def requisite_fio(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
-        return requisites.get("holder", "").strip()
+        return requisites.get("holder", "")
 
     def status_url(self) -> str:
-        return self.raw.get("invoiceUrl", "").strip()
+        return self.raw.get("invoiceUrl", "")
 
     def clean(self) -> dict:
         return {
