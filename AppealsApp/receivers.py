@@ -17,16 +17,7 @@ xcreads = XPayments()
 
 
 @receiver(post_save, sender=Appeal)
-def appeal_status_handler(sender, instance, created, **kwargs):
-    if created and instance.order.status != Orders.Status.DISPUTE:
-        instance.order.dispute()
-    elif not created and instance.status == Appeal.Status.PENDING:
-        instance.order.dispute()
-    elif instance.status == Appeal.Status.APPROVED:
-        instance.order.completed()
-    elif instance.status == Appeal.Status.CANCELLED:
-        instance.order.canceled()
-    logger.info("Calling send_appeal_status_changed_message for appeal %s", instance.id)
+def send_appeal_status_handler(sender, instance, created, **kwargs):
     send_appeal_status_changed_message.delay(instance.id)
 
 
