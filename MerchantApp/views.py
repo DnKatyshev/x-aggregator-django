@@ -58,6 +58,9 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):
+        """
+        Возвращает доступные направления с контрактами и подпись для фронтенда (если invid передан)
+        """
         merchant = get_object_or_404(Merchant, pk=pk)
 
         try:
@@ -77,6 +80,16 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
         # Если контрактов нет — возвращаем понятное сообщение
         if not contracts_qs.exists():
             return Response({"detail": "Контракты для данного мерчанта не найдены."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Опциональная подпись
+        invid = request.query_params.get('invid')
+        signature = None
+        if invid:
+            login = merchant.user_account.username
+            api_key = merchant.user_account.api_key
+            raw_sig = f"{login}:{invid}:{api_key}"
+            signature = hashlib.sha256(raw_sig.encode()).hexdigest()
+
         grouped = OrderedDict()
         try:
             for c in contracts_qs:
@@ -133,9 +146,14 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
         # Если после фильтрации не осталось ни одного направления (например, все без give_away), возвращаем 404
         if not grouped:
             return Response({"detail": "Нет доступных направлений с банками для данного мерчанта."}, status=status.HTTP_404_NOT_FOUND)
+        response_data = {
+            "directions": list(grouped.values())
+        }
+        # Возвращаем сгруппированные данные. Добавляем подпись, может быть None
+        response_data['signature'] = signature
+        return Response(response_data, status=status.HTTP_200_OK)
 
-        # Возвращаем сгруппированные данные
-        return Response({"directions": list(grouped.values())}, status=status.HTTP_200_OK)
+
 
 
 class SubmitCreateOrderView(APIView):
