@@ -15,6 +15,7 @@ from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.goldenpay import GoldenPay
+from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
@@ -282,6 +283,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return Sweets().create_order(order, way)
         case "GoldenPay":
             return GoldenPay().create_order(order, way)
+        case "PandaPay":
+            return PandaPay().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
