@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from django.core.exceptions import ValidationError
@@ -17,6 +18,8 @@ class Trader(models.Model):
     )
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     is_active = models.BooleanField(default=True, verbose_name="Активен?")
+    stopped = models.BooleanField(default=False, verbose_name="Остановлен?", help_text="Остановлен до пополнения баланса")
+    balance_limit = models.FloatField(default=-5000.00, verbose_name="Лимит баланса платежки/провайдера в USDT")
 
     balance = models.FloatField(default=0.00, verbose_name="Баланс платежки/провайдера в USDT")
     frozen_balance = models.FloatField(default=0.00, verbose_name="Замороженный баланс платежки/провайдера")
@@ -37,6 +40,18 @@ class Trader(models.Model):
 
     def __str__(self):
         return f"{self.title}"
+
+    def balance_control(self):
+        if self.balance <= self.balance_limit and not self.stopped:
+            self.stopped = True
+            self.save()
+            logging.warning(f"Платежка {self.title} остановлена по причине нехватки средств")
+        elif self.balance > self.balance_limit and self.stopped:
+            self.stopped = False
+            self.save()
+            logging.warning(f"Платежка {self.title} снаята с паузы средств достаточно")
+        else:
+            pass
 
 
 class TraderDetails(models.Model):

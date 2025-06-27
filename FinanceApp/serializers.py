@@ -334,6 +334,7 @@ class BasicOrdersSerializer(serializers.Serializer):
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
                 contract__trader__is_active=True,
+                contract__trader__stopped=False,
                 contract__ways__in=ways_qs,
             )
             .distinct()
@@ -347,6 +348,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         order.pending()
         order_deadlines(order)
         run_check_status(order)
+        order.trader.balance_control()
         txn_logger.info(
             f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},

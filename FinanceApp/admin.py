@@ -115,6 +115,7 @@ class OrdersAdmin(admin.ModelAdmin):
             "Основная информация",
             {
                 "fields": (
+                    "id",
                     "invid",
                     "direction",
                     "way",
@@ -152,7 +153,6 @@ class OrdersAdmin(admin.ModelAdmin):
             "Системные данные",
             {
                 "fields": (
-                    "id",
                     "created_at",
                     "updated_at",
                     "merchant_deadline",
@@ -167,6 +167,7 @@ class OrdersAdmin(admin.ModelAdmin):
             None,
             {
                 "fields": (
+                    "id",
                     "invid",
                     "created_at",
                     "updated_at",
@@ -190,6 +191,7 @@ class OrdersAdmin(admin.ModelAdmin):
             None,
             {
                 "fields": (
+                    "id",
                     "created_at",
                     "updated_at",
                     "status",
