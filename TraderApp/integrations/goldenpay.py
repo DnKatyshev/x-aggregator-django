@@ -106,7 +106,7 @@ class GoldenPayDataMap:
         self.new = new
 
     def id(self) -> str:
-        return self.raw.get("id", "").strip()
+        return self.raw.get("id", "")
 
     def operation(self) -> str:
         return ""
@@ -137,18 +137,18 @@ class GoldenPayDataMap:
 
     def requisite_card(self) -> str:
         requisite = self.raw.get("requisite", {})
-        return requisite.get("number", "").strip() if self.payment_method() == "card" else ""
+        return requisite.get("number", "") if self.payment_method() == "card" else ""
 
     def requisite_phone(self) -> str:
         requisite = self.raw.get("requisite", {})
-        return requisite.get("number", "").strip() if self.payment_method() == "sbp" else ""
+        return requisite.get("number", "") if self.payment_method() == "sbp" else ""
 
     def requisite_bank_account(self) -> str:
         return ""
 
     def requisite_fio(self) -> str:
         requisite = self.raw.get("requisite", {})
-        return requisite.get("holder_name", "").strip()
+        return requisite.get("holder_name", "")
 
     def status_url(self) -> str:
         return ""
