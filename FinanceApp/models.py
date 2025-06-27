@@ -225,6 +225,7 @@ class Deposit(models.Model):
             case "insurance":
                 self.trader.state_balance += self.amount
         self.trader.save()
+        self.trader.balance_control()
 
 
 class Withdraw(models.Model):

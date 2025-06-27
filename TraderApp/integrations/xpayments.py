@@ -7,8 +7,6 @@ from config.settings import ENV_TYPE, XPAYMENTS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
-print(f"XPayments integration initialized in {ENV_TYPE} environment.")
-
 
 class XPayments:
     PAYMENT_METHOD_MAPPING = {
@@ -21,7 +19,6 @@ class XPayments:
         self.id_xp = "512" if ENV_TYPE != "development" else "44"
         self.login = "GOATX" if ENV_TYPE != "development" else "Goat"
         self.api_key = api_key
-        print(self.login)
 
     def create_order(self, order: Orders, way: str) -> dict:
         data = {

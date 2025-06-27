@@ -14,7 +14,7 @@ class TraderAdmin(admin.ModelAdmin):
         "user_account",
         "formatted_balance",
         "formatted_frozen_balance",
-        "formatted_reward",
+        "stopped",
         "is_active",
         "created_at",
         "updated_at",
@@ -28,7 +28,7 @@ class TraderAdmin(admin.ModelAdmin):
         (
             "Баланс платежки",
             {
-                "fields": (("balance", "frozen_balance", "state_balance", "reward"),),
+                "fields": (("balance", "frozen_balance", "state_balance", "balance_limit"),),
                 "classes": ("collapse",),
             },
         ),
@@ -60,12 +60,6 @@ class TraderAdmin(admin.ModelAdmin):
 
     formatted_frozen_balance.short_description = "Замороженный баланс"
     formatted_frozen_balance.admin_order_field = "frozen_balance"
-
-    def formatted_reward(self, obj):
-        return f"{obj.reward:,.2f} USDT"
-
-    formatted_reward.short_description = "Вознаграждение"
-    formatted_reward.admin_order_field = "reward"
 
 
 class TraderContractRangeInline(admin.TabularInline):

@@ -8,6 +8,6 @@ urlpatterns = [
     path("receive-status/", ReceiveOrderStatus.as_view(), name="receive_order_status"),
     path("", csrf_exempt(BasicCreateOrderView.as_view()), name="create_order"),
     path("<uuid:pk>/upload_screenshot/", OrderUploadScreenshotView.as_view(), name="upload-screenshot"),
-    path("check/", CheckOrderView.as_view(), name="receive_order_status"),
+    path("check/", CheckOrderView.as_view(), name="order_status"),
     path("order_webhook/<str:order_id>/", OrderWebhook.as_view(), name="order_webhook"),
 ]
