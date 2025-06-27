@@ -9,6 +9,8 @@ from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
+from django.utils import timezone
+from django_celery_beat.models import PeriodicTask
 
 
 def upload_path(instance, filename, folder=None):
@@ -183,8 +185,17 @@ class Orders(models.Model):
             self.trader.balance -= self.outgoing_amount + self.commission
         self.status = self.Status.DISPUTE
         self.save()
+        self.revoke_status_checker()
         self.trader.frozen_balance += self.outgoing_amount + self.commission
         self.trader.save()
+
+    def revoke_status_checker(self):
+        periodic_task = PeriodicTask.objects.filter(name=f"check_order_status_{self.id!s}").first()
+        if periodic_task is None:
+            return
+        periodic_task.enabled = False
+        periodic_task.expires = timezone.now()
+        periodic_task.save()
 
     def save(self, *args, **kwargs):
         with transaction.atomic():

@@ -8,6 +8,7 @@ from celery import shared_task
 from django.utils import timezone
 from django_celery_beat.models import IntervalSchedule, PeriodicTask
 
+from AppealsApp.models import Appeal
 from FinanceApp.models import Orders
 from TraderApp.integrations import ORDER_DATA, REQUEST_DATA
 from utils.tron_service import check_wallet_deposit
@@ -189,14 +190,24 @@ def check_status(self, order_id, url: str) -> None:
     trader_handler = ORDER_DATA.get(order.trader.title)
     trader_data = trader_handler(data)
     if trader_data.status() == Orders.Status.COMPLETED:
-        order.completed()
+        if order.appeals.filter(status=Appeal.Status.PENDING).exists():
+            appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
+            appeal.status = Appeal.Status.APPROVED
+            appeal.save()
+        else:
+            order.completed()
         pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
         pt.enabled = False
         pt.expires = timezone.now()
         pt.save()
         logger.info(f"Order {order_id} завершен статус ({trader_data.status()}). Отключаю таск.")
     elif trader_data.status() == Orders.Status.CANCELED:
-        order.canceled()
+        if order.appeals.filter(status=Appeal.Status.PENDING).exists():
+            appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
+            appeal.status = Appeal.Status.CANCELLED
+            appeal.save()
+        else:
+            order.canceled()
         pt = PeriodicTask.objects.get(name=f"check_order_status_{order_id}")
         pt.enabled = False
         pt.expires = timezone.now()

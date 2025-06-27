@@ -300,52 +300,75 @@ class PandaPayIntegrations(IntegrationService):
 
     def __init__(self, merchant):
         super().__init__(merchant)
-        self.goldenpay_creds = GoldenPay()
+        self.pandapay_creds = PandaPay()
         self.base_url = "https://api.pandapay24.com"
 
     def create_appeal(self, appeal: Appeal, order) -> bool:
         """Create an appeal for a disputed order."""
         start = timezone.now()
-        appeal_request = self._create_appeal_request(appeal)
-        if appeal_request.status_code == 201:
-            self.logger.info("Pandapay appeal successfully created", extra={"start_time": start})
-            return True
-        elif appeal_request.status_code == 200:
-            self.logger.info("Pandapay deal already confirmed", extra={"start_time": start})
-            appeal.status = Appeal.Status.APPROVED
-            appeal.save()
-            return True
-        else:
-            self.logger.warning(
-                f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}", extra={"start_time": start}
-            )
-            return False
+        if order.appeals.count() == 1:
+            create_appeal_request = self._create_appeal_request(appeal)
+            if create_appeal_request.status_code == 201:
+                self.logger.info("Pandapay appeal successfully created", extra={"start_time": start})
+                appeal.service_id = create_appeal_request.json()["uuid"]
+                appeal.save()
+                return True
+            else:
+                self.logger.warning(
+                    f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}",
+                    extra={"start_time": start},
+                )
+                return False
+        elif order.appeals.count() > 1:
+            last_appeal = order.appeals.all().order_by("-created_at")[1]
+            if last_appeal is None:
+                return
+
+            reopen_appeal_request = self._reopen_appeal_request(appeal, str(last_appeal.id))
+            if reopen_appeal_request.status_code == 200:
+                self.logger.info("Pandapay appeal successfully reopened", extra={"start_time": start})
+                return True
+            else:
+                self.logger.warning(
+                    f"Something went wrong while creating appeal: {reopen_appeal_request.status_code} - {reopen_appeal_request.content}",
+                    extra={"start_time": start},
+                )
+                return False
 
     def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
         """Prepare and send an appeal request to Pandapay API."""
-        url = f"{self.base_url}/api/merchant/appeal/"
-        headers = {"Authorization": f"{self.goldenpay_creds.api_key}"}
-        data = self._prepare_data(appeal)
-        return httpx.post(url, headers=headers, data=data)
+        url = f"{self.base_url}/disputes"
+        headers, files = self.pandapay_creds._gen_header_and_payload(self._prepare_create_files(appeal), "multipart/form-data")
+        return httpx.post(url, headers=headers, files=files)
 
-    def _prepare_data(self, appeal: Appeal) -> dict:
-        """
-        evidence (formData, необязательный): Файлы доказательств (макс. 5
-        файлов, макс. 10МБ общий размер) - тип: file
-        """
+    def _reopen_appeal_request(self, appeal: Appeal, appeal_uuid) -> httpx.Response:
+        url = f"{self.base_url}/disputes/{appeal_uuid}/reopen"
+        headers, files = self.pandapay_creds._gen_header_and_payload(self._prepare_reopen_files(appeal), "multipart/form-data")
+        return httpx.post(url, headers=headers, files=files)
 
+    def _prepare_reopen_files(self, appeal: Appeal) -> dict:
+        return {"evidence": self._get_evidence(appeal)}
+
+    def _prepare_create_files(self, appeal: Appeal) -> dict:
         return {
             "order_id": self._get_order_id(appeal),
             "reason": self._get_reason(appeal),
             "amount": {float(appeal.sum)},
-            "webhook": "",
+            "evidence": self._get_evidence(appeal),
         }
 
-    def _get_file_link(self, appeal):
-        file = File.objects.filter(order=appeal.order).last()
-        if file is None:
-            return ""
-        return f"{settings.BASE_URL}{file.file.url}"
+    def _get_evidence(self, appeal):
+        appeal_files = File.objects.filter(order=appeal.order).order_by("-created_datetime")[:5]
+        files = []
+        for appeal_file in appeal_files:
+            if appeal_file.file:
+                try:
+                    file_handle = open(appeal_file.file.path, "rb")
+                    files.append((appeal_file.file.name, file_handle))
+                except Exception:
+                    pass
+
+        return files
 
     def _get_order_id(self, appeal):
         periodic_task = PeriodicTask.objects.filter(name=f"check_order_status_{appeal.order.id}").first()
@@ -357,12 +380,13 @@ class PandaPayIntegrations(IntegrationService):
 
     def _get_reason(self, appeal):
         if appeal.sum != appeal.order.sum:
-            return 'amount_mismatch'
+            return "amount_mismatch"
         else:
-            return 'payment_made' 
+            return "payment_made"
 
     def cancel_appeal(self, appeal: Appeal):
         return
+
 
 XPaymentsIntegration.register("x-payments")
 CryptopolyIntegrations.register("cryptopoly")
