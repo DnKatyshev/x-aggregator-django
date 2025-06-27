@@ -2,7 +2,7 @@ import logging
 import os
 import re
 import tempfile
-
+import uuid
 from aiogram import Bot, types
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -60,7 +60,7 @@ def create_appeal(order, amount, merchant_user, file_instance):
         sum=amount,
         user=merchant_user,
     )
-    appeal.files.set([file_instance.code]) if file_instance else None
+    appeal.files.set([file_instance]) if file_instance else None
     return appeal
 
 
@@ -143,6 +143,7 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
     image_path = None
     file_instance = None
     temp_file = None
+    original_name = None
     if message.photo:
         # Handle photo
         photo = message.photo[-1]
@@ -150,6 +151,7 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         image_path = temp_file.name
+        original_name = f"{photo.file_id}.jpg"
     elif message.video:
         # Handle video
         video = message.video
@@ -157,6 +159,7 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         video_path = temp_file.name
+        original_name = video.file_name if video.file_name else f"{video.file_id}.mp4"
     elif message.document:
         # Handle document (e.g., PDF)
         document = message.document
@@ -164,19 +167,21 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         document_path = temp_file.name
+        original_name = document.file_name
 
     if temp_file:
 
         @sync_to_async
-        def save_file(file_path, file_type):
+        def save_file(file_path, file_type, original_name=None):
+            filename = original_name or f"{uuid.uuid4().hex}.{file_type}"
             with open(file_path, "rb") as f:
-                django_file = DjangoFile(f, name=os.path.basename(file_path))
+                django_file = DjangoFile(f, name=filename)
                 file_instance = File(file=django_file, type=file_type, side=File.Side.MERCHANT, user=merchant_user, order=order)
                 file_instance.save()
             return file_instance
 
-        file_type = detect_file_type(temp_file.name)
-        file_instance = await save_file(temp_file.name, file_type)
+        file_type = detect_file_type(original_name)
+        file_instance = await save_file(temp_file.name, file_type, original_name)
         temp_file.close()
         os.unlink(temp_file.name)
     if await existing_appeal_check(order):
