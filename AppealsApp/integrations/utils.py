@@ -8,5 +8,5 @@ def get_service_name(callback_url):
     if "way2pay" in callback_url:
         return "way2pay"
     if "pandapay24" in callback_url:
-        return "pandapayAppealsApp/integrations/services.py"
+        return "pandapay"
     return ""
