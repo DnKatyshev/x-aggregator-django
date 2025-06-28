@@ -2,6 +2,7 @@ import React from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
+import ToggleThemeButton from './ToggleThemeButton' 
 
 export function Navbar({ isDark, toggleTheme }) {
   const { i18n } = useTranslation();
@@ -12,10 +13,7 @@ export function Navbar({ isDark, toggleTheme }) {
           <h1 className="text-xl font-semibold">GOATX</h1>
         </div>
         <div className="flex items-center space-x-4">
-          {/* Theme toggle */}
-          <Button variant="ghost" onClick={toggleTheme} aria-label="Toggle Theme">
-            {isDark ? <Sun /> : <Moon />}
-          </Button>
+          {/* <ToggleThemeButton /> */}
           <div className="flex justify-end items-center p-4 space-x-3">
             <button
               onClick={() => i18n.changeLanguage('ru')}

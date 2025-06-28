@@ -8,9 +8,10 @@ import {
   Button,
 } from '@/components/ui';
 import { Navbar } from '@/components/Navbar';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { setTheme, getInitialTheme } from '../themeUtils';
+import ToggleThemeButton from '../components/ToggleThemeButton'
 
 function getCookie(name) {
   let cookieValue = null;
@@ -28,12 +29,16 @@ function getCookie(name) {
 }
 
 export default function PaymentFlowPage() {
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(getInitialTheme());
   const [orderId, setOrderId] = useState(null);
   const [contracts, setContracts] = useState([]);
   const [methodsError, setMethodsError] = useState(null);
   const [paymentParams, setPaymentParams] = useState(null);
 
+  useEffect(() => {
+    setTheme(isDark);
+  }, [isDark]);
+  
   const [step, setStep] = useState(() => {
     const saved = sessionStorage.getItem('paymentStep');
     return saved ? Number(saved) : 1;
@@ -45,6 +50,7 @@ export default function PaymentFlowPage() {
     const stored = sessionStorage.getItem('orderData');
     return stored ? JSON.parse(stored) : { orderId: null, requisites: null };
   });
+
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -65,9 +71,19 @@ export default function PaymentFlowPage() {
     }
   }, [location.search]);
 
-  useEffect(() => sessionStorage.setItem('paymentStep', step), [step]);
-  useEffect(() => selectedMethod && sessionStorage.setItem('paymentMethod', selectedMethod), [selectedMethod]);
-  useEffect(() => sessionStorage.setItem('orderData', JSON.stringify(orderData)), [orderData]);
+  useEffect(() => {
+    sessionStorage.setItem('paymentStep', step);
+  }, [step]);
+  
+  useEffect(() => {
+    if (selectedMethod) {
+      sessionStorage.setItem('paymentMethod', selectedMethod);
+    }
+  }, [selectedMethod]);
+  
+  useEffect(() => {
+    sessionStorage.setItem('orderData', JSON.stringify(orderData));
+  }, [orderData]);
 
   // Re-fetch contracts on refresh when coming to step 2
   useEffect(() => {
@@ -85,8 +101,6 @@ export default function PaymentFlowPage() {
       return () => { active = false; };
     }
   }, [paymentParams, selectedMethod]);
-
-  const theme = createTheme({ palette: { mode: isDark ? 'dark' : 'light' } });
 
   if (!paymentParams) return <p className="text-center mt-4">{t('loading')}</p>;
 
@@ -131,7 +145,7 @@ export default function PaymentFlowPage() {
     },
     {
       title: t('step3_title'),
-      content: <ScreenshotUpload orderId={orderId} onNext={() => goToStep(4)} />,
+      content: <ScreenshotUpload orderId={orderData?.orderId} onNext={() => goToStep(4)} />,
     },
     {
       title: t('step4_title'),
@@ -140,8 +154,7 @@ export default function PaymentFlowPage() {
   ];
 
   return (
-    <ThemeProvider theme={theme}>
-      <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen flex flex-col bg-white dark:bg-gray-900 text-black dark:text-white">
         <Navbar isDark={isDark} toggleTheme={() => setIsDark(!isDark)} />
         <div className="flex-1 flex items-center justify-center p-4">
           <Card className="w-full max-w-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 shadow-lg">
@@ -164,6 +177,7 @@ export default function PaymentFlowPage() {
                 </Button>
                 <Button
                   onClick={() => goToStep(step + 1)}
+                  className="bg-blue-600 text-white hover:bg-blue-700"
                   disabled={step === 1 && !!methodsError}
                 >
                   {t('button_next')}
@@ -173,7 +187,6 @@ export default function PaymentFlowPage() {
           </Card>
         </div>
       </div>
-    </ThemeProvider>
   );
 }  
 function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContracts, paymentParams, onError }) {
@@ -200,13 +213,13 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         params.set('signature', sig);
         window.history.replaceState(null, '', `?${params.toString()}`);
         // Собираем уникальные способы оплаты
-        const codes = Array.from(
-          new Set(
-            json.directions.flatMap(d =>
-              d.contracts.flatMap(c => c.ways.map(w => w.code))
-            )
+        const allWays = json.directions.flatMap(d =>
+          d.contracts.flatMap(c =>
+            // ensure c.ways is always an array
+            (Array.isArray(c.ways) ? c.ways : [c.ways]).map(w => w.code)
           )
         );
+        const codes = Array.from(new Set(allWays));
         const mapped = codes.map(code => ({ id: code, label: t(`payment.${code}_button`) }));
         setMethods(mapped);
         onError(null);
@@ -254,43 +267,55 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
 
   // Создание заказа
   useEffect(() => {
-    if (selectedMethod && !orderData.requisites) {
-    setOrderId(null);
     let active = true;
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch('/merchant/submit-order/', {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken'),
-          },
-          body: JSON.stringify({
-            contract_id: contractId,
-            invid: paymentParams.invid,
-            sum: paymentParams.sum,
-            way: selectedMethod,
-          }),
-        });
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.detail || t('error_order_creation'));
+  
+    if (selectedMethod && !orderData.requisites) {
+      setOrderId(null);
+      (async () => {
+        setLoading(true);
+        setError(null);
+        try {
+          const res = await fetch('/merchant/submit-order/', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify({
+              contract_id: contractId,
+              invid: paymentParams.invid,
+              sum: paymentParams.sum,
+              way: selectedMethod,
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || t('error_order_creation'));
+          }
+          const data = await res.json();
+          if (active) {
+            setOrderData({ orderId: data.id, requisites: data.requisite });
+            setOrderId(data.id);
+          }
+        } catch (e) {
+          if (active) setError(e.message);
+        } finally {
+          if (active) setLoading(false);
         }
-        const data = await res.json();
-        console.log("[CardForm] order response:", data);
-        setOrderData({ orderId: data.id, requisites: data.requisite });
-
-      } catch (e) {
-        active && setError(e.message);
-      } finally {
-        active && setLoading(false);
-      }
-    })();
-    return () => { active = false; };
-  }}, [selectedMethod]);
+      })();
+    }
+  
+    return () => {
+      active = false;
+    };
+  }, [selectedMethod, paymentParams, contractId]);  
+  
+  useEffect(() => {
+    if (orderData?.orderId && !orderId) {
+      setOrderId(orderData.orderId);
+    }
+  }, [orderData, orderId]);
 
   // Polling статуса каждые 10 сек
   useEffect(() => {
@@ -338,7 +363,7 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
     const s = String(sec % 60).padStart(2, '0');
     return `${m}:${s}`;
   };
-
+  
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">
