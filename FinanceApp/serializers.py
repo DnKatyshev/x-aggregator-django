@@ -15,6 +15,7 @@ from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.goldenpay import GoldenPay
+from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
@@ -282,6 +283,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return Sweets().create_order(order, way)
         case "GoldenPay":
             return GoldenPay().create_order(order, way)
+        case "PandaPay":
+            return PandaPay().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
@@ -331,6 +334,7 @@ class BasicOrdersSerializer(serializers.Serializer):
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
                 contract__trader__is_active=True,
+                contract__trader__stopped=False,
                 contract__ways__in=ways_qs,
             )
             .distinct()
@@ -344,6 +348,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         order.pending()
         order_deadlines(order)
         run_check_status(order)
+        order.trader.balance_control()
         txn_logger.info(
             f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},

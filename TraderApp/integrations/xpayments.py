@@ -6,18 +6,19 @@ from AppealsApp.models import Appeal, File
 from config.settings import ENV_TYPE, XPAYMENTS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
-print(f"XPayments integration initialized in {ENV_TYPE} environment.")
+
+
 class XPayments:
     PAYMENT_METHOD_MAPPING = {
         "card": "any-bank",
         "sbp": "sbp",
         "bank_account": "account-transfer",
     }
+
     def __init__(self, api_key=XPAYMENTS_API_KEY):
         self.id_xp = "512" if ENV_TYPE != "development" else "44"
         self.login = "GOATX" if ENV_TYPE != "development" else "Goat"
         self.api_key = api_key
-        print(self.login)
 
     def create_order(self, order: Orders, way: str) -> dict:
         data = {
@@ -25,7 +26,7 @@ class XPayments:
             "merchant": self.id_xp,
             "invid": str(order.id),
             "sum": int(order.incoming_amount),
-            "bank": self.PAYMENT_METHOD_MAPPING.get(way), # order.direction.give_away.bank.code,
+            "bank": self.PAYMENT_METHOD_MAPPING.get(way),  # order.direction.give_away.bank.code,
             "signature": self._signature(f"{self.login}:{int(order.incoming_amount)}:{order.id}:{self.api_key}"),
             "operation": "Пополнение",
         }

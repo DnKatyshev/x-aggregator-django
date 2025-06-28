@@ -175,7 +175,7 @@ curl -X 'POST' \
 #### Формула Сигнатуры
 
 ```python
-hash('sha256', '{login}:{invid}:{api_key}')
+hash('sha256', f'{login}:{invid}:{api_key}')
 ```
 
 #### Пример запроса
@@ -256,9 +256,61 @@ curl -X 'GET' \
         "code": "RUS"
       }
     }
-  },
+  }
 ]
 ```
+
+В рамках интеграции с нашим платежным флоу последовательность действий такова:
+
+
+
+1. Клиент (браузер мерчанта) отправляет **GET-запрос на `/merchant/`** с параметрами `invid`, `sum`, `merchant_id` и заголовком `X-Signature`.
+2. Формат строки для signature (без пробелов): sum:invid:api_key:merchant_id
+3. Если подпись верна — рендерится страница оплаты. Если нет — возвращается ошибка.
+
+   
+
+**2\. Методы Интеграции**
+
+### GET /merchant/
+
+Проверяет корректность подписи от мерчанта и при успехе возвращает React-страницу для оплаты. Используется для верификации на клиентской стороне и запуска фронтового платежного флоу.
+
+**Query-параметры**
+
+| Параметр | Тип | Обязательный | Описание | Пример |
+| --- | --- | --- | --- | --- |
+| invid | string | Да | Уникальный идентификатор заказа | "test" |
+| sum | string | Да | Сумма платежа | "1310.00" |
+| merchant_id | string | Да | UUID мерчанта | "12b41a9b-6b40-439e-aebe-5405ce7dc38e" |
+
+**Заголовок**
+
+| Заголовок | Тип | Обязательный | Описание | Пример |
+| --- | --- | --- | --- | --- |
+| X-Signature | string | Да | SHA256 подпись запроса | "ff4bc9cbc5c4518a198d224d236614b900d45611d1cc47d8fc5142c26c418245" |
+
+**Формула подписи**
+
+```python
+hash('sha256', f'{sum}:{invid}:{api_key}:{merchant_id}')
+```
+
+* `sum`, `invid`, `merchant_id` берутся из query-параметров
+* `api_key` — секрет мерчанта на стороне сервера
+
+  
+
+**Пример запроса через терминал:**
+
+```bash
+curl -v -G "http://localhost:8000/merchant/" \
+ --data-urlencode "invid=test" \
+ --data-urlencode "sum=1310.00" \
+ --data-urlencode "merchant_id=12b41a9b-6b40-439e-aebe-5405ce7dc38e" \ 
+ -H "X-Signature: ff4bc9cbc5c4518a198d224d236614b900d45611d1cc47d8fc5142c26c418245"
+```
+
 
 ## `POST /api/appeals/`
 
@@ -309,7 +361,7 @@ curl -X 'POST' \
   "created_datetime": "2025-05-09T14:31:16.384Z",
   "modified_datetime": "2025-05-09T14:31:16.384Z",
   "expiration_datetime": "2025-05-09T14:31:16.384Z",
-  "is_repeat_payment": true,
+  "is_repeat_payment": true
 }
 ```
 

@@ -14,6 +14,7 @@ from FinanceApp.models import Orders
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
+from UsersApp.models import UserAccounts
 
 from .fitlers import MerchantFilter, TraderFilter
 
@@ -39,6 +40,12 @@ class FileAdmin(admin.ModelAdmin):
             elif request.user.groups.filter(name="Мерчант"):
                 obj.side = "merchant"
         super().save_model(request, obj, form, change)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+                kwargs["queryset"] = kwargs.get("queryset", UserAccounts.objects.all()).filter(id=request.user.id)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -275,5 +282,11 @@ class AppealsAdmin(admin.ModelAdmin):
             "pending": "⏳",
         }
         return emoji_map.get(obj.status, obj.status)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+                kwargs["queryset"] = kwargs.get("queryset", UserAccounts.objects.all()).filter(id=request.user.id)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     status_with_emoji.short_description = "Статус"

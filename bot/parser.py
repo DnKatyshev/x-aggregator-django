@@ -2,7 +2,7 @@ import logging
 import os
 import re
 import tempfile
-
+import uuid
 from aiogram import Bot, types
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -15,7 +15,7 @@ from TraderApp.integrations.payup import PayUp
 from .models import MessageTemplate, TelegramGroup
 from .utils import detect_file_type
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger()
 
 payup = PayUp()
 
@@ -60,7 +60,7 @@ def create_appeal(order, amount, merchant_user, file_instance):
         sum=amount,
         user=merchant_user,
     )
-    appeal.files.set([file_instance.code]) if file_instance else None
+    appeal.files.set([file_instance]) if file_instance else None
     return appeal
 
 
@@ -108,24 +108,16 @@ def find_amount(text):
 
 
 def get_data(text: str, start_exp=None, end_exp=None):
-    if start_exp:
-        start = text.find(start_exp)
-    else:
-        start = 0
-
-    if end_exp:
-        end = text.find(end_exp, start)
-    else:
-        end = None
-
-    if end is not None:
-        invid = text[(start + len(start_exp)) : end].strip()
-    else:
-        invid = text[(start + len(start_exp)) :].strip()
-
     if start_exp is None and end_exp is None:
-        invid = text.strip()
-    return invid
+        return text.strip()
+
+    start = text.find(start_exp) if start_exp else 0
+    if start_exp:
+        start += len(start_exp)
+
+    end = text.find(end_exp, start) if end_exp else None
+
+    return text[start:end].strip() if end is not None else text[start:].strip()
 
 
 async def support_group_fallback(message, user=None, to_send=False):
@@ -144,13 +136,14 @@ async def support_group_fallback(message, user=None, to_send=False):
 
 
 async def process_merchant_logic(message, order, amounts, merchant_user, invid):
-    if order.status != "canceled":
-        logger.info("status not cancelled")
-        return await message.reply(f"данный ордер имеет статус - {order.status}")
+    # if order.status != "canceled":
+    #     logger.info("status not cancelled")
+    #     return await message.reply(f"данный ордер имеет статус - {order.status}")
     amount = str(int(amounts[0])) if amounts else order.incoming_amount
     image_path = None
     file_instance = None
     temp_file = None
+    original_name = None
     if message.photo:
         # Handle photo
         photo = message.photo[-1]
@@ -158,6 +151,7 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         image_path = temp_file.name
+        original_name = f"{photo.file_id}.jpg"
     elif message.video:
         # Handle video
         video = message.video
@@ -165,6 +159,7 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         video_path = temp_file.name
+        original_name = video.file_name if video.file_name else f"{video.file_id}.mp4"
     elif message.document:
         # Handle document (e.g., PDF)
         document = message.document
@@ -172,19 +167,21 @@ async def process_merchant_logic(message, order, amounts, merchant_user, invid):
         temp_file = tempfile.NamedTemporaryFile(delete=False)
         await bot.download_file(file.file_path, destination=temp_file.name)
         document_path = temp_file.name
+        original_name = document.file_name
 
     if temp_file:
 
         @sync_to_async
-        def save_file(file_path, file_type):
+        def save_file(file_path, file_type, original_name=None):
+            filename = original_name or f"{uuid.uuid4().hex}.{file_type}"
             with open(file_path, "rb") as f:
-                django_file = DjangoFile(f, name=os.path.basename(file_path))
+                django_file = DjangoFile(f, name=filename)
                 file_instance = File(file=django_file, type=file_type, side=File.Side.MERCHANT, user=merchant_user, order=order)
                 file_instance.save()
             return file_instance
 
-        file_type = detect_file_type(temp_file.name)
-        file_instance = await save_file(temp_file.name, file_type)
+        file_type = detect_file_type(original_name)
+        file_instance = await save_file(temp_file.name, file_type, original_name)
         temp_file.close()
         os.unlink(temp_file.name)
     if await existing_appeal_check(order):
@@ -237,10 +234,9 @@ async def parse_message(message: types.Message):
     if group == await get_admin_group():
         return
 
-    provider = await sync_to_async(lambda: group.provider)()
-
     amounts = find_amount(message_text)
     merchant_user = await sync_to_async(lambda: group.merchant.user_account)() if group.merchant_id else None
+    provider = await sync_to_async(lambda: group.provider)()
     if pattern is None or group is None:
         logger.info("pattern or amount or group couldnt be parsed")
         logger.info(pattern, len(amounts), group)
@@ -250,10 +246,9 @@ async def parse_message(message: types.Message):
     try:
         logger.info(message_text, pattern.start_exp, pattern.end_exp)
         invid = get_data(message_text, pattern.start_exp, pattern.end_exp)
-    except Exception:
-        logger.info("parsing problem")
+    except Exception as e:
+        logger.info(f"parsing problem {e}")
         return await support_group_fallback(message, merchant_user, True)
-
     if invid is None:
         logger.info("invid is none, so parsing is not success")
         return await support_group_fallback(message, merchant_user, True)

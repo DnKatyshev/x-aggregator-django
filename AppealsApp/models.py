@@ -7,7 +7,11 @@ from django.db import models
 from django.utils import timezone
 
 from FinanceApp.models import Orders
+
+import logging
 from UsersApp.models import UserAccounts
+
+logger = logging.getLogger(__name__)
 
 
 class File(models.Model):
@@ -80,7 +84,26 @@ class Appeal(models.Model):
     def __str__(self):
         return f"Апелляция #{self.id} - Заявка {self.order.id} ({self.status})"
 
+    def handle_status_change(self, is_new, old_status=None):
+        if is_new and self.order.status != Orders.Status.DISPUTE:
+            self.order.dispute()
+        elif not is_new and self.status == Appeal.Status.PENDING and old_status != Appeal.Status.PENDING:
+            self.order.dispute()
+        elif self.status == Appeal.Status.APPROVED:
+            self.order.completed()
+        elif self.status == Appeal.Status.CANCELLED:
+            self.order.canceled()
+
+        logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
+
     def save(self, *args, **kwargs):
+        if self.pk and Appeal.objects.filter(pk=self.pk).exists():
+            old_status = Appeal.objects.get(pk=self.pk).status
+            is_new = False
+        else:
+            old_status = None
+            is_new = True
+
         if not self.pk:
             if self.status == Appeal.Status.PENDING:
                 if Appeal.objects.filter(order=self.order, status=Appeal.Status.PENDING).exists():
@@ -90,3 +113,5 @@ class Appeal(models.Model):
             expire_time = order.merchant.contracts.filter(direction=order.direction).first().lifetime_order
             self.expiration_datetime = timezone.now() + timedelta(minutes=expire_time)
         super().save(*args, **kwargs)
+
+        self.handle_status_change(is_new, old_status)

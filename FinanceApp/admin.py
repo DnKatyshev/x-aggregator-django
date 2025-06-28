@@ -21,6 +21,7 @@ from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
+from UsersApp.models import UserAccounts
 
 
 class AppealInline(admin.TabularInline):
@@ -36,6 +37,12 @@ class AppealInline(admin.TabularInline):
             return qs.filter(user=request.user)
         return qs
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
+                kwargs["queryset"] = kwargs.get("queryset", UserAccounts.objects.all()).filter(id=request.user.id)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 class BalanceOperationInline(admin.TabularInline):
     model = BalanceOperation
@@ -49,7 +56,7 @@ class BalanceOperationInline(admin.TabularInline):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name="Мерчант").exists():
             return qs.filter(
-                type_in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT]
+                type__in=[BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW, BalanceOperation.Type.BALANCE_FREEZE, BalanceOperation.Type.MERCHANT_DEPOSIT]
             )
         elif request.user.groups.filter(name="Трейдер (Платформа)").exists():
             return qs.filter(
@@ -108,6 +115,7 @@ class OrdersAdmin(admin.ModelAdmin):
             "Основная информация",
             {
                 "fields": (
+                    "id",
                     "invid",
                     "direction",
                     "way",
@@ -145,7 +153,6 @@ class OrdersAdmin(admin.ModelAdmin):
             "Системные данные",
             {
                 "fields": (
-                    "id",
                     "created_at",
                     "updated_at",
                     "merchant_deadline",
@@ -160,6 +167,7 @@ class OrdersAdmin(admin.ModelAdmin):
             None,
             {
                 "fields": (
+                    "id",
                     "invid",
                     "created_at",
                     "updated_at",
@@ -169,7 +177,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "incoming_amount",
                     "outgoing_amount",
                     "merch_percent",
-                    "stock_market__name",
+                    "stock_market",
                     "rate",
                     "rev_rate",
                 )
@@ -183,6 +191,7 @@ class OrdersAdmin(admin.ModelAdmin):
             None,
             {
                 "fields": (
+                    "id",
                     "created_at",
                     "updated_at",
                     "status",
@@ -192,7 +201,7 @@ class OrdersAdmin(admin.ModelAdmin):
                     "outgoing_amount",
                     "trader_percent",
                     "commission_trader",
-                    "stock_market__name",
+                    "stock_market",
                     "rate",
                     "rev_rate",
                 )
@@ -306,14 +315,14 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
-            # calc = CalcCourse().get_all_fee(
-            #     obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
-            # )
-            obj.outgoing_amount = 22.2
-            obj.commission = 0.2
-            obj.commission_trader = 0.2
-            obj.commission_agent = 0.1
-            obj.commission_owner = 0.3
+            calc = CalcCourse().get_all_fee(
+                obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
+            )
+            obj.outgoing_amount = calc.get("outgoing")
+            obj.commission = calc.get("abs_fee")
+            obj.commission_trader = calc.get("trader_fee")
+            obj.commission_agent = calc.get("agent_fee")
+            obj.commission_owner = calc.get("owner_fee")
             obj.save()
         if "status" in form.changed_data:
             if old_status == Orders.Status.CANCELED and new_status == Orders.Status.COMPLETED:

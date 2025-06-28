@@ -1,5 +1,6 @@
 from TraderApp.integrations.cryptopoly import CryptopolyDataMap
 from TraderApp.integrations.goldenpay import GoldenPayDataMap
+from TraderApp.integrations.pandapay import PandaPayDataMap, PandaPay
 from TraderApp.integrations.payup import PayupDataMap
 from TraderApp.integrations.sweets import SweetsDataMap
 from TraderApp.integrations.xpayments import XPayments, XPaymentsDataMap
@@ -10,10 +11,12 @@ ORDER_DATA = {
     "Cryptopoly": CryptopolyDataMap,
     "Sweets": SweetsDataMap,
     "GoldenPay": GoldenPayDataMap,
+    "PandaPay": PandaPayDataMap,
 }
 
 REQUEST_DATA = {
     "XPayments": XPayments,
+    "PandaPay": PandaPay,
     # "PayUp": PayupDataMap,
     # "Cryptopoly": CryptopolyDataMap,
     # "Sweets": SweetsDataMap,

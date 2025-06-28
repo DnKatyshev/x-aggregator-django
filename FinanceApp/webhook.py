@@ -135,7 +135,8 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
                     order.canceled()
             case Orders.Status.DISPUTE:
                 if order.status != Orders.Status.DISPUTE:
-                    order.dispute()
+                    pass
+                    # order.dispute()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"Cryptopoly: Order {order_id} updated to {status}"
@@ -181,7 +182,8 @@ class GoldenPayWebhookHandler(BaseWebhookHandler):
                     appeal.save()
             case Orders.Status.DISPUTE:
                 if order.status != Orders.Status.DISPUTE:
-                    order.dispute()
+                    pass
+                    # order.dispute()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"GoldenPay: Order {order_id} updated to {status}"
