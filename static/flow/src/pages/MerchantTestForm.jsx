@@ -40,7 +40,7 @@ export default function MerchantTestForm() {
           'Content-Type': 'application/json',
           'X-CSRFToken': getCookie('csrftoken'),
         },
-        body: JSON.stringify({ invid, sum, merchant_id: merchantId, signature }),
+        body: JSON.stringify({ invid, sum, merchant_id: merchantId, signature, timestamp }),
       });
       
       if (!res.ok) {

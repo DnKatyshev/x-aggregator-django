@@ -3,14 +3,14 @@ import uuid
 from functools import partial
 
 from django.db import models, transaction
+from django.utils import timezone
+from django_celery_beat.models import PeriodicTask
 
 from MainApp.models import Countries, Directions, StockMarkets, Way
 from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
-from django.utils import timezone
-from django_celery_beat.models import PeriodicTask
 
 
 def upload_path(instance, filename, folder=None):

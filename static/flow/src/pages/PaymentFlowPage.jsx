@@ -33,12 +33,10 @@ export default function PaymentFlowPage() {
   const [orderId, setOrderId] = useState(null);
   const [contracts, setContracts] = useState([]);
   const [methodsError, setMethodsError] = useState(null);
-  const [paymentParams, setPaymentParams] = useState(null);
-
-  useEffect(() => {
-    setTheme(isDark);
-  }, [isDark]);
-  
+  const [paymentParams, setPaymentParams] = useState(() => {
+    const saved = sessionStorage.getItem('paymentParams');
+    return saved ? JSON.parse(saved) : null;
+  });
   const [step, setStep] = useState(() => {
     const saved = sessionStorage.getItem('paymentStep');
     return saved ? Number(saved) : 1;
@@ -55,22 +53,23 @@ export default function PaymentFlowPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  // Извлекаем URL-параметры: invid, sum, merchant_id, signature и step
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const invid = params.get('invid');
-    const sum = params.get('sum');
-    const merchant_id = params.get('merchant_id');
-    if (invid && sum && merchant_id) {
-      setPaymentParams({ invid, sum, merchant_id, signature: null });
-  
-      // убираем step и signature из строки запроса
-      params.delete('step');
-      params.delete('signature');
-      window.history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
-    }
-  }, [location.search]);
+    setTheme(isDark);
+  }, [isDark]);
 
+  useEffect(() => {
+    if (!location.search) return;
+    const params = new URLSearchParams(location.search);
+    const allParams = {};
+    for (const [key, value] of params.entries()) {
+      allParams[key] = value;
+    }
+    setPaymentParams(allParams);
+    sessionStorage.setItem('paymentParams', JSON.stringify(allParams));
+    navigate(location.pathname, { replace: true });
+  }, [location.search, location.pathname, navigate]);
+
+  
   useEffect(() => {
     sessionStorage.setItem('paymentStep', step);
   }, [step]);

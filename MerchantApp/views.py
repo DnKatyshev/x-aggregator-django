@@ -1,6 +1,7 @@
 # MerchantApp/views.py
 import hashlib
 import logging
+import time
 from collections import OrderedDict
 
 import requests
@@ -35,26 +36,34 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = MerchantSerializer
 
     def list(self, request, *args, **kwargs):
-        invid = request.query_params.get("invid")
-        sum_ = request.query_params.get("sum")
-        merchant_id = request.query_params.get("merchant_id")
-        signature = request.headers.get("X-Signature")
+        invid      = request.query_params.get("invid")
+        sum_       = request.query_params.get("sum")
+        merchant_id= request.query_params.get("merchant_id")
+        signature  = request.query_params.get("signature")
+        timestamp  = request.query_params.get("timestamp")
 
-        if not all([invid, sum_, merchant_id, signature]):
+        if not all([invid, sum_, merchant_id, signature, timestamp]):
             return render(request, "errors/missing_param.html", status=400)
 
-        # Если пришли все четыре — это попытка зайти в React-флоу
         merchant = get_object_or_404(Merchant, pk=merchant_id)
         api_key = merchant.user_account.api_key
 
-        raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
+        # Проверяем временной допуск
+        current_time = int(time.time() * 1000)
+        ts = int(timestamp)
+        time_threshold = 1000  # milliseconds
+        if abs(current_time - ts) > time_threshold:
+            return Response({"detail": "Подпись просрочена"}, status=400)
+
+        # Пересчитываем подпись
+        raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
         calc = hashlib.sha256(raw.encode()).hexdigest()
 
         if calc != signature:
-            return Response({"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "Неверная подпись"}, status=400)
 
-        # Подпись верна → рендерим React-приложение
         return main_view(request)
+
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):
