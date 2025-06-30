@@ -8,9 +8,10 @@ import {
   Button,
 } from '@/components/ui';
 import { Navbar } from '@/components/Navbar';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { setTheme, getInitialTheme } from '../themeUtils';
+import ToggleThemeButton from '../components/ToggleThemeButton'
 
 function getCookie(name) {
   let cookieValue = null;
@@ -18,7 +19,6 @@ function getCookie(name) {
     const cookies = document.cookie.split(';');
     for (let i = 0; i < cookies.length; i++) {
       const cookie = cookies[i].trim();
-      // Проверяем, начинается ли cookie с нужного имени
       if (cookie.substring(0, name.length + 1) === (name + '=')) {
         cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
         break;
@@ -29,47 +29,89 @@ function getCookie(name) {
 }
 
 export default function PaymentFlowPage() {
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(getInitialTheme());
   const [orderId, setOrderId] = useState(null);
-  const [selectedMethod, setSelectedMethod] = useState(null);
   const [contracts, setContracts] = useState([]);
   const [methodsError, setMethodsError] = useState(null);
+  const [paymentParams, setPaymentParams] = useState(null);
+
+  useEffect(() => {
+    setTheme(isDark);
+  }, [isDark]);
+  
+  const [step, setStep] = useState(() => {
+    const saved = sessionStorage.getItem('paymentStep');
+    return saved ? Number(saved) : 1;
+  });
+  const [selectedMethod, setSelectedMethod] = useState(() => {
+    return sessionStorage.getItem('paymentMethod') || null;
+  });
+  const [orderData, setOrderData] = useState(() => {
+    const stored = sessionStorage.getItem('orderData');
+    return stored ? JSON.parse(stored) : { orderId: null, requisites: null };
+  });
 
   const location = useLocation();
-  const [paymentParams, setPaymentParams] = useState(null);
+  const navigate = useNavigate();
   const { t } = useTranslation();
 
+  // Извлекаем URL-параметры: invid, sum, merchant_id, signature и step
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const invid = params.get('invid');
-    const sum   = params.get('sum');
+    const sum = params.get('sum');
     const merchant_id = params.get('merchant_id');
     if (invid && sum && merchant_id) {
-      setPaymentParams({ invid, sum, merchant_id });
+      setPaymentParams({ invid, sum, merchant_id, signature: null });
+  
+      // убираем step и signature из строки запроса
+      params.delete('step');
+      params.delete('signature');
+      window.history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
     }
   }, [location.search]);
 
   useEffect(() => {
-    const saved = localStorage.getItem('theme');
-    setIsDark(saved === 'dark');
-  }, []);
-
+    sessionStorage.setItem('paymentStep', step);
+  }, [step]);
+  
   useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) root.classList.add('dark');
-    else root.classList.remove('dark');
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
-  }, [isDark]);
+    if (selectedMethod) {
+      sessionStorage.setItem('paymentMethod', selectedMethod);
+    }
+  }, [selectedMethod]);
+  
+  useEffect(() => {
+    sessionStorage.setItem('orderData', JSON.stringify(orderData));
+  }, [orderData]);
 
-  const theme = createTheme({ palette: { mode: isDark ? 'dark' : 'light' } });
+  // Re-fetch contracts on refresh when coming to step 2
+  useEffect(() => {
+    if (paymentParams && selectedMethod && contracts.length === 0) {
+      let active = true;
+      (async () => {
+        const res = await fetch(
+          `/merchant/${paymentParams.merchant_id}/contracts/?invid=${paymentParams.invid}`
+        );
+        if (res.ok && active) {
+          const json = await res.json();
+          setContracts(json.directions || []);
+        }
+      })();
+      return () => { active = false; };
+    }
+  }, [paymentParams, selectedMethod]);
 
-  const [step, setStep] = useState(1);
+  if (!paymentParams) return <p className="text-center mt-4">{t('loading')}</p>;
+
+  const goToStep = n => setStep(n);
+
   const steps = [
     {
       title: t('step1_title'),
       content: (
         <PaymentMethods
-          onNext={() => setStep(2)}
+          onNext={() => goToStep(2)}
           selectedMethod={selectedMethod}
           setSelectedMethod={setSelectedMethod}
           setContracts={setContracts}
@@ -79,51 +121,65 @@ export default function PaymentFlowPage() {
       ),
     },
     {
-      title: // если выбрали SBP, показываем «Система Быстрых Платежей (СБП)»
-      selectedMethod === 'sbp'
-             ? t('payment.sbp_full_name')
-           : t('step2_title'),
+      title: selectedMethod === 'sbp'
+        ? t('payment.sbp_full_name')
+        : t('step2_title'),
       content: (
         <CardForm
-          onPaid={() => setStep(3)}
+          onPaid={() => goToStep(3)}
           selectedMethod={selectedMethod}
           contracts={contracts}
+          orderId={orderId}
           setOrderId={setOrderId}
           paymentParams={paymentParams}
+          orderData={orderData}
+          setOrderData={setOrderData}
+          contractId={
+            contracts
+              .flatMap(d => d.contracts)
+              .find(c => c.ways.some(w => w.code === selectedMethod))
+              ?.contract_id
+          }
         />
       ),
     },
     {
       title: t('step3_title'),
-      content: (
-        <ScreenshotUpload
-          orderId={orderId}
-          onNext={() => setStep(4)}
-        />
-      ),
+      content: <ScreenshotUpload orderId={orderData?.orderId} onNext={() => goToStep(4)} />,
     },
     {
       title: t('step4_title'),
-      content: <Confirmation paymentParams={paymentParams} />, 
+      content: <Confirmation paymentParams={paymentParams} />,
     },
   ];
 
   return (
-    <ThemeProvider theme={theme}>
-      <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white flex flex-col">
+    <div className="min-h-screen flex flex-col bg-white dark:bg-gray-900 text-black dark:text-white">
         <Navbar isDark={isDark} toggleTheme={() => setIsDark(!isDark)} />
         <div className="flex-1 flex items-center justify-center p-4">
-          <Card className="w-full max-w-xl bg-white dark:bg-gray-800 text-black dark:text-white">
+          <Card className="w-full max-w-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 shadow-lg">
             <CardHeader>
-              <CardTitle className="text-2xl">{steps[step - 1].title}</CardTitle>
+              <CardTitle className="text-2xl text-gray-800 dark:text-gray-100">
+                {steps[step - 1].title}
+              </CardTitle>
             </CardHeader>
-            <CardContent className="mt-4">{steps[step - 1].content}</CardContent>
+            <CardContent className="text-gray-700 dark:text-gray-200">
+              {steps[step - 1].content}
+            </CardContent>
             {step < 3 && (
               <CardFooter className="flex justify-between pt-4">
-                <Button variant="outline" onClick={() => setStep(step - 1)} disabled={step === 1}>
+                <Button
+                  variant="outline"
+                  onClick={() => goToStep(step - 1)}
+                  disabled={step === 1}
+                >
                   {t('button_back')}
                 </Button>
-                <Button onClick={() => setStep(step + 1)} disabled={step === 1 && !!methodsError}>
+                <Button
+                  onClick={() => goToStep(step + 1)}
+                  className="bg-blue-600 text-white hover:bg-blue-700"
+                  disabled={step === 1 && !!methodsError}
+                >
                   {t('button_next')}
                 </Button>
               </CardFooter>
@@ -131,82 +187,54 @@ export default function PaymentFlowPage() {
           </Card>
         </div>
       </div>
-    </ThemeProvider>
   );
-}
-
+}  
 function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContracts, paymentParams, onError }) {
+  const { t } = useTranslation();
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { t } = useTranslation();
+  const { search } = useLocation();
 
   useEffect(() => {
     if (!paymentParams) return;
-    let isMounted = true;
-
-    async function fetchContracts() {
+    let active = true;
+    (async () => {
       try {
-        const { merchant_id } = paymentParams;
-        const res = await fetch(`/merchant/${merchant_id}/contracts/`);
-        if (!res.ok) throw new Error(`Error ${res.status}`);
+        // Получаем контракты и подпись
+        const res = await fetch(`/merchant/${paymentParams.merchant_id}/contracts/?invid=${paymentParams.invid}`);
+        if (!res.ok) throw new Error(`Ошибка ${res.status}`);
         const json = await res.json();
-        if (!isMounted) return;
-    
-        // Сохраняем полные данные
+        if (!active) return;
         setContracts(json.directions || []);
-    
-        // Извлекаем все ways как объекты {code, name}
-        const allWayObjs = json.directions.flatMap(dir =>
-          dir.contracts.flatMap(c => c.ways || [])
+        // Сохраняем подпись в paymentParams через URL
+        const sig = json.signature;
+        const params = new URLSearchParams(search);
+        params.set('signature', sig);
+        window.history.replaceState(null, '', `?${params.toString()}`);
+        // Собираем уникальные способы оплаты
+        const allWays = json.directions.flatMap(d =>
+          d.contracts.flatMap(c =>
+            // ensure c.ways is always an array
+            (Array.isArray(c.ways) ? c.ways : [c.ways]).map(w => w.code)
+          )
         );
-        console.log('💡 All way objects:', allWayObjs);
-    
-        if (!allWayObjs.length) {
-          console.warn('⚠️ No ways in contract, falling back to default methods');
-          const fallback = [
-            { code: 'card',         name: t('payment.card_button') },
-            { code: 'sbp',          name: t('payment.sbp_button') },
-          ];
-          const mappedFallback = fallback.map(({ code, name }) => ({ id: code, label: name }));
-          setMethods(mappedFallback);
-          onError(null);
-          setLoading(false);
-          return;
-        }
-    
-         // Убираем дубликаты просто по коду
-        const uniqueCodes = Array.from(
-            new Set(allWayObjs.map(w => w.code))
-          );
-  
-          // Формируем список кнопок, используя i18n-ключи
-          const mapped = uniqueCodes.map(code => ({
-            id: code,
-            // для каждого way-кода берём ваш перевод
-            label: t(`payment.${code}_button`),
-          }));
-
-        console.log('💡 Mapped payment buttons:', mapped);
+        const codes = Array.from(new Set(allWays));
+        const mapped = codes.map(code => ({ id: code, label: t(`payment.${code}_button`) }));
         setMethods(mapped);
         onError(null);
       } catch (e) {
-        console.error(e);
-        const msg = e.message || t('error_no_banks');
-        setError(msg);
-        onError(msg);
+        setError(e.message);
+        onError(e.message);
       } finally {
-        isMounted && setLoading(false);
+        active && setLoading(false);
       }
-    }
-    
-
-    fetchContracts();
-    return () => { isMounted = false; };
-  }, [paymentParams, setContracts, onError, t]);
+    })();
+    return () => { active = false; };
+  }, [paymentParams]);
 
   if (loading) return <p>{t('loading')}</p>;
-  if (error)   return <p className="text-red-500">{error}</p>;
+  if (error) return <p className="text-red-500">{error}</p>;
 
   return (
     <div className="grid grid-cols-2 gap-4">
@@ -214,7 +242,7 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         <Button
           key={id}
           className={`w-full py-2 ${selectedMethod === id ? 'bg-blue-600' : 'bg-gray-200'}`}
-          onClick={() => { setSelectedMethod(id); onNext(); }}
+          onClick={() => { setSelectedMethod(id); }}
         >
           {label}
         </Button>
@@ -223,141 +251,159 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
   );
 }
 
-
-function CardForm({ onPaid, selectedMethod, contracts, setOrderId, paymentParams }) {
+function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paymentParams, orderData, setOrderData, contractId }) {
+  const { t } = useTranslation();
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [showConfirm, setShowConfirm] = useState(false);
   const [requisites, setRequisites] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { t } = useTranslation();
 
+  // Таймер обратного отсчёта
   useEffect(() => {
     const timer = setInterval(() => setTimeLeft(t => (t > 0 ? t - 1 : 0)), 1000);
     return () => clearInterval(timer);
   }, []);
 
+  // Создание заказа
   useEffect(() => {
-    if (!selectedMethod) return;
-    setLoading(true);
-    setError(null);
-    
-    console.log('🔍 Selected method:', selectedMethod);
-    async function submitOrder() {
-      let foundContract = null;
-      for (const dir of contracts) {
-        for (const c of dir.contracts) {
-          if (
-            Array.isArray(c.ways) &&
-            c.ways.some(w => w.code === selectedMethod)   
-          ) {
-            foundContract = c;
-            break;
+    let active = true;
+  
+    if (selectedMethod && !orderData.requisites) {
+      setOrderId(null);
+      (async () => {
+        setLoading(true);
+        setError(null);
+        try {
+          const res = await fetch('/merchant/submit-order/', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify({
+              contract_id: contractId,
+              invid: paymentParams.invid,
+              sum: paymentParams.sum,
+              way: selectedMethod,
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || t('error_order_creation'));
           }
+          const data = await res.json();
+          if (active) {
+            setOrderData({ orderId: data.id, requisites: data.requisite });
+            setOrderId(data.id);
+          }
+        } catch (e) {
+          if (active) setError(e.message);
+        } finally {
+          if (active) setLoading(false);
         }
-        if (foundContract) break;
-      }
+      })();
+    }
+  
+    return () => {
+      active = false;
+    };
+  }, [selectedMethod, paymentParams, contractId]);  
+  
+  useEffect(() => {
+    if (orderData?.orderId && !orderId) {
+      setOrderId(orderData.orderId);
+    }
+  }, [orderData, orderId]);
 
-      if (!foundContract) {
-        setError('Не удалось найти способ оплаты');
-        setLoading(false);
-        return;
-      }
+  // Polling статуса каждые 10 сек
+  useEffect(() => {
+    if (!orderId) return;
+    const interval = setInterval(async () => {
       try {
-        const way = selectedMethod
-        const { contract_id } = foundContract;
-        const { invid, sum } = paymentParams;
-        const res = await fetch('/merchant/submit-order/', {
+        const res = await fetch('/check/', {
           method: 'POST',
           credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             'X-CSRFToken': getCookie('csrftoken'),
           },
-          body: JSON.stringify({ contract_id, invid, sum, way}),
+          body: JSON.stringify({
+            contract: contractId,
+            invid: paymentParams.invid,
+            signature: paymentParams.signature,
+          }),
         });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.detail || t('error_order_creation'));
-        }
+        if (!res.ok) throw new Error('Ошибка проверки статуса');
         const data = await res.json();
-        setOrderId(data.id);
-        setRequisites(data.requisite);
+        console.log("[CardForm] status response:", data);
+        if (data.status === 'paid') {
+          clearInterval(interval);
+          onPaid();
+        }
       } catch (e) {
         console.error(e);
-        setError(e.message);
-      } finally {
-        setLoading(false);
       }
-    }
-  
-    submitOrder();
-  }, [selectedMethod, contracts, paymentParams, t]);
-  
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [orderId]);
+
+  // Если ошибка при создании заказа
+  if (error) return <p className="text-red-500">{error}</p>;
+
+  // Показываем спиннер пока нет requisites
+  if (!orderData.requisites) return (
+    // <<< changed: reuse saved requisites loader
+    <p>{t('loading_requisites')}</p>
+  );
+
   const formatTime = sec => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');
     return `${m}:${s}`;
   };
-
-  const handlePaidClick = () => setShowConfirm(true);
-  const confirmPayment = () => { setShowConfirm(false); onPaid(); };
-
-  if (loading) return <p>{t('loading_requisites')}</p>;
-  if (error)   return <p className="text-red-500">{error}</p>;
-
-  const { card_number, phone_number, fio, bank } = requisites;
-  const sum = paymentParams?.sum;
-
+  
   return (
     <div className="relative space-y-4 text-left">
       <p className="text-purple-400 text-sm">
         {t('payment.time_left')}: {formatTime(timeLeft)}
       </p>
-
       <ol className="space-y-2 list-decimal list-inside text-sm text-gray-300">
         <li>{t('payment.steps.open_bank_app')}</li>
         <li>{t('payment.steps.copy_requisites')}</li>
       </ol>
-
-      {/* Bank logo */}
-      {bank?.logo && <img src={bank.logo} alt={`${bank.name} logo`} className="h-6 w-6" />}
-
-      {/* Для «По номеру карты» */}
-      {selectedMethod?.includes('card') && (                                                  
-        <CopyBlock label={t('payment.card_number')} value={card_number} />                   
+      {/* Отображаем сохранённые реквизиты из orderData.requisites */}
+      {orderData.requisites.bank?.logo && (
+        <img src={orderData.requisites.bank.logo} alt={orderData.requisites.bank.name} className="h-6 w-6" />
       )}
-
-      {/* Для «СБП» */}
-      {selectedMethod?.includes('sbp') && (                                                   
-        <div className="flex items-center space-x-2 text-sm">                                
-          <p>{t('payment.phone')}:</p>                                                       
-          <Button size="sm" onClick={() => navigator.clipboard.writeText(phone_number)} 
-                  className="text-xs bg-gray-700 hover:bg-gray-600">
-            {phone_number}
+      {selectedMethod.includes('card') && (
+        <CopyBlock label={t('payment.card_number')} value={orderData.requisites.card_number} />
+      )}
+      {selectedMethod.includes('sbp') && (
+        <div className="flex items-center space-x-2 text-sm">
+          <p>{t('payment.phone')}:</p>
+          <Button size="sm" onClick={() => navigator.clipboard.writeText(orderData.requisites.phone_number)}>
+            {orderData.requisites.phone_number}
           </Button>
         </div>
       )}
-
-      {fio && <p className="text-sm">{t('payment.fio')}: {fio}</p>}
-
-      <Button className="w-full mt-2 bg-green-600 hover:bg-green-700" onClick={handlePaidClick}>
+      {orderData.requisites.fio && <p className="text-sm">{t('payment.fio')}: {orderData.requisites.fio}</p>}
+      <Button className="w-full mt-2 bg-green-600 hover:bg-green-700" onClick={() => setShowConfirm(true)}>
         {t('payment.paid_button')}
       </Button>
-
       {showConfirm && (
         <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
           <div className="bg-white dark:bg-gray-700 rounded p-6 max-w-sm text-center space-y-4">
             <p className="font-medium">
               {t('payment.confirm_action')}<br />
-              {t('payment.confirm_payment_sum', { sum })}
+              {t('payment.confirm_payment_sum', { sum: paymentParams.sum })}
             </p>
             <div className="flex justify-around pt-2">
               <Button variant="outline" onClick={() => setShowConfirm(false)}>
                 {t('payment.cancel')}
               </Button>
-              <Button onClick={confirmPayment}>{t('payment.confirm')}</Button>
+              <Button onClick={() => { setShowConfirm(false); onPaid(); }}>{t('payment.confirm')}</Button>
             </div>
           </div>
         </div>
