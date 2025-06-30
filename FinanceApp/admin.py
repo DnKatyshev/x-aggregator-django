@@ -27,7 +27,7 @@ from UsersApp.models import UserAccounts
 class AppealInline(admin.TabularInline):
     model = Appeal
     extra = 1
-    fields = ["sum", "user", "status"]
+    fields = ["sum", "user", "status", "reason"]
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
