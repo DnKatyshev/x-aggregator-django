@@ -209,7 +209,7 @@ class CreateOrderView(APIView):
         serializer = OrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(x, fields=["invid", "incoming_amount", "status"])
+            data_ser = model_to_dict(x, fields=["invid", "incoming_amount", "og_amount", "status"])
             field_req = ["fio", "card_number", "phone_number"]
             # field_req.append("bank_account")
             data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
@@ -307,7 +307,7 @@ class BasicCreateOrderView(APIView):
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
             x = serializer.save()
-            data_ser = model_to_dict(x, fields=["incoming_amount", "status", "rate", "invid"])
+            data_ser = model_to_dict(x, fields=["incoming_amount", "og_amount", "status", "rate", "invid"])
             data_ser["currency"] = x.requisite.currency.code
             field_req = ["fio", "card_number", "phone_number"]
             # field_req.append("bank_account")
@@ -457,6 +457,7 @@ class CheckOrderView(APIView):
             fields=[
                 "id",
                 "incoming_amount",
+                "og_amount",
                 "status",
                 "rate",
                 "invid",

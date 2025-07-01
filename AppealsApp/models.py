@@ -51,6 +51,11 @@ class Appeal(models.Model):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
 
+    class Reason(models.TextChoices):
+        SAME_AMOUNT = "same_amount", "Same amount"
+        CHANGED_AMOUNT = "changed_amount", "Changed amount"
+        REPEAT_PAYMENT = "repeat_payment", "Repeat payment"
+
     id = models.UUIDField(default=uuid.uuid4, primary_key=True, editable=False)
     order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="appeals", verbose_name="Заказ")
     sum = models.IntegerField(default=0, verbose_name="сумма")
@@ -76,6 +81,12 @@ class Appeal(models.Model):
     service_id = models.CharField(
         max_length=255, null=True, verbose_name="айди апелляции на интегрированном сервисе", help_text="айди апелляции на интегрированном сервисе"
     )
+    reason = models.CharField(
+        max_length=40,
+        choices=Reason.choices,
+        default=Reason.SAME_AMOUNT,
+        verbose_name="причина",
+    )
 
     class Meta:
         verbose_name = "Апелляции"
@@ -97,6 +108,7 @@ class Appeal(models.Model):
         logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
 
     def save(self, *args, **kwargs):
+        order = self.order
         if self.pk and Appeal.objects.filter(pk=self.pk).exists():
             old_status = Appeal.objects.get(pk=self.pk).status
             is_new = False
@@ -106,12 +118,21 @@ class Appeal(models.Model):
 
         if not self.pk:
             if self.status == Appeal.Status.PENDING:
-                if Appeal.objects.filter(order=self.order, status=Appeal.Status.PENDING).exists():
+                if Appeal.objects.filter(order=order, status=Appeal.Status.PENDING).exists():
                     raise ValidationError("There is already a pending appeal for this order.")
         if not self.expiration_datetime:
-            order = self.order
             expire_time = order.merchant.contracts.filter(direction=order.direction).first().lifetime_order
             self.expiration_datetime = timezone.now() + timedelta(minutes=expire_time)
+
+        if order.incoming_amount != self.sum:
+            self.reason = Appeal.Reason.CHANGED_AMOUNT
+        elif self.is_repeat_payment:
+            self.reason = Appeal.Reason.REPEAT_PAYMENT
+        else:
+            self.reason = Appeal.Reason.SAME_AMOUNT
+
+        if order.appeals.filter(reason=self.reason).exclude(id=self.id).exists():
+            raise ValidationError("There is already a appeal with such reason.")
         super().save(*args, **kwargs)
 
         self.handle_status_change(is_new, old_status)
