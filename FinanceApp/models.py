@@ -151,6 +151,8 @@ class Orders(models.Model):
         """
         if self._validate_transition(self.Status.COMPLETED) == False:
             return
+        self.status = self.Status.COMPLETED
+        super().save(update_fields=["status"])
 
         self._adjust_balances(
             {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
@@ -158,8 +160,6 @@ class Orders(models.Model):
         )
         if owner := self._get_owner():
             self._adjust_balances({}, {owner: ("balance", self.commission_owner)})
-        self.status = self.Status.COMPLETED
-        super().save(update_fields=["status"])
 
     @transaction.atomic
     def canceled(self):
@@ -187,22 +187,31 @@ class Orders(models.Model):
                 {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
                 {self.trader: ("balance", self.outgoing_amount + self.commission)},
             )
-
         self.status = self.Status.CANCELED
         super().save(update_fields=["status"])
 
     @transaction.atomic
     def pending(self):
-        """
-        Заморозка средств платежки по сделке
-        :return:
-        """
+        print(self._validate_transition(self.Status.PENDING))
         if self._validate_transition(self.Status.PENDING) == False:
             return
-        self._adjust_balances(
-            {self.trader: ("balance", self.outgoing_amount + self.commission)},
-            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
-        )
+
+        if self.status == self.Status.COMPLETED:
+            self._adjust_balances(
+                {self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)},
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            )
+            create_merchant_withdraw_balance_operation(self)
+            create_trader_withdraw_balance_operation(self)
+            owner = self._get_owner()
+            if owner:
+                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
+                create_owner_withdraw_balance_operation(self, owner)
+        if self.status not in (self.Status.PENDING, self.Status.DISPUTE):
+            self._adjust_balances(
+                {self.trader: ("balance", self.outgoing_amount + self.commission)},
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            )
         self.status = self.Status.PENDING
         super().save(update_fields=["status"])
 
@@ -214,12 +223,25 @@ class Orders(models.Model):
         """
         if self._validate_transition(self.Status.DISPUTE) == False:
             return
-        self._adjust_balances(
-            {self.trader: ("balance", self.outgoing_amount + self.commission)},
-            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
-        )
         self.status = self.Status.DISPUTE
         super().save(update_fields=["status"])
+
+        if self.status == self.Status.COMPLETED:
+            self._adjust_balances(
+                {self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)},
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            )
+            create_merchant_withdraw_balance_operation(self)
+            create_trader_withdraw_balance_operation(self)
+            owner = self._get_owner()
+            if owner:
+                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
+                create_owner_withdraw_balance_operation(self, owner)
+        if self.status not in (self.Status.PENDING, self.Status.DISPUTE):
+            self._adjust_balances(
+                {self.trader: ("balance", self.outgoing_amount + self.commission)},
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            )
 
     @transaction.atomic
     def revoke_status_checker(self):
