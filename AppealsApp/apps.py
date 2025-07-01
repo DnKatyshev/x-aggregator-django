@@ -8,3 +8,4 @@ class AppealsappConfig(AppConfig):
 
     def ready(self):
         import AppealsApp.receivers
+        import AppealsApp.tasks

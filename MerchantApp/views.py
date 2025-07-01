@@ -82,7 +82,7 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "Контракты для данного мерчанта не найдены."}, status=status.HTTP_404_NOT_FOUND)
 
         # Опциональная подпись
-        invid = request.query_params.get('invid')
+        invid = request.query_params.get("invid")
         signature = None
         if invid:
             login = merchant.user_account.username
@@ -146,14 +146,10 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
         # Если после фильтрации не осталось ни одного направления (например, все без give_away), возвращаем 404
         if not grouped:
             return Response({"detail": "Нет доступных направлений с банками для данного мерчанта."}, status=status.HTTP_404_NOT_FOUND)
-        response_data = {
-            "directions": list(grouped.values())
-        }
+        response_data = {"directions": list(grouped.values())}
         # Возвращаем сгруппированные данные. Добавляем подпись, может быть None
-        response_data['signature'] = signature
+        response_data["signature"] = signature
         return Response(response_data, status=status.HTTP_200_OK)
-
-
 
 
 class SubmitCreateOrderView(APIView):
