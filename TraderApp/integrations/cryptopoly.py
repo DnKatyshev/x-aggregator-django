@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 
 import httpx
 
+from TraderApp.integrations.basic import DataMap
 from config.settings import CRYPTOPOLY_API_KEY, CRYPTOPOLY_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import Trader, TraderBanks
@@ -167,7 +168,7 @@ class Cryptopoly:
         return self._public_request("GET", path)
 
 
-class CryptopolyDataMap:
+class CryptopolyDataMap(DataMap):
     STATUS_MAPPING = {
         "new": "",
         "transfer_waiting": Orders.Status.PENDING,
@@ -188,6 +189,7 @@ class CryptopolyDataMap:
     }
 
     def __init__(self, raw: dict, new=True):
+        super().__init__(raw, new)
         self.raw = raw or {}
         self.raw = self.raw if self.raw.get("deals") else {}
         self.new = new
@@ -211,9 +213,6 @@ class CryptopolyDataMap:
         sum = self.raw.get("sum", {})
         return sum.get("amount", 0.0)
 
-    def outgoing_amount(self) -> float:
-        return 0.0
-
     def rate(self) -> float:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         return deals.get("rate", 0.0)
@@ -236,9 +235,6 @@ class CryptopolyDataMap:
         requisites = deals.get("requisites", {})
         return requisites.get("requisites", "") if self.payment_method() == "sbp" else ""
 
-    def requisite_bank_account(self) -> str:
-        return ""
-
     def requisite_fio(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
@@ -246,23 +242,3 @@ class CryptopolyDataMap:
 
     def status_url(self) -> str:
         return self.raw.get("invoiceUrl", "")
-
-    def clean(self) -> dict:
-        return {
-            "id": self.id(),
-            "operation": self.operation(),
-            "payment_method": self.payment_method(),
-            "status": self.status(),
-            "incoming_amount": self.incoming_amount(),
-            "outgoing_amount": self.outgoing_amount(),
-            "rate": self.rate(),
-            "bank": self.bank(),
-            "requisite_card": self.requisite_card(),
-            "requisite_phone": self.requisite_phone(),
-            "requisite_bank_account": self.requisite_bank_account(),
-            "requisite_fio": self.requisite_fio(),
-            "status_url": self.status_url(),
-        }
-
-    def __str__(self) -> str:
-        return str(self.clean())

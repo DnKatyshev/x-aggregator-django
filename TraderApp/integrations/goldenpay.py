@@ -3,6 +3,7 @@ import re
 
 import httpx
 
+from TraderApp.integrations.basic import DataMap
 from config.settings import GOLDENPAY_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
@@ -87,7 +88,7 @@ class GoldenPay:
         ]
 
 
-class GoldenPayDataMap:
+class GoldenPayDataMap(DataMap):
     STATUS_MAPPING = {
         "confirmed": Orders.Status.COMPLETED,
         "caceled": Orders.Status.CANCELED,
@@ -101,15 +102,8 @@ class GoldenPayDataMap:
         "worldwide": "",
     }
 
-    def __init__(self, raw: dict, new=True):
-        self.raw = raw or {}
-        self.new = new
-
     def id(self) -> str:
         return self.raw.get("id", "")
-
-    def operation(self) -> str:
-        return ""
 
     def payment_method(self) -> str:
         pattern = re.compile(r"(?:\d{4} ?){4}")
@@ -143,32 +137,6 @@ class GoldenPayDataMap:
         requisite = self.raw.get("requisite", {})
         return requisite.get("number", "") if self.payment_method() == "sbp" else ""
 
-    def requisite_bank_account(self) -> str:
-        return ""
-
     def requisite_fio(self) -> str:
         requisite = self.raw.get("requisite", {})
         return requisite.get("holder_name", "")
-
-    def status_url(self) -> str:
-        return ""
-
-    def clean(self) -> dict:
-        return {
-            "id": self.id(),
-            "operation": self.operation(),
-            "payment_method": self.payment_method(),
-            "status": self.status(),
-            "incoming_amount": self.incoming_amount(),
-            "outgoing_amount": self.outgoing_amount(),
-            "rate": self.rate(),
-            "bank": self.bank(),
-            "requisite_card": self.requisite_card(),
-            "requisite_phone": self.requisite_phone(),
-            "requisite_bank_account": self.requisite_bank_account(),
-            "requisite_fio": self.requisite_fio(),
-            "status_url": self.status_url(),
-        }
-
-    def __str__(self) -> str:
-        return str(self.clean())
