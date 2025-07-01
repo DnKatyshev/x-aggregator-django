@@ -11,6 +11,7 @@ from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
 from django.utils import timezone
 from django_celery_beat.models import PeriodicTask
+from django.core.exceptions import ValidationError
 
 
 def upload_path(instance, filename, folder=None):
@@ -29,6 +30,13 @@ class Orders(models.Model):
         DISPUTE = ("dispute", "📢 спор")
         CANCELED = ("canceled", "🔴 отменено")
         # ERROR = ("error", "⭕ ошибка")
+
+    ALLOWED_TRANSITIONS = {
+        Status.PENDING: [Status.COMPLETED, Status.DISPUTE, Status.CANCELED],
+        Status.DISPUTE: [Status.PENDING, Status.COMPLETED, Status.CANCELED],
+        Status.COMPLETED: [],
+        Status.CANCELED: [],
+    }
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
@@ -106,94 +114,119 @@ class Orders(models.Model):
     def __str__(self):
         return f"{self.incoming_amount} {self.direction.give_away.name} 🡆 {self.outgoing_amount} {self.direction.receive.name}"
 
+    def _validate_transition(self, new_status):
+        if new_status == self.status:
+            # ничего не должно произойти
+            return False
+        allowed = self.ALLOWED_TRANSITIONS.get(self.status, [])
+        if new_status not in allowed:
+            raise ValidationError(f"Invalid status transition: {self.status} → {new_status}")
+        return True
+
+    def _get_owner(self):
+        try:
+            return Owner.objects.get()
+        except Owner.DoesNotExist:
+            return None
+
+    def _adjust_balances(self, decrease_fields: dict, increase_fields: dict):
+        # защита от отрицательного баланса
+        for obj, amount in decrease_fields.items():
+            if getattr(obj, amount[0]) < amount[1]:
+                raise ValidationError(f"Insufficient balance on {obj}")
+        # вычитаем
+        for obj, (field, amount) in decrease_fields.items():
+            setattr(obj, field, getattr(obj, field) - amount)
+            obj.save()
+        # прибавляем
+        for obj, (field, amount) in increase_fields.items():
+            setattr(obj, field, getattr(obj, field) + amount)
+            obj.save()
+
+    @transaction.atomic
     def completed(self):
         """
         Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
-        self.status = self.Status.COMPLETED
-        self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.trader.balance += self.commission_trader
-        self.trader.save()
-        self.merchant.balance += self.outgoing_amount
-        self.merchant.save()
-        if owner := Owner.objects.filter().first():
-            owner.balance += self.commission_owner
-            owner.save()
+        if self._validate_transition(self.Status.COMPLETED) == False:
+            return
 
+        self._adjust_balances(
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            {self.trader: ("balance", self.commission_trader), self.merchant: ("balance", self.outgoing_amount)},
+        )
+        if owner := self._get_owner():
+            self._adjust_balances({}, {owner: ("balance", self.commission_owner)})
+        self.status = self.Status.COMPLETED
+        super().save(update_fields=["status"])
+
+    @transaction.atomic
     def canceled(self):
         """
         Зачисление средств замороженых обратно трейдеру по сделке
         :return:
         """
+        if self._validate_transition(self.Status.CANCELED) == False:
+            return
+
         if self.status == self.Status.COMPLETED:
-            self.merchant.balance -= self.outgoing_amount
-            self.trader.balance -= self.commission_trader
+            self._adjust_balances(
+                {self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)},
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            )
             create_merchant_withdraw_balance_operation(self)
             create_trader_withdraw_balance_operation(self)
-            self.merchant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance -= self.commission_owner
+            owner = self._get_owner()
+            if owner:
+                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
                 create_owner_withdraw_balance_operation(self, owner)
-                owner.save()
         else:
-            self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.status = self.Status.CANCELED
-        self.save()
-        self.trader.balance += self.outgoing_amount + self.commission
-        self.trader.save()
+            # Otherwise just unfreeze trader balance
+            self._adjust_balances(
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+                {self.trader: ("balance", self.outgoing_amount + self.commission)},
+            )
 
+        self.status = self.Status.CANCELED
+        super().save(update_fields=["status"])
+
+    @transaction.atomic
     def pending(self):
         """
         Заморозка средств платежки по сделке
         :return:
         """
-        if self.status == self.Status.COMPLETED:
-            self.merchant.balance -= self.outgoing_amount
-            self.trader.balance -= self.commission_trader
-            create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_balance_operation(self)
-            self.merchant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance -= self.commission_owner
-                create_owner_withdraw_balance_operation(self, owner)
-                owner.save()
-        else:
-            self.trader.balance -= self.outgoing_amount + self.commission
+        if self._validate_transition(self.Status.PENDING) == False:
+            return
+        self._adjust_balances(
+            {self.trader: ("balance", self.outgoing_amount + self.commission)},
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+        )
         self.status = self.Status.PENDING
-        self.save()
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        super().save(update_fields=["status"])
 
+    @transaction.atomic
     def dispute(self):
         """
         Заморозка средств платежки при споре
         :return:
         """
-        if self.status == self.Status.COMPLETED:
-            self.merchant.balance -= self.outgoing_amount
-            self.trader.balance -= self.commission_trader
-            create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_balance_operation(self)
-            self.merchant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance -= self.commission_owner
-                create_owner_withdraw_balance_operation(self, owner)
-                owner.save()
-        else:
-            self.trader.balance -= self.outgoing_amount + self.commission
+        if self._validate_transition(self.Status.DISPUTE) == False:
+            return
+        self._adjust_balances(
+            {self.trader: ("balance", self.outgoing_amount + self.commission)},
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+        )
         self.status = self.Status.DISPUTE
-        self.save()
-        self.revoke_status_checker()
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        super().save(update_fields=["status"])
 
+    @transaction.atomic
     def revoke_status_checker(self):
         periodic_task = PeriodicTask.objects.filter(name=f"check_order_status_{self.id!s}").first()
         if periodic_task is None:
             return
-        periodic_task.enabled = False
+        periodic_task.enabled = True
         periodic_task.expires = timezone.now()
         periodic_task.save()
 
