@@ -3,9 +3,11 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import PaymentFlowPage from './pages/PaymentFlowPage';
 import MerchantTestForm from './pages/MerchantTestForm'; 
 import React from 'react';
+import { ThemeProvider } from './ThemeContext' // custom one you just made
 
 function App() {
   return (
+    <ThemeProvider>
     <Router>
       <Routes>
         {/* Тестовый маршрут для мерчанта */}
@@ -15,6 +17,7 @@ function App() {
         <Route path="/merchant" element={<PaymentFlowPage />} />
       </Routes>
     </Router>
+    </ThemeProvider>
   );
 }
 

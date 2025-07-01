@@ -7,4 +7,6 @@ def get_service_name(callback_url):
         return "sweetsfintech"
     if "way2pay" in callback_url:
         return "way2pay"
+    if "pandapay24" in callback_url:
+        return "pandapay"
     return ""

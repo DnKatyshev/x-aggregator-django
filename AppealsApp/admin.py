@@ -78,8 +78,9 @@ class AppealsAdmin(admin.ModelAdmin):
         "created_datetime",
         "expiration_datetime",
         "is_repeat_payment",
+        "status",
     ]
-    list_filter = ["status", "user", TraderFilter, MerchantFilter]
+    list_filter = ["status", "user", "status", TraderFilter, MerchantFilter]
     search_fields = [
         "id",
         "order__id",
