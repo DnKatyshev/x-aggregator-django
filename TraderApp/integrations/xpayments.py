@@ -146,6 +146,7 @@ class XPaymentsDataMap(DataMap):
     def requisite_fio(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("fio", "")
+
     #
     # def is_valid(self) -> bool:
     #     return (self.requisite_fio() and (self.requisite_card() or self.requisite_bank_account() or self.requisite_phone()))

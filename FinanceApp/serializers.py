@@ -112,7 +112,8 @@ class OrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Неподдерживаемая операция")
         return valid_currency and valid_bank
 
-def _cleanup_old_events(trader: str, window_seconds = 3600) -> None:
+
+def _cleanup_old_events(trader: str, window_seconds=3600) -> None:
     """
     Удаляем из множеств события старше WINDOW_SECONDS
     """
@@ -150,20 +151,16 @@ def get_priority(trader: str) -> float:
     else:
         return (succ / (succ + fail)) - 0.001
 
-async def _fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_title: str, headers: dict
-                 ) -> tuple[bool, Optional[dict], Optional[dict]]:
+
+async def _fetch(
+    client: httpx.AsyncClient, endpoint: str, payload: dict, trader_title: str, headers: dict
+) -> tuple[bool, Optional[dict], Optional[dict]]:
     """
     Асинхронный HTTP POST запрос.
     Возвращает (success, data, error_info).
     """
     try:
-        resp = await client.post(
-            endpoint,
-            content=json.dumps(payload).encode("utf-8"),
-            timeout=2,
-            headers=headers,
-            follow_redirects=True
-        )
+        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2, headers=headers, follow_redirects=True)
         resp.raise_for_status()
         logger.info(f"[{trader_title}] статус {resp.status_code}")
         return True, resp.json(), None
@@ -174,14 +171,15 @@ async def _fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader
         logger.warning(f"[{trader_title}] ошибка: {e}")
         return False, None, {"exception": str(e)}
 
-def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None
-          ) -> tuple[bool, Optional[dict], Optional[dict]]:
+
+def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None) -> tuple[bool, Optional[dict], Optional[dict]]:
     """
     Синхронная обёртка для _fetch.
     """
     if headers is None:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
     return asyncio.run(_fetch(httpx.AsyncClient(), endpoint, payload, trader_title, headers))
+
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0, way_in=None) -> Orders:
     fake_order = Orders(
@@ -195,7 +193,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     tasks = []
     trader_set = set()
     for r in ranges:
-        way_codes = [way_in] if way_in else [w.get('code') for w in m_contract.ways.values('code')]
+        way_codes = [way_in] if way_in else [w.get("code") for w in m_contract.ways.values("code")]
         for code in way_codes:
             headers, payload = gen_payload(r.contract.trader, fake_order, code)
             tasks.append((str(r.id), r.contract.trader, headers, payload))
