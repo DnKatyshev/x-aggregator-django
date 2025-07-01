@@ -32,10 +32,10 @@ class Orders(models.Model):
         # ERROR = ("error", "⭕ ошибка")
 
     ALLOWED_TRANSITIONS = {
-        Status.PENDING: [Status.COMPLETED, Status.DISPUTE, Status.CANCELED],
-        Status.DISPUTE: [Status.PENDING, Status.COMPLETED, Status.CANCELED],
-        Status.COMPLETED: [],
-        Status.CANCELED: [],
+        Status.PENDING: [Status.COMPLETED, Status.CANCELED],
+        Status.DISPUTE: [Status.COMPLETED, Status.CANCELED],
+        Status.COMPLETED: [Status.DISPUTE, Status.CANCELED],
+        Status.CANCELED: [Status.DISPUTE],
     }
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
