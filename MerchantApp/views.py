@@ -19,10 +19,10 @@ from .serializer import MerchantSerializer
 
 logger = logging.getLogger(__name__)
 
+TIME_THRESHOLD = 1000  # milliseconds
 
 def test_signature_page(request):
     return render(request, "merchant_signature_test.html")
-
 
 def main_view(request):
     """
@@ -47,7 +47,8 @@ class CheckSignatureView(APIView):
 
         current_time = int(datetime.now(timezone.utc).timestamp() * 1000)
         ts = int(timestamp)
-        if abs(current_time - ts) > 30 * 60 * 1000:
+
+        if abs(current_time - ts) > TIME_THRESHOLD:
             return Response({"detail": "Signature expired"}, status=400)
 
         raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
