@@ -3,6 +3,7 @@ import hashlib
 import logging
 import time
 from collections import OrderedDict
+from datetime import datetime, timezone
 
 import requests
 from django.conf import settings
@@ -19,6 +20,10 @@ from .serializer import MerchantSerializer
 logger = logging.getLogger(__name__)
 
 
+def test_signature_page(request):
+    return render(request, "merchant_signature_test.html")
+
+
 def main_view(request):
     """
     Рендерит шаблон main_site.html с React.
@@ -26,44 +31,45 @@ def main_view(request):
     return render(request, "main/main_site.html", {"title": "Главная"})
 
 
+class CheckSignatureView(APIView):
+    def get(self, request):
+        invid = request.query_params.get("invid")
+        sum_ = request.query_params.get("sum")
+        merchant_id = request.query_params.get("merchant_id")
+        signature = request.query_params.get("signature")
+        timestamp = request.query_params.get("timestamp")
+
+        if not all([invid, sum_, merchant_id, signature, timestamp]):
+            return Response({"detail": "Missing parameters"}, status=400)
+
+        merchant = get_object_or_404(Merchant, pk=merchant_id)
+        api_key = merchant.user_account.api_key
+
+        current_time = int(datetime.now(timezone.utc).timestamp() * 1000)
+        ts = int(timestamp)
+        if abs(current_time - ts) > 30 * 60 * 1000:
+            return Response({"detail": "Signature expired"}, status=400)
+
+        raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
+        calc = hashlib.sha256(raw.encode()).hexdigest()
+
+        if calc != signature:
+            return Response({"detail": "Invalid signature"}, status=400)
+
+        # Вернём URL для перехода на flow с этими параметрами
+        base_url = "https://goatx.me/merchant/"
+        query = f"?sum={sum_}&invid={invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
+        return Response({"ok": True, "url": base_url + query})
+
+
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    GET /merchant/?invid=…&sum=…&merchant_id=…        — верификация подписи (X-Signature)
+    GET /merchant/?invid=…&sum=…&merchant_id=…&signature=…&timestamp=…
     GET /merchant/, GET /merchant/{pk}/, GET /merchant/{pk}/contracts/
     """
 
     queryset = Merchant.objects.filter(is_active=True)
     serializer_class = MerchantSerializer
-
-    def list(self, request, *args, **kwargs):
-        invid      = request.query_params.get("invid")
-        sum_       = request.query_params.get("sum")
-        merchant_id= request.query_params.get("merchant_id")
-        signature  = request.query_params.get("signature")
-        timestamp  = request.query_params.get("timestamp")
-
-        if not all([invid, sum_, merchant_id, signature, timestamp]):
-            return render(request, "errors/missing_param.html", status=400)
-
-        merchant = get_object_or_404(Merchant, pk=merchant_id)
-        api_key = merchant.user_account.api_key
-
-        # Проверяем временной допуск
-        current_time = int(time.time() * 1000)
-        ts = int(timestamp)
-        time_threshold = 1000  # milliseconds
-        if abs(current_time - ts) > time_threshold:
-            return Response({"detail": "Подпись просрочена"}, status=400)
-
-        # Пересчитываем подпись
-        raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
-        calc = hashlib.sha256(raw.encode()).hexdigest()
-
-        if calc != signature:
-            return Response({"detail": "Неверная подпись"}, status=400)
-
-        return main_view(request)
-
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):
@@ -91,7 +97,7 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "Контракты для данного мерчанта не найдены."}, status=status.HTTP_404_NOT_FOUND)
 
         # Опциональная подпись
-        invid = request.query_params.get('invid')
+        invid = request.query_params.get("invid")
         signature = None
         if invid:
             login = merchant.user_account.username
@@ -155,14 +161,10 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
         # Если после фильтрации не осталось ни одного направления (например, все без give_away), возвращаем 404
         if not grouped:
             return Response({"detail": "Нет доступных направлений с банками для данного мерчанта."}, status=status.HTTP_404_NOT_FOUND)
-        response_data = {
-            "directions": list(grouped.values())
-        }
+        response_data = {"directions": list(grouped.values())}
         # Возвращаем сгруппированные данные. Добавляем подпись, может быть None
-        response_data['signature'] = signature
+        response_data["signature"] = signature
         return Response(response_data, status=status.HTTP_200_OK)
-
-
 
 
 class SubmitCreateOrderView(APIView):

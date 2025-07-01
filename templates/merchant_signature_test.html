@@ -1,0 +1,95 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Test Signature</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        background: #f6f8fa;
+        padding: 2rem;
+      }
+
+      .box {
+        background: #fff;
+        border-radius: 8px;
+        padding: 2rem;
+        max-width: 700px;
+        margin: auto;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+      }
+
+      h1 {
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+
+      .status {
+        font-size: 1.2rem;
+        margin-bottom: 1rem;
+      }
+
+      .success {
+        color: seagreen;
+      }
+
+      .error {
+        color: crimson;
+      }
+
+      .url-box {
+        background-color: #eef9ff;
+        border: 1px solid #91d5ff;
+        padding: 1rem;
+        border-radius: 6px;
+        word-break: break-word;
+        font-family: monospace;
+        font-size: 0.95rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <h1>Тест подписи</h1>
+      <div id="status" class="status">Проверяем подпись...</div>
+      <div id="result" class="url-box"></div>
+    </div>
+
+    <script>
+      const params = {
+        invid: "test",
+        sum: "1301.00",
+        merchant_id: "f7451e0c-2248-4a90-99be-172d63cf5060", // поставь существующий ID мерчанта
+        timestamp: "1751363973604", // валидный timestamp
+        signature: "adaeba52fbf99ee4bc16f8e5a7d9b5596121636c07fed1c5314f12ae074f312e" // правильная подпись
+      }
+
+      fetch(`/merchant/check/?${new URLSearchParams(params)}`)
+        .then(res => res.json())
+        .then(data => {
+          const status = document.getElementById("status");
+          const result = document.getElementById("result");
+
+          if (data.ok && data.url) {
+            status.textContent = "✅ Подпись валидна!";
+            status.classList.add("success");
+            result.textContent = data.url;
+            console.log("Redirecting to:", data.url);
+          } else {
+            status.textContent = "❌ Неверная подпись или ошибка";
+            status.classList.add("error");
+            result.textContent = JSON.stringify(data, null, 2);
+          }
+        })
+        .catch(err => {
+          const status = document.getElementById("status");
+          const result = document.getElementById("result");
+
+          status.textContent = "⚠️ Ошибка при проверке подписи";
+          status.classList.add("error");
+          result.textContent = err.message;
+          console.error(err);
+        });
+    </script>
+  </body>
+</html>

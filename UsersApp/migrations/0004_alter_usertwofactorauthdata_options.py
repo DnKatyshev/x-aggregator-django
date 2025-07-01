@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('UsersApp', '0003_alter_usertwofactorauthdata_user'),
+        ("UsersApp", "0003_alter_usertwofactorauthdata_user"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='usertwofactorauthdata',
-            options={'verbose_name': 'Токен 2fa', 'verbose_name_plural': 'Токены 2fa'},
+            name="usertwofactorauthdata",
+            options={"verbose_name": "Токен 2fa", "verbose_name_plural": "Токены 2fa"},
         ),
     ]
