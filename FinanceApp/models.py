@@ -34,7 +34,7 @@ class Orders(models.Model):
     ALLOWED_TRANSITIONS = {
         Status.PENDING: [Status.COMPLETED, Status.CANCELED],
         Status.DISPUTE: [Status.COMPLETED, Status.CANCELED],
-        Status.COMPLETED: [Status.DISPUTE, Status.CANCELED],
+        Status.COMPLETED: [Status.DISPUTE],
         Status.CANCELED: [Status.DISPUTE],
     }
 
