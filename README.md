@@ -264,15 +264,27 @@ curl -X 'GET' \
 
 
 
-1. Клиент (браузер мерчанта) отправляет **GET-запрос на `/merchant/`** с параметрами `invid`, `sum`, `merchant_id` и заголовком `X-Signature`.
-2. Формат строки для signature (без пробелов): sum:invid:api_key:merchant_id
-3. Если подпись верна — рендерится страница оплаты. Если нет — возвращается ошибка.
+1. Клиент (браузер мерчанта) формирует параметры `sum`, `invid`, `merchant_id`, `timestamp` и рассчитывает подпись:
+2. Формат строки для signature (без пробелов): sum:invid:api_key:timestamp:merchant_id
+3. Отправляет GET‑запрос на `/merchant/check/` с query‑параметрами
+```
+   ?sum=<sum>&invid=<invid>&merchant_id=<merchant_id>&timestamp=<timestamp>&signature=<signature>
+```
+   Сервер проверяет подпись и корректность `timestamp` (предел допустимого отклонения - 1 секунда): если разница между текущим временем и переданным `timestamp` превышает 1 000 мс, подпись считается просроченной.
+
+   1. Если подпись верна - возвращает HTTP 200 и JSON
+      * ```
+           { "ok": true, "url": "/merchant/?…&signature=…" }
+        ```
+      * если нет - возвращает ошибку 400 с описанием
+
+   2. Клиент получает из ответа поле `url` и перенаправляет пользователя на него, запускается React приложение оплаты.
 
    
 
 **2\. Методы Интеграции**
 
-### GET /merchant/
+### GET /merchant/check/
 
 Проверяет корректность подписи от мерчанта и при успехе возвращает React-страницу для оплаты. Используется для верификации на клиентской стороне и запуска фронтового платежного флоу.
 
@@ -283,32 +295,84 @@ curl -X 'GET' \
 | invid | string | Да | Уникальный идентификатор заказа | "test" |
 | sum | string | Да | Сумма платежа | "1310.00" |
 | merchant_id | string | Да | UUID мерчанта | "12b41a9b-6b40-439e-aebe-5405ce7dc38e" |
-
-**Заголовок**
-
-| Заголовок | Тип | Обязательный | Описание | Пример |
-| --- | --- | --- | --- | --- |
-| X-Signature | string | Да | SHA256 подпись запроса | "ff4bc9cbc5c4518a198d224d236614b900d45611d1cc47d8fc5142c26c418245" |
+| timestamp | string | Да | Текущее время UTC в миллисекундах | `"1751390673000"` |
+| signature | string | Да | Сигнатура | "adaeba52fbf99ee4bc16f8e5a7d9b5596121636c07fed1c5314f12ae074f312e" |
 
 **Формула подписи**
 
-```python
-hash('sha256', f'{sum}:{invid}:{api_key}:{merchant_id}')
+```
+signature = SHA256_HEX("{sum}:{invid}:{api_key}:{timestamp}:{merchant_id}")
 ```
 
-* `sum`, `invid`, `merchant_id` берутся из query-параметров
-* `api_key` — секрет мерчанта на стороне сервера
+## 3\. Пример полного скрипта интеграции на Python
+
+```python
+import hashlib
+from datetime import datetime, timezone
+import requests
+
+# Настройки
+BASE_URL    = "https://goatx.me"
+ENDPOINT    = "/merchant/check/"
+FULL_URL    = f"{BASE_URL}{ENDPOINT}"
+
+# Тестовые данные мерчанта
+sum_         = "1300.00"
+invid        = "test"
+merchant_id  = "k7451e0c-2248-4a90-99be-172d63cf5060"
+api_key      = "a2545a396e034abd109d5dcaedbb816486a8a99ec82e878089fd19e07a283d1e"
+
+# Генерация timestamp
+timestamp = int(datetime.now(timezone.utc).timestamp() * 1000)
+
+# Рассчитываем подпись
+raw_string = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
+signature  = hashlib.sha256(raw_string.encode()).hexdigest()
+
+# Параметры запроса
+params = {
+    "sum":         sum_,
+    "invid":       invid,
+    "merchant_id": merchant_id,
+    "timestamp":   str(timestamp),
+    "signature":   signature,
+}
+
+# Отправляем запрос
+response = requests.get(FULL_URL, params=params)
+
+# Обработка ответа
+if response.status_code == 200:
+    data = response.json()
+    if data.get("ok"):
+        payment_url = data["url"]
+        print("Перенаправляем пользователя на:", payment_url)
+    else:
+        print("Ошибка:", data)
+else:
+    print("Ошибка запроса:", response.status_code, response.text)
+```
 
   
 
 **Пример запроса через терминал:**
 
 ```bash
-curl -v -G "http://localhost:8000/merchant/" \
- --data-urlencode "invid=test" \
- --data-urlencode "sum=1310.00" \
- --data-urlencode "merchant_id=12b41a9b-6b40-439e-aebe-5405ce7dc38e" \ 
- -H "X-Signature: ff4bc9cbc5c4518a198d224d236614b900d45611d1cc47d8fc5142c26c418245"
+curl -v -G "https://goatx.me/merchant/check/" \
+  --data-urlencode "sum=1300.00" \
+  --data-urlencode "invid=test" \
+  --data-urlencode "merchant_id=f7451e0c-2248-4a90-99be-172d63cf5060" \
+  --data-urlencode "timestamp=1751390673000" \
+  --data-urlencode "signature=adaeba52fbf99ee4bc16f8e5a7d9b5596121636c07fed1c5314f12ae074f312e"
+```
+
+При корректных данных вернётся:
+
+```json
+{
+  "ok": true,
+  "url": "/merchant/?sum=1300.00&invid=test&merchant_id=f7451e0c-2248-4a90-99be-172d63cf5060&timestamp=1751390673000&signature=..."
+}
 ```
 
 
