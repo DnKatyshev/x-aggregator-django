@@ -135,17 +135,14 @@ class Orders(models.Model):
     def _adjust_balances(self, decrease_fields: dict, increase_fields: dict):
         # защита от отрицательного баланса
         for obj, (field, amount) in decrease_fields.items():
-            logger.info(f"BLEAYTTAT {getattr(obj, field), amount, field}")
             if field == "frozen_balance" and getattr(obj, field) < amount:
                 raise ValidationError(f"Insufficient balance on {obj}")
         # вычитаем
         for obj, (field, amount) in decrease_fields.items():
-            logger.info(f"reduce {getattr(obj, field), amount, field}")
             setattr(obj, field, getattr(obj, field) - amount)
             obj.save()
         # прибавляем
         for obj, (field, amount) in increase_fields.items():
-            logger.info(f"increase {getattr(obj, field), amount, field}")
             setattr(obj, field, getattr(obj, field) + amount)
             obj.save()
 
