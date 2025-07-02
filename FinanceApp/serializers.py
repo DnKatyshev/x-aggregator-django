@@ -93,6 +93,7 @@ class OrdersSerializer(serializers.Serializer):
         order.pending()
         order_deadlines(order)
         run_check_status(order)
+        order.trader.balance_control()
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
         return order
 

@@ -265,6 +265,34 @@ class Withdraw(models.Model):
         self.merchant.save()
 
 
+class WithdrawOwner(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(Owner, on_delete=models.CASCADE, verbose_name="Владелец")
+    wallet_address = models.CharField(max_length=255, verbose_name="Адрес кошелька", help_text="Адрес куда выводить")
+    amount = models.FloatField(verbose_name="Сумма")
+    status = models.BooleanField(default=False, verbose_name="Статус")
+    comment = models.TextField(blank=True, null=True, verbose_name="Комментарий")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
+
+    class Meta:
+        verbose_name = "Вывод средств владельца"
+        verbose_name_plural = "Выводы средств владельца"
+
+    def __str__(self):
+        return f"{self.owner}"
+
+    def freeze(self, balance):
+        self.owner.frozen_balance += balance
+        self.owner.balance -= balance
+        self.owner.save()
+
+    def approve(self, balance):
+        self.owner.frozen_balance -= balance
+        self.owner.save()
+
+
+
 class BalanceOperation(models.Model):
     class Type(models.TextChoices):
         MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")

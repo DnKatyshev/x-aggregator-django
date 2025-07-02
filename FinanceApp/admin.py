@@ -15,7 +15,7 @@ from django.utils.timezone import localtime
 
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
-from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw
+from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw, WithdrawOwner
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
@@ -695,6 +695,59 @@ class WithdrawAdmin(admin.ModelAdmin):
             except ValidationError as e:
                 form.add_error("amount", e)
                 raise
+        elif {"status"}.intersection(form.changed_data) and obj.status == True:
+            obj.approve(obj.amount)
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(WithdrawOwner, site=custom_admin_site)
+class WithdrawOwnerAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "amount",
+        "wallet_address",
+        "status",
+        "created_at",
+        "updated_at",
+    )
+    list_filter = ("created_at", "status")
+    search_fields = ("id", "wallet_address")
+    readonly_fields = ("created_at", "updated_at")
+
+    # def get_queryset(self, request):
+    #     qs = super().get_queryset(request)
+    #     if request.user.groups.filter(name=UserGroup.Groups.OWNER).exists():
+    #         return qs.filter(merchant__user_account=request.user)
+    #     return qs
+
+    # def get_form(self, request, obj=None, **kwargs):
+    #     """
+    #     Для пользователя из группы мерчант заполняем поля и деактивируем те что не положено редактировать.
+    #     """
+    #     form = super().get_form(request, obj, **kwargs)
+    #     if not obj and request.user.groups.filter(name=UserGroup.Groups.OWNER).exists():
+    #         try:
+    #             merchant = Merchant.objects.get(user_account=request.user)
+    #             if "merchant" in form.base_fields:
+    #                 form.base_fields["merchant"].initial = merchant.pk
+    #                 form.base_fields["merchant"].disabled = True
+    #             if "status" in form.base_fields:
+    #                 form.base_fields["status"].disabled = True
+    #             if "amount" in form.base_fields:
+    #                 form.base_fields["amount"].initial = merchant.balance
+    #         except Trader.DoesNotExist:
+    #             pass
+    #     return form
+
+    def save_model(self, request, obj, form, change):
+        """
+        При сохраненнии учитываем измененные поля и применяем действия
+        """
+        if not change and obj.status == True:
+            obj.freeze(obj.amount)
+            obj.approve(obj.amount)
+        elif not change:
+            obj.freeze(obj.amount)
         elif {"status"}.intersection(form.changed_data) and obj.status == True:
             obj.approve(obj.amount)
         super().save_model(request, obj, form, change)
