@@ -12,6 +12,9 @@ from UsersApp.models import UserAccounts
 from django.utils import timezone
 from django_celery_beat.models import PeriodicTask
 from django.core.exceptions import ValidationError
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def upload_path(instance, filename, folder=None):
@@ -131,15 +134,18 @@ class Orders(models.Model):
 
     def _adjust_balances(self, decrease_fields: dict, increase_fields: dict):
         # защита от отрицательного баланса
-        for obj, amount in decrease_fields.items():
-            if getattr(obj, amount[0]) < amount[1]:
+        for obj, (field, amount) in decrease_fields.items():
+            logger.info(f"BLEAYTTAT {getattr(obj, field), amount, field}")
+            if field == "frozen_balance" and getattr(obj, field) < amount:
                 raise ValidationError(f"Insufficient balance on {obj}")
         # вычитаем
         for obj, (field, amount) in decrease_fields.items():
+            logger.info(f"reduce {getattr(obj, field), amount, field}")
             setattr(obj, field, getattr(obj, field) - amount)
             obj.save()
         # прибавляем
         for obj, (field, amount) in increase_fields.items():
+            logger.info(f"increase {getattr(obj, field), amount, field}")
             setattr(obj, field, getattr(obj, field) + amount)
             obj.save()
 
@@ -151,8 +157,6 @@ class Orders(models.Model):
         """
         if self._validate_transition(self.Status.COMPLETED) == False:
             return
-        self.status = self.Status.COMPLETED
-        super().save(update_fields=["status"])
 
         self._adjust_balances(
             {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
@@ -160,6 +164,8 @@ class Orders(models.Model):
         )
         if owner := self._get_owner():
             self._adjust_balances({}, {owner: ("balance", self.commission_owner)})
+        self.status = self.Status.COMPLETED
+        super().save(update_fields=["status"])
 
     @transaction.atomic
     def canceled(self):
@@ -192,7 +198,11 @@ class Orders(models.Model):
 
     @transaction.atomic
     def pending(self):
-        print(self._validate_transition(self.Status.PENDING))
+        """
+        Заморозка средств платежки по сделке
+        :return:
+        """
+
         if self._validate_transition(self.Status.PENDING) == False:
             return
 
@@ -207,7 +217,7 @@ class Orders(models.Model):
             if owner:
                 self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
                 create_owner_withdraw_balance_operation(self, owner)
-        if self.status not in (self.Status.PENDING, self.Status.DISPUTE):
+        else:
             self._adjust_balances(
                 {self.trader: ("balance", self.outgoing_amount + self.commission)},
                 {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
@@ -223,8 +233,6 @@ class Orders(models.Model):
         """
         if self._validate_transition(self.Status.DISPUTE) == False:
             return
-        self.status = self.Status.DISPUTE
-        super().save(update_fields=["status"])
 
         if self.status == self.Status.COMPLETED:
             self._adjust_balances(
@@ -233,8 +241,7 @@ class Orders(models.Model):
             )
             create_merchant_withdraw_balance_operation(self)
             create_trader_withdraw_balance_operation(self)
-            owner = self._get_owner()
-            if owner:
+            if owner := self._get_owner():
                 self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
                 create_owner_withdraw_balance_operation(self, owner)
         if self.status not in (self.Status.PENDING, self.Status.DISPUTE):
@@ -242,6 +249,8 @@ class Orders(models.Model):
                 {self.trader: ("balance", self.outgoing_amount + self.commission)},
                 {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
             )
+        self.status = self.Status.DISPUTE
+        super().save(update_fields=["status"])
 
     @transaction.atomic
     def revoke_status_checker(self):
