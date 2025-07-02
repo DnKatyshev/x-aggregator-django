@@ -33,12 +33,10 @@ export default function PaymentFlowPage() {
   const [orderId, setOrderId] = useState(null);
   const [contracts, setContracts] = useState([]);
   const [methodsError, setMethodsError] = useState(null);
-  const [paymentParams, setPaymentParams] = useState(null);
-
-  useEffect(() => {
-    setTheme(isDark);
-  }, [isDark]);
-  
+  const [paymentParams, setPaymentParams] = useState(() => {
+    const saved = sessionStorage.getItem('paymentParams');
+    return saved ? JSON.parse(saved) : null;
+  });
   const [step, setStep] = useState(() => {
     const saved = sessionStorage.getItem('paymentStep');
     return saved ? Number(saved) : 1;
@@ -55,22 +53,23 @@ export default function PaymentFlowPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  // Извлекаем URL-параметры: invid, sum, merchant_id, signature и step
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const invid = params.get('invid');
-    const sum = params.get('sum');
-    const merchant_id = params.get('merchant_id');
-    if (invid && sum && merchant_id) {
-      setPaymentParams({ invid, sum, merchant_id, signature: null });
-  
-      // убираем step и signature из строки запроса
-      params.delete('step');
-      params.delete('signature');
-      window.history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
-    }
-  }, [location.search]);
+    setTheme(isDark);
+  }, [isDark]);
 
+  useEffect(() => {
+    if (!location.search) return;
+    const params = new URLSearchParams(location.search);
+    const allParams = {};
+    for (const [key, value] of params.entries()) {
+      allParams[key] = value;
+    }
+    setPaymentParams(allParams);
+    sessionStorage.setItem('paymentParams', JSON.stringify(allParams));
+    navigate(location.pathname, { replace: true });
+  }, [location.search, location.pathname, navigate]);
+
+  
   useEffect(() => {
     sessionStorage.setItem('paymentStep', step);
   }, [step]);
@@ -84,6 +83,7 @@ export default function PaymentFlowPage() {
   useEffect(() => {
     sessionStorage.setItem('orderData', JSON.stringify(orderData));
   }, [orderData]);
+
 
   // Re-fetch contracts on refresh when coming to step 2
   useEffect(() => {
@@ -116,6 +116,7 @@ export default function PaymentFlowPage() {
           setSelectedMethod={setSelectedMethod}
           setContracts={setContracts}
           paymentParams={paymentParams}
+          setPaymentParams={setPaymentParams}
           onError={setMethodsError}
         />
       ),
@@ -189,7 +190,7 @@ export default function PaymentFlowPage() {
       </div>
   );
 }  
-function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContracts, paymentParams, onError }) {
+function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContracts, paymentParams, setPaymentParams, onError }) {
   const { t } = useTranslation();
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -209,9 +210,13 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         setContracts(json.directions || []);
         // Сохраняем подпись в paymentParams через URL
         const sig = json.signature;
-        const params = new URLSearchParams(search);
-        params.set('signature', sig);
-        window.history.replaceState(null, '', `?${params.toString()}`);
+        const updatedParams = {
+          ...paymentParams,
+          contract_signature: sig,
+        };
+        setPaymentParams(updatedParams);
+        sessionStorage.setItem('paymentParams', JSON.stringify(updatedParams));
+
         // Собираем уникальные способы оплаты
         const allWays = json.directions.flatMap(d =>
           d.contracts.flatMap(c =>
@@ -242,7 +247,7 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         <Button
           key={id}
           className={`w-full py-2 ${selectedMethod === id ? 'bg-blue-600' : 'bg-gray-200'}`}
-          onClick={() => { setSelectedMethod(id); }}
+          onClick={() => { setSelectedMethod(id); onNext();}}
         >
           {label}
         </Button>
@@ -509,23 +514,7 @@ function ScreenshotUpload({ orderId, onNext }) {
   
 }
 
-function Confirmation() {
-  const [paymentParams, setPaymentParams] = useState({
-    invid: null,
-    sum: null,
-    merchant_id: null,
-  });
-  const { t, i18n } = useTranslation();
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setPaymentParams({
-      invid: params.get('invid'),
-      sum: params.get('sum'),
-      merchant_id: params.get('merchant_id'),
-    });
-  }, []);
-
+function Confirmation(paymentParams) {
   return (
     <div className="text-center space-y-4">
       <p className="text-3xl font-semibold">{paymentParams.sum}</p>

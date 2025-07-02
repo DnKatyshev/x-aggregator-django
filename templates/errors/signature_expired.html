@@ -1,0 +1,83 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Ошибка — Подпись просрочена</title>
+  <link rel="icon" href="{% static 'flow/dist/favicon.ico' %}" />
+
+  <style>
+    .error-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 70vh;
+      background-color: #f5f7fa;
+      padding: 2rem;
+    }
+    .error-card {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      max-width: 480px;
+      width: 100%;
+      padding: 2.5rem;
+      text-align: center;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .error-card h1 {
+      font-size: 2.25rem;
+      margin-bottom: 0.5rem;
+      color: #333333;
+    }
+    .error-card p {
+      font-size: 1rem;
+      margin-bottom: 1.5rem;
+      color: #555555;
+      line-height: 1.5;
+    }
+    .error-card a.button {
+      display: inline-block;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      border-radius: 6px;
+      text-decoration: none;
+      background-color: #4A90E2;
+      color: #ffffff;
+      transition: background-color 0.2s ease;
+    }
+    .error-card a.button:hover {
+      background-color: #357ABD;
+    }
+  </style>
+</head>
+<body>
+  <div class="error-container">
+    <div class="error-card">
+      <h1>Подпись просрочена</h1>
+      <p>
+        Похоже, твой запрос пришёл с неверным timestamp
+        <strong>{{ timestamp }}</strong>, но она уже не актуальна.
+        <br><br>
+        Пожалуйста, <strong>обнови страницу</strong> и попробуй ещё раз — на этот раз с
+        <u>свежим timestamp в миллисекундах</u> (UTC).
+      </p>
+      <p style="margin-top: 1.5rem;">
+        🔐 <strong>Формат строки для подписи(signature)</strong> (без пробелов):
+        <br>
+        <code style="
+          display: inline-block;
+          background-color: #f4f4f4;
+          padding: 0.5rem 1rem;
+          border-radius: 6px;
+          font-size: 0.95rem;
+          color: #333;
+          margin-top: 0.5rem;
+        ">
+          sum:invid:api_key:timestamp:merchant_id
+        </code>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
