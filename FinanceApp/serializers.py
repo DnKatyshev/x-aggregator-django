@@ -176,7 +176,7 @@ def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dic
     """
     Синхронная обёртка для _fetch.
     """
-    if headers is None:
+    if not headers:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
     return asyncio.run(_fetch(httpx.AsyncClient(), endpoint, payload, trader_title, headers))
 
