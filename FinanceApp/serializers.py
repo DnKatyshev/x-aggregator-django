@@ -80,6 +80,7 @@ class OrdersSerializer(serializers.Serializer):
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
                 contract__trader__is_active=True,
+                contract__trader__stopped=False,
                 contract__ways__in=ways_qs,
             )
             .distinct()
