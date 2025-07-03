@@ -80,6 +80,7 @@ class OrdersSerializer(serializers.Serializer):
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
                 contract__trader__is_active=True,
+                contract__trader__stopped=False,
                 contract__ways__in=ways_qs,
             )
             .distinct()
@@ -93,6 +94,7 @@ class OrdersSerializer(serializers.Serializer):
         order.pending()
         order_deadlines(order)
         run_check_status(order)
+        order.trader.balance_control()
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
         return order
 
@@ -167,9 +169,9 @@ async def _fetch(
     except httpx.HTTPStatusError as e:
         logger.warning(f"[{trader_title}] статус {e.response.status_code}, ответ: {str(e)}")
         return False, None, {"status": e.response.status_code, "exception": str(e)}
-    except Exception as e:
-        logger.warning(f"[{trader_title}] ошибка: {e}")
-        return False, None, {"exception": str(e)}
+    # except Exception as e:
+    #     logger.warning(f"[{trader_title}] ошибка: {e}")
+    #     return False, None, {"exception": str(e)}
 
 
 def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None) -> tuple[bool, Optional[dict], Optional[dict]]:
@@ -209,7 +211,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         trader_handler = ORDER_DATA.get(trader_obj.title)
         trader_order_data = trader_handler(data)
         if not trader_order_data.is_valid():
-            txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены", extra={"start_time": start})
+            txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены: {trader_order_data.raw}", extra={"start_time": start})
             record_failure(trader_obj.title, str(fake_order.id))
             continue
         card = trader_order_data.requisite_card()
@@ -222,7 +224,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         bank_requisite = trader_order_data.bank()
         record_success(trader_obj.title, str(fake_order.id))
         if not bank_requisite:
-            txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить", extra={"start_time": start})
+            txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}", extra={"start_time": start})
             record_failure(trader_obj.title, str(fake_order.id))
             continue
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
