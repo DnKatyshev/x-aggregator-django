@@ -384,6 +384,7 @@ class ReceiveOrderStatus(APIView):
         status_value = request.data.get("status") or request.data.get("Status")
         signature = request.data.get("signature") or request.data.get("SignatureValue")
         if not order_id or not status_value or not signature:
+            logger.warning(f"Error data: {request.data}, {request.headers}")
             return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
         order = get_object_or_404(Orders, id=order_id)
         trader_hendler = ORDER_DATA.get(order.trader.title)  # TODO продумать унификацию под любые платежки
