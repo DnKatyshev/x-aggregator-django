@@ -14,6 +14,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from utils.invid_utils import generate_invid
+
 from .models import Merchant, MerchantContracts
 from .serializer import MerchantSerializer
 
@@ -21,8 +23,10 @@ logger = logging.getLogger(__name__)
 
 TIME_THRESHOLD = 1000  # milliseconds
 
+
 def test_signature_page(request):
     return render(request, "merchant_signature_test.html")
+
 
 def main_view(request):
     """
@@ -40,26 +44,28 @@ class CheckSignatureView(APIView):
         timestamp = request.query_params.get("timestamp")
 
         if not all([invid, sum_, merchant_id, signature, timestamp]):
-            return Response({"detail": "Missing parameters"}, status=400)
+            return render(request, "missing_param.html", status=400)
 
+        # Базовая проверка подписи
         merchant = get_object_or_404(Merchant, pk=merchant_id)
         api_key = merchant.user_account.api_key
 
         current_time = int(datetime.now(timezone.utc).timestamp() * 1000)
         ts = int(timestamp)
-
         if abs(current_time - ts) > TIME_THRESHOLD:
-            return Response({"detail": "Signature expired"}, status=400)
+            return render(request, "signature_expired.html", status=400)
 
         raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
         calc = hashlib.sha256(raw.encode()).hexdigest()
-
         if calc != signature:
             return Response({"detail": "Invalid signature"}, status=400)
 
-        # Вернём URL для перехода на flow с этими параметрами
+        # Генерируем закодированный invid
+        new_invid = generate_invid(invid, ts)
+
+        # Формируем URL
         base_url = "https://goatx.me/merchant/"
-        query = f"?sum={sum_}&invid={invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
+        query = f"?sum={sum_}&invid={new_invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
         return Response({"ok": True, "url": base_url + query})
 
 

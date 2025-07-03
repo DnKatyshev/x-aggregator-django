@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { setTheme, getInitialTheme } from '../themeUtils';
 import ToggleThemeButton from '../components/ToggleThemeButton'
+import { validateInvid, extractOriginalInvid } from '../invidUtils';
 
 function getCookie(name) {
   let cookieValue = null;
@@ -59,16 +60,35 @@ export default function PaymentFlowPage() {
 
   useEffect(() => {
     if (!location.search) return;
+  
     const params = new URLSearchParams(location.search);
-    const allParams = {};
-    for (const [key, value] of params.entries()) {
-      allParams[key] = value;
+    const rawInvid = params.get('invid');
+    const timestamp = params.get('timestamp');
+  
+    if (!rawInvid || !timestamp) {
+      navigate('/error/invalid-invid', { replace: true });
+      return;
     }
+  
+    const validRaw = validateInvid(rawInvid, Number(timestamp));
+  
+    if (!validRaw) {
+      navigate('/error/invalid-invid', { replace: true });
+      return;
+    }
+  
+    const invid = extractOriginalInvid(rawInvid);
+  
+    const allParams = {
+      ...Object.fromEntries(params.entries()),
+      invid,             
+    };
+  
     setPaymentParams(allParams);
     sessionStorage.setItem('paymentParams', JSON.stringify(allParams));
     navigate(location.pathname, { replace: true });
   }, [location.search, location.pathname, navigate]);
-
+  
   
   useEffect(() => {
     sessionStorage.setItem('paymentStep', step);
@@ -88,6 +108,7 @@ export default function PaymentFlowPage() {
   // Re-fetch contracts on refresh when coming to step 2
   useEffect(() => {
     if (paymentParams && selectedMethod && contracts.length === 0) {
+      console.log("paymentParams:", paymentParams);
       let active = true;
       (async () => {
         const res = await fetch(
@@ -220,7 +241,6 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         // Собираем уникальные способы оплаты
         const allWays = json.directions.flatMap(d =>
           d.contracts.flatMap(c =>
-            // ensure c.ways is always an array
             (Array.isArray(c.ways) ? c.ways : [c.ways]).map(w => w.code)
           )
         );
