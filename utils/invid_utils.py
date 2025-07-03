@@ -30,23 +30,3 @@ def generate_invid(original_invid: str, timestamp: int) -> str:
     suffix = to_base36(timestamp)
     return prefix + original_invid + suffix
 
-
-def extract_original_invid(encoded_invid: str) -> str:
-    """
-    Извлекает оригинальный invid из сгенерированного токена.
-    """
-    return encoded_invid[1:-SUFFIX_LENGTH]
-
-
-def validate_invid(encoded_invid: str, timestamp: int) -> bool:
-    """
-    Проверяет, что переданный encoded_invid соответствует данному timestamp.
-    """
-    ts_str = str(timestamp)
-    expected_prefix = 'O' if ts_str.startswith('1') else 'X'
-    if encoded_invid[0] != expected_prefix:
-        return False
-
-    actual_suffix = encoded_invid[-SUFFIX_LENGTH:]
-    expected_suffix = to_base36(timestamp)
-    return actual_suffix == expected_suffix
