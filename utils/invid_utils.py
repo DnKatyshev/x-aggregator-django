@@ -10,7 +10,7 @@ def to_base36(n: int, length: int = SUFFIX_LENGTH) -> str:
     Кодирует число n в base36 строку фиксированной длины.
     Если n слишком велико — берёт n % (36**length).
     """
-    n = n % (36 ** length)
+    n = n % (36**length)
     s = ""
     for _ in range(length):
         s = BASE36[n % 36] + s
@@ -26,7 +26,6 @@ def generate_invid(original_invid: str, timestamp: int) -> str:
       3) 8-символьная base36-метка от timestamp
     """
     ts_str = str(timestamp)
-    prefix = 'O' if ts_str.startswith('1') else 'X'
+    prefix = "O" if ts_str.startswith("1") else "X"
     suffix = to_base36(timestamp)
     return prefix + original_invid + suffix
-
