@@ -15,7 +15,7 @@ from django.utils.timezone import localtime
 
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
-from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw
+from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw, WithdrawOwner
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
@@ -695,6 +695,34 @@ class WithdrawAdmin(admin.ModelAdmin):
             except ValidationError as e:
                 form.add_error("amount", e)
                 raise
+        elif {"status"}.intersection(form.changed_data) and obj.status == True:
+            obj.approve(obj.amount)
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(WithdrawOwner, site=custom_admin_site)
+class WithdrawOwnerAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "amount",
+        "wallet_address",
+        "status",
+        "created_at",
+        "updated_at",
+    )
+    list_filter = ("created_at", "status")
+    search_fields = ("id", "wallet_address")
+    readonly_fields = ("created_at", "updated_at")
+
+    def save_model(self, request, obj, form, change):
+        """
+        При сохраненнии учитываем измененные поля и применяем действия
+        """
+        if not change and obj.status == True:
+            obj.freeze(obj.amount)
+            obj.approve(obj.amount)
+        elif not change:
+            obj.freeze(obj.amount)
         elif {"status"}.intersection(form.changed_data) and obj.status == True:
             obj.approve(obj.amount)
         super().save_model(request, obj, form, change)
