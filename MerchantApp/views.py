@@ -21,7 +21,7 @@ from .serializer import MerchantSerializer
 
 logger = logging.getLogger(__name__)
 
-TIME_THRESHOLD = 1000  # milliseconds
+TIME_THRESHOLD = 30 * 100000  # milliseconds
 
 
 def test_signature_page(request):
@@ -64,7 +64,8 @@ class CheckSignatureView(APIView):
         new_invid = generate_invid(invid, ts)
 
         # Формируем URL
-        base_url = "https://goatx.me/merchant/"
+        # "https://goatx.me/merchant/"
+        base_url = "http://127.0.0.1:8000/merchant/"
         query = f"?sum={sum_}&invid={new_invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
         return Response({"ok": True, "url": base_url + query})
 

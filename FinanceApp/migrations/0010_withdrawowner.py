@@ -6,28 +6,27 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0009_alter_balanceoperation_type'),
-        ('OwnerApp', '0002_alter_owner_options'),
+        ("FinanceApp", "0009_alter_balanceoperation_type"),
+        ("OwnerApp", "0002_alter_owner_options"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='WithdrawOwner',
+            name="WithdrawOwner",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('wallet_address', models.CharField(help_text='Адрес куда выводить', max_length=255, verbose_name='Адрес кошелька')),
-                ('amount', models.FloatField(verbose_name='Сумма')),
-                ('status', models.BooleanField(default=False, verbose_name='Статус')),
-                ('comment', models.TextField(blank=True, null=True, verbose_name='Комментарий')),
-                ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Дата создания')),
-                ('updated_at', models.DateTimeField(auto_now=True, verbose_name='Дата обновления')),
-                ('owner', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='OwnerApp.owner', verbose_name='Владелец')),
+                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ("wallet_address", models.CharField(help_text="Адрес куда выводить", max_length=255, verbose_name="Адрес кошелька")),
+                ("amount", models.FloatField(verbose_name="Сумма")),
+                ("status", models.BooleanField(default=False, verbose_name="Статус")),
+                ("comment", models.TextField(blank=True, null=True, verbose_name="Комментарий")),
+                ("created_at", models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")),
+                ("updated_at", models.DateTimeField(auto_now=True, verbose_name="Дата обновления")),
+                ("owner", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="OwnerApp.owner", verbose_name="Владелец")),
             ],
             options={
-                'verbose_name': 'Вывод средств владельца',
-                'verbose_name_plural': 'Выводы средств владельца',
+                "verbose_name": "Вывод средств владельца",
+                "verbose_name_plural": "Выводы средств владельца",
             },
         ),
     ]

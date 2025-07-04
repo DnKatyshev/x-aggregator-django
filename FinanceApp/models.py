@@ -292,7 +292,6 @@ class WithdrawOwner(models.Model):
         self.owner.save()
 
 
-
 class BalanceOperation(models.Model):
     class Type(models.TextChoices):
         MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
