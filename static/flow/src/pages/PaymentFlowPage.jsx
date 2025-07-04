@@ -280,9 +280,10 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
   const { t } = useTranslation();
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [requisites, setRequisites] = useState(null);
+  const [isConfirmed, setIsConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showProcessingMessage, setShowProcessingMessage] = useState(false);
 
   // Таймер обратного отсчёта
   useEffect(() => {
@@ -344,10 +345,15 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
 
   // Polling статуса каждые 10 сек
   useEffect(() => {
-    if (!orderId) return;
-    const interval = setInterval(async () => {
+    if (!orderData.orderId) return;
+  
+    const timeout = setTimeout(() => {
+      setShowProcessingMessage(true);
+    }, 30000); // 30 сек
+  
+    let interval = setInterval(async () => {
       try {
-        const res = await fetch('/check/', {
+        const res = await fetch('/api/order/check/', {
           method: 'POST',
           credentials: 'include',
           headers: {
@@ -357,22 +363,29 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
           body: JSON.stringify({
             contract: contractId,
             invid: paymentParams.invid,
-            signature: paymentParams.signature,
+            signature: paymentParams.contract_signature,
           }),
         });
         if (!res.ok) throw new Error('Ошибка проверки статуса');
         const data = await res.json();
         console.log("[CardForm] status response:", data);
-        if (data.status === 'paid') {
+  
+        if (data.status === 'confirmed') {
+          setIsConfirmed(true);
           clearInterval(interval);
-          onPaid();
+          clearTimeout(timeout); // отменяем сообщение
         }
       } catch (e) {
         console.error(e);
       }
     }, 10000);
-    return () => clearInterval(interval);
-  }, [orderId]);
+  
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [orderData.orderId, contractId, paymentParams]);
+  
 
   // Если ошибка при создании заказа
   if (error) return <p className="text-red-500">{error}</p>;
@@ -414,9 +427,14 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
         </div>
       )}
       {orderData.requisites.fio && <p className="text-sm">{t('payment.fio')}: {orderData.requisites.fio}</p>}
-      <Button className="w-full mt-2 bg-green-600 hover:bg-green-700" onClick={() => setShowConfirm(true)}>
-        {t('payment.paid_button')}
-      </Button>
+      {isConfirmed && (
+        <Button
+          className="w-full mt-2 bg-green-600 hover:bg-green-700"
+          onClick={() => setShowConfirm(true)}
+        >
+          {t('payment.paid_button')}
+        </Button>
+      )}
       {showConfirm && (
         <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
           <div className="bg-white dark:bg-gray-700 rounded p-6 max-w-sm text-center space-y-4">
@@ -534,7 +552,9 @@ function ScreenshotUpload({ orderId, onNext }) {
   
 }
 
-function Confirmation(paymentParams) {
+function Confirmation({ paymentParams }) {
+  const { t } = useTranslation();
+  console.log(paymentParams)
   return (
     <div className="text-center space-y-4">
       <p className="text-3xl font-semibold">{paymentParams.sum}</p>
