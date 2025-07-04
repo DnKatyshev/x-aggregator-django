@@ -426,6 +426,9 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
           </Button>
         </div>
       )}
+      {!isConfirmed && showProcessingMessage && (
+        <p className="text-yellow-400 text-sm">{t('payment.processing')}</p>
+      )}      
       {orderData.requisites.fio && <p className="text-sm">{t('payment.fio')}: {orderData.requisites.fio}</p>}
       {isConfirmed && (
         <Button
