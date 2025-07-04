@@ -219,6 +219,7 @@ class CreateOrderView(APIView):
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             data_ser["id"] = x.id
             data_ser["created_at"] = x.created_at.isoformat()
+            data_ser["ttl"] = max(int((x.merchant_deadline * 60) - (x.created_at - timezone.now()).total_seconds()), 0)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -317,6 +318,7 @@ class BasicCreateOrderView(APIView):
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             data_ser["id"] = x.id
             data_ser["created_at"] = x.created_at.isoformat()
+            data_ser["ttl"] = max(int((x.merchant_deadline * 60) - (x.created_at - timezone.now()).total_seconds()), 0)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -480,6 +482,7 @@ class CheckOrderView(APIView):
         order_ser["stock_market"] = order.stock_market.name
         order_ser["id"] = order.id
         order_ser["created_at"] = order.created_at.isoformat()
+        order_ser["ttl"] = max(int((order.merchant_deadline * 60) - (order.created_at - timezone.now()).total_seconds()), 0)
         return Response(order_ser, status=status.HTTP_200_OK)
 
 
