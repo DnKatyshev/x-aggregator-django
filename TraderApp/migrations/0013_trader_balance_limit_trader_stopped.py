@@ -4,20 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('TraderApp', '0012_alter_traderbanks_code_alter_traderbanks_name'),
+        ("TraderApp", "0012_alter_traderbanks_code_alter_traderbanks_name"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='trader',
-            name='balance_limit',
-            field=models.FloatField(default=-5000.0, verbose_name='Лимит баланса платежки/провайдера в USDT'),
+            model_name="trader",
+            name="balance_limit",
+            field=models.FloatField(default=-5000.0, verbose_name="Лимит баланса платежки/провайдера в USDT"),
         ),
         migrations.AddField(
-            model_name='trader',
-            name='stopped',
-            field=models.BooleanField(default=False, help_text='Остановлен до пополнения баланса', verbose_name='Остановлен?'),
+            model_name="trader",
+            name="stopped",
+            field=models.BooleanField(default=False, help_text="Остановлен до пополнения баланса", verbose_name="Остановлен?"),
         ),
     ]

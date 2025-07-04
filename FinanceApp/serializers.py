@@ -87,6 +87,7 @@ class OrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.save()
         order.pending()
         order_deadlines(order)
         run_check_status(order)
@@ -121,12 +122,14 @@ async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_
     try:
         # response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
         response = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=10, headers=headers)
+        logger.warning(f"response text: {response.json()}")
         response.raise_for_status()
         logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}, ответ: {response.text}")
     except httpx.RequestError as e:
-        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e}, ответ: {response.text}")
+        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e.response}, ответ: {response.text}")
         return None
     else:
+        logger.warning(f"response text: {response.text}")
         return response.json()
 
 
@@ -345,6 +348,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.save()
         order.pending()
         order_deadlines(order)
         run_check_status(order)
