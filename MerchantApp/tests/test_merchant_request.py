@@ -5,13 +5,14 @@ from datetime import datetime, timezone
 
 import requests
 
-STORE_FILE   = "current_sum.txt"
-DEFAULT_SUM  = 1311.00
+STORE_FILE = "current_sum.txt"
+DEFAULT_SUM = 1311.00
 
 # === Настройки ===
 BASE_URL = "http://localhost:8000"
 ENDPOINT = "/merchant/check/"
 FULL_URL = f"{BASE_URL}{ENDPOINT}"
+
 
 def read_sum() -> float:
     if not os.path.exists(STORE_FILE):
@@ -24,9 +25,11 @@ def read_sum() -> float:
         # file corrupted or non‑numeric
         return DEFAULT_SUM
 
+
 def write_sum(val: float):
     with open(STORE_FILE, "w") as f:
         f.write(f"{val:.2f}")
+
 
 # 1) загрузка предыдущего значения (или дефолта)
 current = read_sum()

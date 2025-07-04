@@ -21,16 +21,19 @@ from .serializer import MerchantSerializer
 
 logger = logging.getLogger(__name__)
 
-TIME_THRESHOLD = 30*100000  # milliseconds
+TIME_THRESHOLD = 30 * 100000  # milliseconds
+
 
 def test_signature_page(request):
     return render(request, "merchant_signature_test.html")
+
 
 def main_view(request):
     """
     Рендерит шаблон main_site.html с React.
     """
     return render(request, "main/main_site.html", {"title": "Главная"})
+
 
 class CheckSignatureView(APIView):
     def get(self, request):
@@ -61,16 +64,11 @@ class CheckSignatureView(APIView):
         new_invid = generate_invid(invid, ts)
 
         # Формируем URL
-        #"https://goatx.me/merchant/"
+        # "https://goatx.me/merchant/"
         base_url = "http://127.0.0.1:8000/merchant/"
-        query = (
-            f"?sum={sum_}"
-            f"&invid={new_invid}"
-            f"&merchant_id={merchant_id}"
-            f"&timestamp={timestamp}"
-            f"&signature={signature}"
-        )
+        query = f"?sum={sum_}&invid={new_invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
         return Response({"ok": True, "url": base_url + query})
+
 
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """

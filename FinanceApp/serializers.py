@@ -349,13 +349,13 @@ class BasicOrdersSerializer(serializers.Serializer):
                 contract__asset=merchant_contract.asset,
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
+                contract__trader__is_active=True,
+                contract__trader__stopped=False,
                 contract__ways__in=ways_qs,
             )
             .distinct()
             .order_by("fee")
         )
-        print(ranges)
-
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных платежек по условию контракта", extra={"start_time": start})
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
