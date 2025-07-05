@@ -2,9 +2,10 @@ import asyncio
 import json
 import logging
 import uuid
+from typing import Optional, Any
 
 import httpx
-from asgiref.sync import async_to_sync
+import redis
 from django.db.models import Q
 from django.forms.models import model_to_dict
 from django.utils import timezone
@@ -20,12 +21,14 @@ from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
 from TraderApp.models import Trader, TraderContractRange, TraderDetails
+from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 from utils.calculate import CalcCourse
 
 from .models import Orders
 from .tasks import run_check_status
 from .utils import order_deadlines
 
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
 
@@ -77,6 +80,7 @@ class OrdersSerializer(serializers.Serializer):
                 min_limit__lte=incoming_amount,
                 max_limit__gte=incoming_amount,
                 contract__trader__is_active=True,
+                contract__trader__stopped=False,
                 contract__ways__in=ways_qs,
             )
             .distinct()
@@ -91,6 +95,7 @@ class OrdersSerializer(serializers.Serializer):
         order.pending()
         order_deadlines(order)
         run_check_status(order)
+        order.trader.balance_control()
         txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
         return order
 
@@ -111,52 +116,72 @@ class OrdersSerializer(serializers.Serializer):
         return valid_currency and valid_bank
 
 
-async def fetch(client: httpx.AsyncClient, endpoint: str, payload: dict, trader_title: str, headers: dict = None) -> dict or None:
+def _cleanup_old_events(trader: str, window_seconds=3600) -> None:
     """
-    Асинхронно отправляет HTTP POST запрос к платежке/провайдеру.
-    При успешном ответе возвращает данные в формате JSON,
-    при ошибке или таймауте — None.
+    Удаляем из множеств события старше WINDOW_SECONDS
+    """
+    now = timezone.now().timestamp()
+    cutoff = now - window_seconds
+    redis_client.zremrangebyscore(f"trader:{trader}:success", 0, cutoff)
+    redis_client.zremrangebyscore(f"trader:{trader}:failure", 0, cutoff)
+
+
+def record_success(trader: str, member: str) -> None:
+    """
+    Записываем событие успеха для трейдера в Redis
+    """
+    redis_client.zadd(f"trader:{trader}:success", {member: timezone.now().timestamp()})
+
+
+def record_failure(trader: str, member: str) -> None:
+    """
+    Записываем событие неуспеха для трейдера в Redis
+    """
+    redis_client.zadd(f"trader:{trader}:failure", {member: timezone.now().timestamp()})
+
+
+def get_priority(trader: str) -> float:
+    """
+    Получаем приоритет (разницу успехов и неуспехов) за последний час
+    """
+    _cleanup_old_events(trader)
+    succ = redis_client.zcard(f"trader:{trader}:success")
+    fail = redis_client.zcard(f"trader:{trader}:failure")
+    if succ + fail == 0:
+        return 1
+    elif succ == 0 and fail > 0:
+        return 0
+    else:
+        return (succ / (succ + fail)) - 0.001
+
+
+async def _fetch(
+    client: httpx.AsyncClient, endpoint: str, payload: dict, trader_title: str, headers: dict
+) -> tuple[bool, Optional[dict], Optional[dict]]:
+    """
+    Асинхронный HTTP POST запрос.
+    Возвращает (success, data, error_info).
+    """
+    try:
+        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2, headers=headers, follow_redirects=True)
+        resp.raise_for_status()
+        logger.info(f"[{trader_title}] статус {resp.status_code}")
+        return True, resp.json(), None
+    except httpx.HTTPStatusError as e:
+        logger.warning(f"[{trader_title}] статус {e.response.status_code}, ответ: {str(e)}")
+        return False, None, {"status": e.response.status_code, "exception": str(e)}
+    # except Exception as e:
+    #     logger.warning(f"[{trader_title}] ошибка: {e}")
+    #     return False, None, {"exception": str(e)}
+
+
+def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None) -> tuple[bool, Optional[dict], Optional[dict]]:
+    """
+    Синхронная обёртка для _fetch.
     """
     if not headers:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    try:
-        # response = await client.post(endpoint, json=payload, timeout=10, headers=headers)
-        response = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=10, headers=headers)
-        logger.warning(f"response text: {response.json()}")
-        response.raise_for_status()
-        logger.info(f"Запрос платежке/провайдеру {trader_title} отправлен успешно, статус: {response.status_code}, ответ: {response.text}")
-    except httpx.RequestError as e:
-        logger.warning(f"Ошибка при отправке запроса платежке/провайдеру {trader_title} по адресу {endpoint}: {e.response}, ответ: {response.text}")
-        return None
-    else:
-        logger.warning(f"response text: {response.text}")
-        return response.json()
-
-
-async def query_trader_requisites(tasks):
-    """
-    Асинхронно шлёт HTTP-запросы к платежкам/провайдерам.
-    Возвращает список кортежей (range_id, response_json) или (range_id, None) при ошибке/таймауте.
-    """
-    results = []
-    async with httpx.AsyncClient() as client:
-        coros = []
-        for t in tasks:
-            coros.append(
-                asyncio.wait_for(
-                    fetch(client, t["endpoint"], t["payload"], t.get("title", ""), t.get("headers", "")),
-                    timeout=2,
-                )
-            )
-        responses = await asyncio.gather(*coros, return_exceptions=True)
-        for t, resp in zip(tasks, responses, strict=False):
-            if isinstance(resp, Exception) or resp is None:
-                results.append((t["range_id"], None))
-                logger.warning(f"Отправлено платежке/провайдеру: {t}\n Ответ: {resp}")
-            else:
-                results.append((t["range_id"], resp))
-                logger.info(f"Получен ответ: {resp}")
-    return results
+    return asyncio.run(_fetch(httpx.AsyncClient(), endpoint, payload, trader_title, headers))
 
 
 def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, start, og_amount=0, way_in=None) -> Orders:
@@ -169,40 +194,27 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         country=m_contract.direction.give_away.bank.country,
     )
     tasks = []
+    trader_set = set()
     for r in ranges:
-        if way_in:
-            headers, payload = gen_payload(r.contract.trader, fake_order, way_in)
-            tasks.append(
-                {
-                    "range_id": str(r.id),
-                    "endpoint": r.contract.trader.address_received,
-                    "payload": payload,
-                    "title": r.contract.trader.title,
-                    "headers": headers,
-                }
-            )
-        else:
-            for way in m_contract.ways.values(
-                "code"
-            ):  # TODO возможно надо генерить новый ид для каждого метода, Так же возможно нужно как то определять какой метод раньше
-                headers, payload = gen_payload(r.contract.trader, fake_order, way.get("code"))
-                tasks.append(
-                    {
-                        "range_id": str(r.id),
-                        "endpoint": r.contract.trader.address_received,
-                        "payload": payload,
-                        "title": r.contract.trader.title,
-                        "headers": headers,
-                    }
-                )
-    responses = async_to_sync(query_trader_requisites)(tasks)
+        way_codes = [way_in] if way_in else [w.get("code") for w in m_contract.ways.values("code")]
+        for code in way_codes:
+            headers, payload = gen_payload(r.contract.trader, fake_order, code)
+            tasks.append((str(r.id), r.contract.trader, headers, payload))
+            trader_set.add(r.contract.trader.title)
+    priority_map = {title: get_priority(title) for title in trader_set}
+    tasks.sort(key=lambda t: priority_map.get(t[1].title, 0), reverse=True)
     results = []
-    for range_id, data in responses:
-        if not data:
+    for range_id, trader_obj, headers, payload in tasks:
+        success, data, error = fetch(trader_obj.address_received, payload, trader_obj.title, headers)
+        if not success:
+            record_failure(trader_obj.title, str(fake_order.id))
             continue
-        trader_obj = ranges.get(id=range_id).contract.trader
         trader_handler = ORDER_DATA.get(trader_obj.title)
         trader_order_data = trader_handler(data)
+        if not trader_order_data.is_valid():
+            txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены: {trader_order_data.raw}", extra={"start_time": start})
+            record_failure(trader_obj.title, str(fake_order.id))
+            continue
         card = trader_order_data.requisite_card()
         phone = trader_order_data.requisite_phone()
         fio = trader_order_data.requisite_fio()
@@ -211,30 +223,33 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         update_status_url = trader_order_data.status_url()
         method_requisite = trader_order_data.payment_method()
         bank_requisite = trader_order_data.bank()
+        record_success(trader_obj.title, str(fake_order.id))
         if not bank_requisite:
-            txn_logger.warning(f"Create order failed: Реквквезиты получены с неизвестым банком: ({bank_requisite})", extra={"start_time": start})
+            txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}", extra={"start_time": start})
+            record_failure(trader_obj.title, str(fake_order.id))
             continue
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
-        if not tc.trader.is_active:
-            continue
         currency = Currencies.objects.filter(asset=tc.direction.give_away.asset, bank__code=bank_requisite).first()
         if not currency:
             txn_logger.warning(f"Currencies not found: asset {tc.direction.give_away.asset}, bank {bank_requisite}", extra={"start_time": start})
+            record_failure(trader_obj.title, str(fake_order.id))
             continue
         conditions = Q()
         if card:
             conditions &= Q(card_number=card)
         if phone:
             conditions &= Q(phone_number=phone)
-        existing = TraderDetails.objects.filter(trader=tc.trader, currency=currency).filter(conditions).first() if conditions else None
+        existing = TraderDetails.objects.filter(trader=trader_obj, currency=currency).filter(conditions).first() if conditions else None
         if existing:
             if not existing.is_details_active:
+                txn_logger.warning(f"Реквизиты {existing.id} отключены, ищем следующие", extra={"start_time": start})
+                record_failure(trader_obj.title, str(fake_order.id))
                 continue
             td = existing
         else:
             td = TraderDetails.objects.create(
-                trader=tc.trader,
+                trader=trader_obj,
                 currency=currency,
                 card_number=card,
                 fio=fio,
@@ -242,6 +257,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 is_details_active=True,
             )
         results.append((current_range, td, update_status_url, method_requisite))
+        break
     if not results:
         if og_amount == 0 and m_contract.amount_up:
             txn_logger.info(
@@ -252,9 +268,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             f"Create order failed: Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})", extra={"start_time": start}
         )
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
-
-    # Выбор наименьшей комиссии
-    best_range, best_td, check_status_url, way = min(results, key=lambda x: x[0].fee)
+    best_range, best_td, check_status_url, way = results[0]
     calc_data_fee = CalcCourse().get_all_fee(m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee)
     way = Way.objects.get(code=way)
     fake_order.check_status_url = check_status_url

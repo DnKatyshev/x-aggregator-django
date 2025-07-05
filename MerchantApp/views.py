@@ -1,7 +1,9 @@
 # MerchantApp/views.py
 import hashlib
 import logging
+import time
 from collections import OrderedDict
+from datetime import datetime, timezone
 
 import requests
 from django.conf import settings
@@ -12,10 +14,18 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from utils.invid_utils import generate_invid
+
 from .models import Merchant, MerchantContracts
 from .serializer import MerchantSerializer
 
 logger = logging.getLogger(__name__)
+
+TIME_THRESHOLD = 30 * 100000  # milliseconds
+
+
+def test_signature_page(request):
+    return render(request, "merchant_signature_test.html")
 
 
 def main_view(request):
@@ -25,36 +35,49 @@ def main_view(request):
     return render(request, "main/main_site.html", {"title": "Главная"})
 
 
+class CheckSignatureView(APIView):
+    def get(self, request):
+        invid = request.query_params.get("invid")
+        sum_ = request.query_params.get("sum")
+        merchant_id = request.query_params.get("merchant_id")
+        signature = request.query_params.get("signature")
+        timestamp = request.query_params.get("timestamp")
+
+        if not all([invid, sum_, merchant_id, signature, timestamp]):
+            return render(request, "missing_param.html", status=400)
+
+        # Базовая проверка подписи
+        merchant = get_object_or_404(Merchant, pk=merchant_id)
+        api_key = merchant.user_account.api_key
+
+        current_time = int(datetime.now(timezone.utc).timestamp() * 1000)
+        ts = int(timestamp)
+        if abs(current_time - ts) > TIME_THRESHOLD:
+            return render(request, "signature_expired.html", status=400)
+
+        raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
+        calc = hashlib.sha256(raw.encode()).hexdigest()
+        if calc != signature:
+            return Response({"detail": "Invalid signature"}, status=400)
+
+        # Генерируем закодированный invid
+        new_invid = generate_invid(invid, ts)
+
+        # Формируем URL
+        # "https://goatx.me/merchant/"
+        base_url = "http://127.0.0.1:8000/merchant/"
+        query = f"?sum={sum_}&invid={new_invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
+        return Response({"ok": True, "url": base_url + query})
+
+
 class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    GET /merchant/?invid=…&sum=…&merchant_id=…        — верификация подписи (X-Signature)
+    GET /merchant/?invid=…&sum=…&merchant_id=…&signature=…&timestamp=…
     GET /merchant/, GET /merchant/{pk}/, GET /merchant/{pk}/contracts/
     """
 
     queryset = Merchant.objects.filter(is_active=True)
     serializer_class = MerchantSerializer
-
-    def list(self, request, *args, **kwargs):
-        invid = request.query_params.get("invid")
-        sum_ = request.query_params.get("sum")
-        merchant_id = request.query_params.get("merchant_id")
-        signature = request.headers.get("X-Signature")
-
-        if not all([invid, sum_, merchant_id, signature]):
-            return render(request, "errors/missing_param.html", status=400)
-
-        # Если пришли все четыре — это попытка зайти в React-флоу
-        merchant = get_object_or_404(Merchant, pk=merchant_id)
-        api_key = merchant.user_account.api_key
-
-        raw = f"{sum_}:{invid}:{api_key}:{merchant_id}"
-        calc = hashlib.sha256(raw.encode()).hexdigest()
-
-        if calc != signature:
-            return Response({"detail": "Неверная подпись"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Подпись верна → рендерим React-приложение
-        return main_view(request)
 
     @action(detail=True, methods=["get"], url_path="contracts")
     def available_contracts(self, request, pk=None):

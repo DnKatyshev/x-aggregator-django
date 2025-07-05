@@ -315,7 +315,7 @@ class PandaPayIntegrations(IntegrationService):
                 return True
             else:
                 self.logger.warning(
-                    f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}",
+                    f"Something went wrong while creating appeal: {create_appeal_request.status_code} - {create_appeal_request.content}",
                     extra={"start_time": start},
                 )
                 return False
@@ -336,9 +336,17 @@ class PandaPayIntegrations(IntegrationService):
                 return False
 
     def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
-        """Prepare and send an appeal request to Pandapay API."""
         url = f"{self.base_url}/disputes"
-        headers, files = self.pandapay_creds._gen_header_and_payload(self._prepare_create_files(appeal), "multipart/form-data")
+        headers, _ = self.pandapay_creds._gen_header_and_payload({}, "multipart/form-data")
+        data = self._prepare_create_files(appeal)
+        form_fields = [
+            ("order_id", (None, data["order_id"])),
+            ("reason", (None, data["reason"])),
+            ("amount", (None, data["amount"])),
+        ]
+        evidence_files = [("evidence[]", file_tuple) for file_tuple in data["evidence"]]
+
+        files = form_fields + evidence_files
         return httpx.post(url, headers=headers, files=files)
 
     def _reopen_appeal_request(self, appeal: Appeal, appeal_uuid) -> httpx.Response:
@@ -350,23 +358,28 @@ class PandaPayIntegrations(IntegrationService):
         return {"evidence": self._get_evidence(appeal)}
 
     def _prepare_create_files(self, appeal: Appeal) -> dict:
-        return {
-            "order_id": self._get_order_id(appeal),
+        data = {
+            "order_id": "20e62ec8-d4c6-40ac-81ec-b993047e616a",
             "reason": self._get_reason(appeal),
-            "amount": {float(appeal.sum)},
-            "evidence": self._get_evidence(appeal),
+            "amount": str(float(appeal.sum)),
         }
+        return {**data, "evidence": self._get_evidence(appeal)}
 
     def _get_evidence(self, appeal):
         appeal_files = File.objects.filter(order=appeal.order).order_by("-created_datetime")[:5]
         files = []
+        self.logger.info(f"appeal files: {appeal_files}")
+
         for appeal_file in appeal_files:
-            if appeal_file.file:
-                try:
-                    file_handle = open(appeal_file.file.path, "rb")
-                    files.append((appeal_file.file.name, file_handle))
-                except Exception:
-                    pass
+            if not appeal_file.file:
+                continue
+            try:
+                path = appeal_file.file.path
+                file_handle = open(path, "rb")
+                files.append((appeal_file.file.name, file_handle, "application/octet-stream"))
+            except Exception as e:
+                self.logger.warning(f"Skipping file {appeal_file.file.name}: {e}")
+                continue
 
         return files
 
@@ -376,10 +389,10 @@ class PandaPayIntegrations(IntegrationService):
             return
         args = json.loads(periodic_task.args)
         url = args[1]
-        return url.rsplit("/", 1)[-1]
+        return url.rsplit("/", 1)[-1] or "20e62ec8-d4c6-40ac-81ec-b993047e616a"
 
     def _get_reason(self, appeal):
-        if appeal.sum != appeal.order.sum:
+        if appeal.sum != appeal.order.incoming_amount:
             return "amount_mismatch"
         else:
             return "payment_made"

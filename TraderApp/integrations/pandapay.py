@@ -8,6 +8,7 @@ import httpx
 from django.utils import timezone
 
 from FinanceApp.models import Orders
+from TraderApp.integrations.basic import DataMap
 from TraderApp.models import TraderBanks
 from config.settings import PANDAPAY_API_KEY, PANDAPAY_SECRET
 
@@ -244,7 +245,7 @@ class PandaPay:
         ]
 
 
-class PandaPayDataMap:
+class PandaPayDataMap(DataMap):
     STATUS_MAPPING = {
         "completed": Orders.Status.COMPLETED,
         "canceled": Orders.Status.CANCELED,
@@ -266,14 +267,6 @@ class PandaPayDataMap:
         "NSPK": "",
         "phoneTopUp": "",
     }
-
-    def __init__(self, raw: dict, new=True):
-        """
-        Тригер new для отличия обработки данных на создание заявки,
-        либо обработки данных по колбеку при получении статуска как вариант
-        """
-        self.raw = raw or {}
-        self.new = new
 
     def id(self) -> str:
         return self.raw.get("merchant_order_id", "")
@@ -315,32 +308,9 @@ class PandaPayDataMap:
         requisite_data = self.raw.get("requisite_data", {})
         return requisite_data.get("requisites", "") if self.payment_method() == "sbp" else ""
 
-    def requisite_bank_account(self) -> str:
-        return ""
-
     def requisite_fio(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
         return requisite_data.get("owner_full_name", "")
 
     def status_url(self) -> str:
         return f"https://api.pandapay24.com/orders/{self.raw.get('uuid', '')}"
-
-    def clean(self) -> dict:
-        return {
-            "id": self.id(),
-            "operation": self.operation(),
-            "payment_method": self.payment_method(),
-            "status": self.status(),
-            "incoming_amount": self.incoming_amount(),
-            "outgoing_amount": self.outgoing_amount(),
-            "rate": self.rate(),
-            "bank": self.bank(),
-            "requisite_card": self.requisite_card(),
-            "requisite_phone": self.requisite_phone(),
-            "requisite_bank_account": self.requisite_bank_account(),
-            "requisite_fio": self.requisite_fio(),
-            "status_url": self.status_url(),
-        }
-
-    def __str__(self) -> str:
-        return str(self.clean())

@@ -7,6 +7,7 @@ import httpx
 from nacl.signing import SigningKey
 
 from AppealsApp.models import Appeal
+from TraderApp.integrations.basic import DataMap
 from config.settings import PAYUP_API_KEY, PAYUP_API_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
@@ -150,42 +151,7 @@ class PayUp:
         return True
 
 
-class PayupDataMap:
-    # {
-    #     "amount": {
-    #         "fiat_value": 0,
-    #         "usdt_exchange_rate": 0,
-    #         "usdt_value": 0
-    #     },
-    #     "created_at": "2019-08-24T14:15:22Z",
-    #     "custom_order_id": "string",
-    #     "disputes": [],
-    #     "expires_at": "2019-08-24T14:15:22Z",
-    #     "fee": {
-    #         "amount": {
-    #             "fiat_value": 0,
-    #             "usdt_exchange_rate": 0,
-    #             "usdt_value": 0
-    #         },
-    #         "tariff": {
-    #             "percentage": 99,
-    #             "value": 0
-    #         }
-    #     },
-    #     "id": "string",
-    #     "requisite": {
-    #         "bank": {
-    #             "currency": "RUB",
-    #             "name": "string"
-    #         },
-    #         "holder": "string",
-    #         "payment_method": "CARD",
-    #         "value": "string"
-    #     },
-    #     "status": "PENDING",
-    #     "updated_at": "2019-08-24T14:15:22Z",
-    #     "webhook_url": "string"
-    # }
+class PayupDataMap(DataMap):
     STATUS_MAPPING = {
         "SUCCESS": Orders.Status.COMPLETED,
         "FAILED": Orders.Status.CANCELED,
@@ -202,10 +168,6 @@ class PayupDataMap:
         "MTP": "sbp",
         "MTP_INTERNATIONAL": "",
     }
-
-    def __init__(self, raw: dict, new=True):
-        self.raw = raw or {}
-        self.new = new
 
     def id(self) -> str:
         order = self.raw.get("order", {})
@@ -256,9 +218,6 @@ class PayupDataMap:
         requisite = order.get("requisite", {})
         return requisite.get("value", "") if self.payment_method() == "sbp" else ""
 
-    def requisite_bank_account(self) -> str:
-        return ""
-
     def requisite_fio(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
@@ -267,23 +226,3 @@ class PayupDataMap:
     def status_url(self) -> str:
         order = self.raw.get("order", {})
         return order.get("webhook_url", "")
-
-    def clean(self) -> dict:
-        return {
-            "id": self.id(),
-            "operation": self.operation(),
-            "payment_method": self.payment_method(),
-            "status": self.status(),
-            "incoming_amount": self.incoming_amount(),
-            "outgoing_amount": self.outgoing_amount(),
-            "rate": self.rate(),
-            "bank": self.bank(),
-            "requisite_card": self.requisite_card(),
-            "requisite_phone": self.requisite_phone(),
-            "requisite_bank_account": self.requisite_bank_account(),
-            "requisite_fio": self.requisite_fio(),
-            "status_url": self.status_url(),
-        }
-
-    def __str__(self) -> str:
-        return str(self.clean())

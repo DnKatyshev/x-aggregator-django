@@ -17,13 +17,12 @@ from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
 
-# from .models import WebhookService
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from MerchantApp.models import Merchant, MerchantContracts
-from TraderApp.integrations import XPayments, XPaymentsDataMap, ORDER_DATA
+from TraderApp.integrations import ORDER_DATA
 
 from .models import Deposit, Orders, Trader
 from .serializers import BasicOrdersSerializer, OrderScreenshotSerializer, OrdersSerializer
@@ -220,6 +219,7 @@ class CreateOrderView(APIView):
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             data_ser["id"] = x.id
             data_ser["created_at"] = x.created_at.isoformat()
+            data_ser["ttl"] = max(int((x.merchant_deadline * 60) - (x.created_at - timezone.now()).total_seconds()), 0)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -318,6 +318,7 @@ class BasicCreateOrderView(APIView):
             data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
             data_ser["id"] = x.id
             data_ser["created_at"] = x.created_at.isoformat()
+            data_ser["ttl"] = max(int((x.merchant_deadline * 60) - (x.created_at - timezone.now()).total_seconds()), 0)
             return Response(data_ser, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -385,6 +386,7 @@ class ReceiveOrderStatus(APIView):
         status_value = request.data.get("status") or request.data.get("Status")
         signature = request.data.get("signature") or request.data.get("SignatureValue")
         if not order_id or not status_value or not signature:
+            logger.warning(f"Error data: {request.data}, {request.headers}")
             return Response({"error": "order_id, status, signature обязательны"}, status=status.HTTP_400_BAD_REQUEST)
         order = get_object_or_404(Orders, id=order_id)
         trader_hendler = ORDER_DATA.get(order.trader.title)  # TODO продумать унификацию под любые платежки
@@ -399,12 +401,13 @@ class ReceiveOrderStatus(APIView):
         if tr_status not in Orders.Status.values:
             logger.warning(f"Error status: {tr_status} - {request.data}")
             return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
-        if tr_status == Orders.Status.COMPLETED:
-            if order.status != Orders.Status.COMPLETED:
-                order.completed()
-        elif tr_status == Orders.Status.CANCELED:
-            if order.status != Orders.Status.CANCELED:
-                order.canceled()
+        match tr_status:
+            case Orders.Status.COMPLETED:
+                if order.status != Orders.Status.COMPLETED:
+                    order.completed()
+            case Orders.Status.CANCELED:
+                if order.status != Orders.Status.CANCELED:
+                    order.canceled()
         txn_logger.info(f"message: От {order.trader.title} по заявке {trader_data.id()} получен статус {tr_status}")
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
@@ -479,6 +482,7 @@ class CheckOrderView(APIView):
         order_ser["stock_market"] = order.stock_market.name
         order_ser["id"] = order.id
         order_ser["created_at"] = order.created_at.isoformat()
+        order_ser["ttl"] = max(int((order.merchant_deadline * 60) - (order.created_at - timezone.now()).total_seconds()), 0)
         return Response(order_ser, status=status.HTTP_200_OK)
 
 
