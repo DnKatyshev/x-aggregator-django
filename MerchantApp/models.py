@@ -23,6 +23,7 @@ class Merchant(models.Model):
     callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
+    return_url = models.URLField("Ссылка для возврата клиента", blank=True, null=True)
 
     def __str__(self):
         return f"{self.title}"
