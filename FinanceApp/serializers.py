@@ -169,9 +169,9 @@ async def _fetch(
     except httpx.HTTPStatusError as e:
         logger.warning(f"[{trader_title}] статус {e.response.status_code}, ответ: {str(e)}")
         return False, None, {"status": e.response.status_code, "exception": str(e)}
-    # except Exception as e:
-    #     logger.warning(f"[{trader_title}] ошибка: {e}")
-    #     return False, None, {"exception": str(e)}
+    except Exception as e:
+        logger.warning(f"[{trader_title}] ошибка: {e}")
+        return False, None, {"exception": str(e)}
 
 
 def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None) -> tuple[bool, Optional[dict], Optional[dict]]:
@@ -201,6 +201,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
             tasks.append((str(r.id), r.contract.trader, headers, payload))
             trader_set.add(r.contract.trader.title)
     priority_map = {title: get_priority(title) for title in trader_set}
+    logger.info(f"Приоритеты трейдеров: {priority_map}")
     tasks.sort(key=lambda t: priority_map.get(t[1].title, 0), reverse=True)
     results = []
     for range_id, trader_obj, headers, payload in tasks:

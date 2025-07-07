@@ -147,26 +147,12 @@ class XPaymentsDataMap(DataMap):
         requisite = self.raw.get("card", {})
         return requisite.get("fio", "")
 
-    #
-    # def is_valid(self) -> bool:
-    #     return (self.requisite_fio() and (self.requisite_card() or self.requisite_bank_account() or self.requisite_phone()))
-    #
-    # def clean(self) -> dict:
-    #     return {
-    #         "id": self.id(),
-    #         "operation": self.operation(),
-    #         "payment_method": self.payment_method(),
-    #         "status": self.status(),
-    #         "incoming_amount": self.incoming_amount(),
-    #         "outgoing_amount": self.outgoing_amount(),
-    #         "rate": self.rate(),
-    #         "bank": self.bank(),
-    #         "requisite_card": self.requisite_card(),
-    #         "requisite_phone": self.requisite_phone(),
-    #         "requisite_bank_account": self.requisite_bank_account(),
-    #         "requisite_fio": self.requisite_fio(),
-    #         "status_url": self.status_url(),
-    #     }
-    #
-    # def __str__(self) -> str:
-    #     return str(self.clean())
+    def signature(self) -> str:
+        return self.raw.get("signature", "")
+
+    def validate_signature(self) -> bool:
+        if self.new:
+            build_sign = "" # TODO  Добавить вариант для новых заказов
+        else:
+            build_sign = hashlib.sha256(f'{self.incoming_amount}:{self.id}:{XPAYMENTS_API_KEY}'.encode()).hexdigest()
+        return build_sign == self.signature()
