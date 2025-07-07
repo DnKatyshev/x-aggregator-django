@@ -91,6 +91,7 @@ class OrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.save()
         order.pending()
         order_deadlines(order)
         run_check_status(order)
@@ -361,6 +362,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.save()
         order.pending()
         order_deadlines(order)
         run_check_status(order)

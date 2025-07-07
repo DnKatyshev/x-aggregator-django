@@ -10,6 +10,9 @@ from FinanceApp.models import Orders
 
 import logging
 from UsersApp.models import UserAccounts
+from MerchantApp.models import MerchantContracts
+from TraderApp.models import TraderContractRange
+from utils.calculate import CalcCourse
 
 logger = logging.getLogger(__name__)
 
@@ -101,11 +104,56 @@ class Appeal(models.Model):
         elif not is_new and self.status == Appeal.Status.PENDING and old_status != Appeal.Status.PENDING:
             self.order.dispute()
         elif self.status == Appeal.Status.APPROVED:
+            self.order.recount_amounts(self.sum)
             self.order.completed()
         elif self.status == Appeal.Status.CANCELLED:
             self.order.canceled()
 
         logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
+
+    def handle_is_repeat_payment(self):
+        appeal = self
+        incoming_amount = appeal.sum
+        if appeal.is_repeat_payment:
+            og_order = appeal.order
+            merchant_contract = MerchantContracts.objects.filter(merchant=og_order.merchant, direction=og_order.direction).first()
+            selected_range = (
+                TraderContractRange.objects.filter(
+                    contract__trader=og_order.trader,
+                    contract__direction=og_order.direction,
+                    min_limit__lte=incoming_amount,
+                    max_limit__gte=incoming_amount,
+                )
+                .order_by("fee")
+                .first()
+            )
+            outgoing, abs_fee = CalcCourse._basic_calc(
+                og_order.rate,
+                incoming_amount,
+                merchant_contract.fee,
+                og_order.rate > 1,
+            )
+            calc_data = CalcCourse().get(merchant_contract, incoming_amount)
+            order_data = {
+                "direction": og_order.direction,
+                "merchant": og_order.merchant,
+                "trader": og_order.trader,
+                "requisite": og_order.requisite,
+                "incoming_amount": incoming_amount,
+                "outgoing_amount": outgoing,
+                "country": og_order.country,
+                "rate": calc_data["sm_course"],
+                "stock_market": merchant_contract.stock_market,
+                "invid": uuid.uuid4(),
+                "card": og_order.card,
+                "commission": abs_fee,
+                "commission_trader": abs_fee * selected_range.fee * 0.1,
+                "commission_agent": og_order.commission_agent,
+                "merchant_deadline": merchant_contract.sla,
+                "trader_deadline": merchant_contract.lifetime_order,
+            }
+            new_order = Orders.objects.create(**order_data)
+            new_order.completed()
 
     def save(self, *args, **kwargs):
         order = self.order
@@ -128,11 +176,12 @@ class Appeal(models.Model):
             self.reason = Appeal.Reason.CHANGED_AMOUNT
         elif self.is_repeat_payment:
             self.reason = Appeal.Reason.REPEAT_PAYMENT
+            self.handle_is_repeat_payment()
         else:
             self.reason = Appeal.Reason.SAME_AMOUNT
 
         if order.appeals.filter(reason=self.reason).exclude(id=self.id).exists():
             raise ValidationError("There is already a appeal with such reason.")
-        super().save(*args, **kwargs)
 
+        super().save(*args, **kwargs)
         self.handle_status_change(is_new, old_status)
