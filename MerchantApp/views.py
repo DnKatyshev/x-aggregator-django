@@ -31,7 +31,7 @@ def test_signature_page(request):
 def main_view(request):
     """
     Рендерит шаблон main_site.html с React.
-    """
+    """  # noqa: RUF002
     return render(request, "main/main_site.html", {"title": "Главная"})
 
 
@@ -171,6 +171,9 @@ class MerchantViewSet(viewsets.ReadOnlyModelViewSet):
         response_data = {"directions": list(grouped.values())}
         # Возвращаем сгруппированные данные. Добавляем подпись, может быть None
         response_data["signature"] = signature
+
+        if merchant.return_url:
+            response_data["return_url"] = merchant.return_url
         return Response(response_data, status=status.HTTP_200_OK)
 
 

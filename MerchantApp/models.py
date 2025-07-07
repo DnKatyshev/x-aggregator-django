@@ -2,7 +2,7 @@ import uuid
 
 from django.db import models
 
-from MainApp.models import Directions, StockMarkets, Way, Assets
+from MainApp.models import Assets, Directions, StockMarkets, Way
 from UsersApp.models import UserAccounts
 
 

@@ -216,34 +216,36 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
   const [methods, setMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { search } = useLocation();
 
   useEffect(() => {
     if (!paymentParams) return;
     let active = true;
+  
     (async () => {
       try {
-        // Получаем контракты и подпись
-        const res = await fetch(`/merchant/${paymentParams.merchant_id}/contracts/?invid=${paymentParams.invid}`);
+        const res = await fetch(
+          `/merchant/${paymentParams.merchant_id}/contracts/?invid=${paymentParams.invid}`
+        );
         if (!res.ok) throw new Error(`Ошибка ${res.status}`);
         const json = await res.json();
         if (!active) return;
+  
         setContracts(json.directions || []);
-        // Сохраняем подпись в paymentParams через URL
-        const sig = json.signature;
+  
         const updatedParams = {
           ...paymentParams,
-          contract_signature: sig,
+          contract_signature: json.signature,
+          return_url: json.return_url ?? null,
         };
+  
         setPaymentParams(updatedParams);
         sessionStorage.setItem('paymentParams', JSON.stringify(updatedParams));
-
-        // Собираем уникальные способы оплаты
-        const allWays = json.directions.flatMap(d =>
-          d.contracts.flatMap(c =>
+  
+        const allWays = json.directions
+          .flatMap(d => d.contracts)
+          .flatMap(c =>
             (Array.isArray(c.ways) ? c.ways : [c.ways]).map(w => w.code)
-          )
-        );
+          );
         const codes = Array.from(new Set(allWays));
         const mapped = codes.map(code => ({ id: code, label: t(`payment.${code}_button`) }));
         setMethods(mapped);
@@ -252,11 +254,15 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         setError(e.message);
         onError(e.message);
       } finally {
-        active && setLoading(false);
+        if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+  
+    return () => {
+      active = false;
+    };
   }, [paymentParams]);
+  
 
   if (loading) return <p>{t('loading')}</p>;
   if (error) return <p className="text-red-500">{error}</p>;
@@ -555,14 +561,24 @@ function ScreenshotUpload({ orderId, onNext }) {
   
 }
 
-function Confirmation({ paymentParams }) {
+export default function Confirmation({ paymentParams }) {
   const { t } = useTranslation();
-  console.log(paymentParams)
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!paymentParams.return_url) return;      
+
+    const timer = setTimeout(() => {
+      navigate(paymentParams.return_url);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [paymentParams.return_url, navigate]);
+
   return (
     <div className="text-center space-y-4">
       <p className="text-3xl font-semibold">{paymentParams.sum}</p>
       <p>{t('payment_success')}</p>
-
     </div>
   );
 }
