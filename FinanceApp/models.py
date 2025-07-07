@@ -583,20 +583,20 @@ def create_balance_operations_on_pending(order):
     trader = order.trader
     total_trader_deduction = order.outgoing_amount + order.commission
     balance_operations = [
-            {
-                "type": BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
-                "user": trader.user_account,
-                "sum": round4(total_trader_deduction),
-                "amount_before": round4(trader.balance + total_trader_deduction),
-                "amount_after": round4(trader.balance),
-            },
-            {
-                "type": BalanceOperation.Type.BALANCE_FREEZE,
-                "user": trader.user_account,
-                "sum": round4(total_trader_deduction),
-                "amount_before": round4(trader.frozen_balance - total_trader_deduction),
-                "amount_after": round4(trader.frozen_balance),
-            },
+        {
+            "type": BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
+            "user": trader.user_account,
+            "sum": round4(total_trader_deduction),
+            "amount_before": round4(trader.balance + total_trader_deduction),
+            "amount_after": round4(trader.balance),
+        },
+        {
+            "type": BalanceOperation.Type.BALANCE_FREEZE,
+            "user": trader.user_account,
+            "sum": round4(total_trader_deduction),
+            "amount_before": round4(trader.frozen_balance - total_trader_deduction),
+            "amount_after": round4(trader.frozen_balance),
+        },
     ]
     operation_objects = [BalanceOperation(order=order, **operation_data) for operation_data in balance_operations]
     if operation_objects:
