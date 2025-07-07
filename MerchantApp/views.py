@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 TIME_THRESHOLD = 1000  # milliseconds
 
+
 def test_signature_page(request):
     return render(request, "merchant_signature_test.html")
 
