@@ -507,25 +507,27 @@ class OrderWebhook(APIView):
         logger.warning(f"Error change order status: {success} {message}")
         return Response({"message": message}, status=status.HTTP_200_OK if success else status.HTTP_404_NOT_FOUND)
 
+
 class Webhook(APIView):
     """
     Приём обновленных данных по платежке
     """
+
     def post(self, request, trader, *args, **kwargs):
         order_handler = ORDER_DATA.get(trader, "")
         if not order_handler:
-            return Response({'error': 'Не известная платежка'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"error": "Не известная платежка"}, status=status.HTTP_404_NOT_FOUND)
         request_data = request.data
-        if request.headers.get('X-Signature'):
-           request_data.append({'signature': request.headers.get('X-Signature')})
+        if request.headers.get("X-Signature"):
+            request_data.append({"signature": request.headers.get("X-Signature")})
         order_data = order_handler(request_data, new=False)
         if not order_data.validate_signature():
             logger.warning(f"Error: {trader} not verified")
             logger.warning(f"Error data: {request.data}, {request.headers}")
-            return Response({'error': 'Неверная подпись'}, status=status.HTTP_401_UNAUTHORIZED)
+            return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
         order = Orders.objects.filter(id=order_data.id).first()
         if not order:
-            return Response({'error': 'Заказ не найден'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"error": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
         match order_data.status():
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
@@ -535,5 +537,5 @@ class Webhook(APIView):
                     order.canceled()
             case _:
                 logger.warning(f"Error: Не конечный статус")
-                return Response({'error': 'Не конечный статус'}, status=status.HTTP_400_BAD_REQUEST)
-        return Response({'status': 'ok'}, status=status.HTTP_202_ACCEPTED)
+                return Response({"error": "Не конечный статус"}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"status": "ok"}, status=status.HTTP_202_ACCEPTED)
