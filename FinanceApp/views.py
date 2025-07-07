@@ -519,7 +519,7 @@ class Webhook(APIView):
             return Response({"error": "Не известная платежка"}, status=status.HTTP_404_NOT_FOUND)
         request_data = request.data
         if request.headers.get("X-Signature"):
-            request_data.append({"signature": request.headers.get("X-Signature")})
+            request_data["signature"] = request.headers.get("X-Signature")
         order_data = order_handler(request_data, new=False)
         if not order_data.validate_signature():
             logger.warning(f"Error: {trader} not verified")
