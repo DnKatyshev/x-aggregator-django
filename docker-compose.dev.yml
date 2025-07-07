@@ -124,7 +124,7 @@ services:
   celery-beat:
     build: .
     restart: unless-stopped
-    command: celery -A config beat -l info --logfile=/var/logs/celery/beat.log
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler --logfile=./var/logs/celery/beat.log
     env_file:
       - important/.env
     depends_on:

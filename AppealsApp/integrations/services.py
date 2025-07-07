@@ -1,10 +1,11 @@
 import logging
 from abc import ABC, abstractmethod
-
+import hmac
 import httpx
 from django.utils import timezone
 from django_celery_beat.models import PeriodicTask
 import json
+import mimetypes
 
 from AppealsApp.models import Appeal, File
 from TraderApp.integrations.cryptopoly import Cryptopoly
@@ -13,6 +14,7 @@ from TraderApp.integrations.xpayments import XPayments
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
 from django.conf import settings
+import hashlib
 
 logger = logging.getLogger(__name__)
 
@@ -315,7 +317,7 @@ class PandaPayIntegrations(IntegrationService):
                 return True
             else:
                 self.logger.warning(
-                    f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}",
+                    f"Something went wrong while creating appeal: {create_appeal_request.status_code} - {create_appeal_request.content}",
                     extra={"start_time": start},
                 )
                 return False
@@ -336,37 +338,55 @@ class PandaPayIntegrations(IntegrationService):
                 return False
 
     def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
-        """Prepare and send an appeal request to Pandapay API."""
         url = f"{self.base_url}/disputes"
-        headers, files = self.pandapay_creds._gen_header_and_payload(self._prepare_create_files(appeal), "multipart/form-data")
-        return httpx.post(url, headers=headers, files=files)
+        headers, _ = self.pandapay_creds._gen_header_and_payload({}, "multipart/form-data")
+        headers["X-Signature"] = self._sign("disputes")
+        headers.pop("Content-Type", None)
+        return httpx.post(url, headers=headers, data=self._get_data(appeal), files=self._get_files(appeal))
 
     def _reopen_appeal_request(self, appeal: Appeal, appeal_uuid) -> httpx.Response:
         url = f"{self.base_url}/disputes/{appeal_uuid}/reopen"
-        headers, files = self.pandapay_creds._gen_header_and_payload(self._prepare_reopen_files(appeal), "multipart/form-data")
-        return httpx.post(url, headers=headers, files=files)
+        headers, _ = self.pandapay_creds._gen_header_and_payload({}, "multipart/form-data")
+        headers["X-Signature"] = self._sign(f"disputes/{appeal_uuid}/reopen")
+        headers.pop("Content-Type", None)
+        return httpx.post(url, headers=headers, data=self._get_reopen_data(appeal), files=self._get_files(appeal))
 
-    def _prepare_reopen_files(self, appeal: Appeal) -> dict:
-        return {"evidence": self._get_evidence(appeal)}
-
-    def _prepare_create_files(self, appeal: Appeal) -> dict:
-        return {
+    def _get_data(self, appeal):
+        data = {
             "order_id": self._get_order_id(appeal),
             "reason": self._get_reason(appeal),
-            "amount": {float(appeal.sum)},
-            "evidence": self._get_evidence(appeal),
+        }
+        if data["reason"] == "amount_mismatch":
+            data["amount"] = str(appeal.sum)
+        return data
+
+    def _get_reopen_data(self, appeal: Appeal) -> dict:
+        return {
+            "order_id": self._get_order_id(appeal),
         }
 
-    def _get_evidence(self, appeal):
+    def _sign(self, path) -> tuple[str, str]:
+        timestamp = str(int(timezone.now().timestamp()))
+        message = f"{timestamp}/{path}"
+        logger.info(message)
+        signature = hmac.new(key=self.pandapay_creds.secret.encode("utf-8"), msg=message.encode("utf-8"), digestmod=hashlib.sha256).hexdigest()
+        return signature
+
+    def _get_files(self, appeal):
         appeal_files = File.objects.filter(order=appeal.order).order_by("-created_datetime")[:5]
         files = []
+        self.logger.info(f"appeal files: {appeal_files}")
+
         for appeal_file in appeal_files:
-            if appeal_file.file:
-                try:
-                    file_handle = open(appeal_file.file.path, "rb")
-                    files.append((appeal_file.file.name, file_handle))
-                except Exception:
-                    pass
+            if not appeal_file.file:
+                continue
+            try:
+                path = appeal_file.file.path
+                mime_type, _ = mimetypes.guess_type(path)
+                files.append(("evidence", (appeal_file.file.name, open(path, "rb"), mime_type)))
+            except Exception as e:
+                self.logger.warning(f"Skipping file {appeal_file.file.name}: {e}")
+                continue
 
         return files
 
@@ -379,7 +399,7 @@ class PandaPayIntegrations(IntegrationService):
         return url.rsplit("/", 1)[-1]
 
     def _get_reason(self, appeal):
-        if appeal.sum != appeal.order.sum:
+        if appeal.sum != appeal.order.incoming_amount:
             return "amount_mismatch"
         else:
             return "payment_made"

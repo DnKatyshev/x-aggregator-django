@@ -11,6 +11,14 @@ from MerchantApp.models import Merchant
 from OwnerApp.models import Owner
 from TraderApp.models import Trader, TraderDetails
 from UsersApp.models import UserAccounts
+from django.core.exceptions import ValidationError
+from MerchantApp.models import MerchantContracts
+from TraderApp.models import TraderContractRange
+from utils.calculate import CalcCourse
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def upload_path(instance, filename, folder=None):
@@ -29,6 +37,13 @@ class Orders(models.Model):
         DISPUTE = ("dispute", "📢 спор")
         CANCELED = ("canceled", "🔴 отменено")
         # ERROR = ("error", "⭕ ошибка")
+
+    ALLOWED_TRANSITIONS = {
+        Status.PENDING: [Status.COMPLETED, Status.CANCELED],
+        Status.DISPUTE: [Status.COMPLETED, Status.CANCELED],
+        Status.COMPLETED: [Status.DISPUTE],
+        Status.CANCELED: [Status.DISPUTE],
+    }
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
@@ -106,96 +121,219 @@ class Orders(models.Model):
     def __str__(self):
         return f"{self.incoming_amount} {self.direction.give_away.name} 🡆 {self.outgoing_amount} {self.direction.receive.name}"
 
+    def _validate_transition(self, new_status):
+        if new_status == self.status and new_status != Orders.Status.PENDING and (timezone.now() - self.updated_at).total_seconds() > 1:
+            print(new_status, self.status)
+            logger.info("ничего не должно произойти")
+            # ничего не должно произойти
+            return False
+        allowed = self.ALLOWED_TRANSITIONS.get(self.status, [])
+        if new_status not in allowed and new_status != Orders.Status.PENDING and (timezone.now() - self.updated_at).total_seconds() > 1:
+            raise ValidationError(f"Invalid status transition: {self.status} → {new_status}")
+        return True
+
+    def _get_owner(self):
+        try:
+            return Owner.objects.get()
+        except Owner.DoesNotExist:
+            return None
+
+    def _adjust_balances(self, decrease_fields: dict, increase_fields: dict):
+        # защита от отрицательного баланса
+        for obj, (field, amount) in decrease_fields.items():
+            if field == "frozen_balance" and getattr(obj, field) < amount:
+                raise ValidationError(f"Insufficient balance on {obj}, {getattr(obj, field), amount} ")
+        # вычитаем
+        for obj, (field, amount) in decrease_fields.items():
+            logger.info(f"reduced {obj, field, getattr(obj, field) - amount}")
+            setattr(obj, field, getattr(obj, field) - amount)
+            obj.save()
+        # прибавляем
+        for obj, (field, amount) in increase_fields.items():
+            logger.info(f"increased {obj, field, getattr(obj, field) - amount}")
+            setattr(obj, field, getattr(obj, field) + amount)
+            obj.save()
+
+    @transaction.atomic
     def completed(self):
         """
         Списание средств платежки, зачисление средств мерчанту и начисления вознаграждений
         :return:
         """
+        if self._validate_transition(self.Status.COMPLETED) == False:
+            return
+        create_balance_operations_on_complete(self)
+        self._adjust_balances(
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            {self.trader: ("balance", self.commission_trader), self.merchant: ("balance", self.outgoing_amount)},
+        )
+        if owner := self._get_owner():
+            self._adjust_balances({}, {owner: ("balance", self.commission_owner)})
         self.status = self.Status.COMPLETED
         self.save()
-        self.trader.frozen_balance -= self.outgoing_amount + self.commission
-        self.trader.balance += self.commission_trader
-        self.trader.save()
-        self.merchant.balance += self.outgoing_amount
-        self.merchant.save()
-        if owner := Owner.objects.filter().first():
-            owner.balance += self.commission_owner
-            owner.save()
 
+    @transaction.atomic
     def canceled(self):
         """
         Зачисление средств замороженых обратно трейдеру по сделке
         :return:
         """
+        if self._validate_transition(self.Status.CANCELED) == False:
+            return
+
         if self.status == self.Status.COMPLETED:
-            self.merchant.balance -= self.outgoing_amount
-            self.trader.balance -= self.commission_trader
+            self._adjust_balances(
+                {self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)},
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            )
             create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_balance_operation(self)
-            self.merchant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance -= self.commission_owner
+            create_trader_withdraw_commision_balance_operation(self)
+            owner = self._get_owner()
+            if owner:
+                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
                 create_owner_withdraw_balance_operation(self, owner)
-                owner.save()
         else:
-            self.trader.frozen_balance -= self.outgoing_amount + self.commission
+            # Otherwise just unfreeze trader balance
+            self._adjust_balances(
+                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+                {self.trader: ("balance", self.outgoing_amount + self.commission)},
+            )
         self.status = self.Status.CANCELED
         self.save()
-        self.trader.balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        create_balance_operations_on_cancel(self)
 
+    @transaction.atomic
     def pending(self):
         """
         Заморозка средств платежки по сделке
         :return:
         """
-        if self.status == self.Status.COMPLETED:
-            self.merchant.balance -= self.outgoing_amount
-            self.trader.balance -= self.commission_trader
-            create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_balance_operation(self)
-            self.merchant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance -= self.commission_owner
-                create_owner_withdraw_balance_operation(self, owner)
-                owner.save()
-        else:
-            self.trader.balance -= self.outgoing_amount + self.commission
+
+        if self._validate_transition(self.Status.PENDING) == False:
+            logger.info("self._validate_transition(self.Status.PENDING) == False")
+            return
+
+        self._adjust_balances(
+            {self.trader: ("balance", self.outgoing_amount + self.commission)},
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+        )
         self.status = self.Status.PENDING
         self.save()
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
+        create_balance_operations_on_pending(self)
 
+    @transaction.atomic
     def dispute(self):
         """
         Заморозка средств платежки при споре
         :return:
         """
+        appeal = self.appeals.filter(status="pending").last()
+        if appeal is None:
+            return
+
+        if self._validate_transition(self.Status.DISPUTE) == False:
+            return
+
         if self.status == self.Status.COMPLETED:
-            self.merchant.balance -= self.outgoing_amount
-            self.trader.balance -= self.commission_trader
+            self._adjust_balances({self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)}, {})
             create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_balance_operation(self)
-            self.merchant.save()
-            if owner := Owner.objects.filter().first():
-                owner.balance -= self.commission_owner
+            create_trader_withdraw_commision_balance_operation(self)
+            if owner := self._get_owner():
+                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
                 create_owner_withdraw_balance_operation(self, owner)
-                owner.save()
         else:
-            self.trader.balance -= self.outgoing_amount + self.commission
+            self._adjust_balances({self.trader: ("balance", self.outgoing_amount + self.commission)}, {})
+            create_trader_withdraw_balance_operation(self)
+
+        self._adjust_balances(
+            {},
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+        )
+        create_trader_frozen_balance_operation(self)
         self.status = self.Status.DISPUTE
         self.save()
-        self.revoke_status_checker()
-        self.trader.frozen_balance += self.outgoing_amount + self.commission
-        self.trader.save()
 
+    @transaction.atomic
     def revoke_status_checker(self):
         periodic_task = PeriodicTask.objects.filter(name=f"check_order_status_{self.id!s}").first()
         if periodic_task is None:
             return
-        periodic_task.enabled = False
+        periodic_task.enabled = True
         periodic_task.expires = timezone.now()
         periodic_task.save()
+
+    def recount_amounts(self, incoming_amount):
+        order = self
+        order.og_amount = order.incoming_amount
+        order.incoming_amount = incoming_amount
+        order.save()
+
+        og_amount = order.og_amount
+        og_outgoing_amount = order.outgoing_amount
+        og_commission = order.commission
+        og_commission_trader = order.commission_trader
+
+        merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()
+        selected_range = (
+            TraderContractRange.objects.filter(
+                contract__trader=order.trader,
+                contract__direction=order.direction,
+                min_limit__lte=order.incoming_amount,
+                max_limit__gte=order.incoming_amount,
+            )
+            .order_by("fee")
+            .first()
+        )
+        outgoing, abs_fee = CalcCourse._basic_calc(
+            order.rate,
+            order.incoming_amount,
+            merchant_contract.fee,
+            order.rate > 1,
+        )
+        order.outgoing_amount = outgoing
+        order.commission = abs_fee
+        order.commission_trader = abs_fee * selected_range.fee * 0.1
+
+        if (og_outgoing_amount + og_commission) > (order.outgoing_amount + order.commission):
+            diff = (og_outgoing_amount + og_commission) - (order.outgoing_amount + order.commission)
+            order.trader.frozen_balance -= diff
+            order.balance_operations.create(
+                user=order.trader.user_account,
+                sum=diff,
+                amount_before=order.trader.frozen_balance,
+                amount_after=order.trader.frozen_balance - diff,
+                type=BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
+            )
+            order.trader.balance += diff
+            order.balance_operations.create(
+                user=order.trader.user_account,
+                sum=diff,
+                amount_before=order.trader.balance,
+                amount_after=order.trader.balance + diff,
+                type=BalanceOperation.Type.TRADER_DEPOSIT,
+            )
+            order.trader.save()
+        elif (og_outgoing_amount + og_commission) < (order.outgoing_amount + order.commission):
+            diff = (order.outgoing_amount + order.commission) - (og_outgoing_amount + og_commission)
+            order.trader.frozen_balance += diff
+            order.balance_operations.create(
+                user=order.trader.user_account,
+                sum=diff,
+                amount_before=order.trader.frozen_balance,
+                amount_after=order.trader.frozen_balance + diff,
+                type=BalanceOperation.Type.BALANCE_FREEZE,
+            )
+            order.trader.balance -= diff
+            order.balance_operations.create(
+                user=order.trader.user_account,
+                sum=diff,
+                amount_before=order.trader.balance,
+                amount_after=order.trader.balance - diff,
+                type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
+            )
+            order.trader.save()
+
+        order.save()
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
@@ -292,7 +430,6 @@ class WithdrawOwner(models.Model):
         self.owner.save()
 
 
-
 class BalanceOperation(models.Model):
     class Type(models.TextChoices):
         MERCHANT_DEPOSIT = ("merchant_deposit", "Зачисление средств мерчанту")
@@ -320,8 +457,8 @@ def create_merchant_withdraw_balance_operation(order):
     return order.balance_operations.create(
         user=order.merchant.user_account,
         sum=order.outgoing_amount,
-        amount_before=order.merchant.balance,
-        amount_after=order.merchant.balance - order.outgoing_amount,
+        amount_before=order.merchant.balance + order.outgoing_amount,
+        amount_after=order.merchant.balance,
         type=BalanceOperation.Type.MERCHANT_WITHDRAW,
     )
 
@@ -339,8 +476,128 @@ def create_owner_withdraw_balance_operation(order, owner):
 def create_trader_withdraw_balance_operation(order):
     return order.balance_operations.create(
         user=order.trader.user_account,
-        sum=order.commission_trader,
-        amount_before=order.trader.balance,
-        amount_after=order.trader.balance - order.commission_trader,
+        sum=order.outgoing_amount + order.commission,
+        amount_before=order.trader.balance + order.outgoing_amount + order.commission,
+        amount_after=order.trader.balance,
         type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
     )
+
+
+def create_trader_withdraw_commision_balance_operation(order):
+    return order.balance_operations.create(
+        user=order.trader.user_account,
+        sum=order.commission_trader,
+        amount_before=order.trader.balance + order.commission_trader,
+        amount_after=order.trader.balance,
+        type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
+    )
+
+
+def create_trader_frozen_balance_operation(order):
+    return order.balance_operations.create(
+        user=order.trader.user_account,
+        sum=order.outgoing_amount + order.commission,
+        amount_before=order.trader.frozen_balance - order.outgoing_amount - order.commission,
+        amount_after=order.trader.frozen_balance,
+        type=BalanceOperation.Type.BALANCE_FREEZE,
+    )
+
+
+def create_balance_operations_on_complete(order):
+    from .utils import round4
+
+    trader = order.trader
+    merchant = order.merchant
+    owner = Owner.objects.first()
+    total_trader_deduction = order.outgoing_amount + order.commission
+    balance_operations = [
+        {
+            "type": BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
+            "user": trader.user_account,
+            "sum": round4(total_trader_deduction),
+            "amount_before": round4(trader.frozen_balance),
+            "amount_after": round4(trader.frozen_balance - total_trader_deduction),
+        },
+        {
+            "type": BalanceOperation.Type.TRADER_REWARD,
+            "user": trader.user_account,
+            "sum": round4(order.commission_trader),
+            "amount_before": round4(trader.balance),
+            "amount_after": round4(trader.balance + order.commission_trader),
+        },
+        {
+            "type": BalanceOperation.Type.MERCHANT_DEPOSIT,
+            "user": merchant.user_account,
+            "sum": round4(order.outgoing_amount),
+            "amount_before": round4(merchant.balance),
+            "amount_after": round4(merchant.balance + order.outgoing_amount),
+        },
+        *(
+            [
+                {
+                    "type": BalanceOperation.Type.OWNER_REWARD,
+                    "user": owner.user_account,
+                    "sum": round4(order.commission_owner),
+                    "amount_before": round4(owner.balance),
+                    "amount_after": round4(owner.balance + order.commission_owner),
+                }
+            ]
+            if owner
+            else []
+        ),
+    ]
+    operation_objects = [BalanceOperation(order=order, **operation_data) for operation_data in balance_operations]
+    if operation_objects:
+        BalanceOperation.objects.bulk_create(operation_objects)
+
+
+def create_balance_operations_on_cancel(order):
+    from .utils import round4
+
+    trader = order.trader
+    total_trader_deduction = order.outgoing_amount + order.commission
+    balance_operations = [
+        {
+            "type": BalanceOperation.Type.FROZEN_BALANCE_REFUND,
+            "user": trader.user_account,
+            "sum": round4(total_trader_deduction),
+            "amount_before": round4(trader.frozen_balance + total_trader_deduction),
+            "amount_after": round4(trader.frozen_balance),
+        },
+        {
+            "type": BalanceOperation.Type.TRADER_DEPOSIT,
+            "user": trader.user_account,
+            "sum": round4(total_trader_deduction),
+            "amount_before": round4(trader.balance - total_trader_deduction),
+            "amount_after": round4(trader.balance),
+        },
+    ]
+    operation_objects = [BalanceOperation(order=order, **operation_data) for operation_data in balance_operations]
+    if operation_objects:
+        BalanceOperation.objects.bulk_create(operation_objects)
+
+
+def create_balance_operations_on_pending(order):
+    from .utils import round4
+
+    trader = order.trader
+    total_trader_deduction = order.outgoing_amount + order.commission
+    balance_operations = [
+            {
+                "type": BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
+                "user": trader.user_account,
+                "sum": round4(total_trader_deduction),
+                "amount_before": round4(trader.balance + total_trader_deduction),
+                "amount_after": round4(trader.balance),
+            },
+            {
+                "type": BalanceOperation.Type.BALANCE_FREEZE,
+                "user": trader.user_account,
+                "sum": round4(total_trader_deduction),
+                "amount_before": round4(trader.frozen_balance - total_trader_deduction),
+                "amount_after": round4(trader.frozen_balance),
+            },
+    ]
+    operation_objects = [BalanceOperation(order=order, **operation_data) for operation_data in balance_operations]
+    if operation_objects:
+        BalanceOperation.objects.bulk_create(operation_objects)

@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { setTheme, getInitialTheme } from '../themeUtils';
 import ToggleThemeButton from '../components/ToggleThemeButton'
+import { validateInvid, extractOriginalInvid } from '../invidUtils';
 
 function getCookie(name) {
   let cookieValue = null;
@@ -59,16 +60,35 @@ export default function PaymentFlowPage() {
 
   useEffect(() => {
     if (!location.search) return;
+  
     const params = new URLSearchParams(location.search);
-    const allParams = {};
-    for (const [key, value] of params.entries()) {
-      allParams[key] = value;
+    const rawInvid = params.get('invid');
+    const timestamp = params.get('timestamp');
+  
+    if (!rawInvid || !timestamp) {
+      navigate('/error/invalid-invid', { replace: true });
+      return;
     }
+  
+    const validRaw = validateInvid(rawInvid, Number(timestamp));
+  
+    if (!validRaw) {
+      navigate('/error/invalid-invid', { replace: true });
+      return;
+    }
+  
+    const invid = extractOriginalInvid(rawInvid);
+  
+    const allParams = {
+      ...Object.fromEntries(params.entries()),
+      invid,             
+    };
+  
     setPaymentParams(allParams);
     sessionStorage.setItem('paymentParams', JSON.stringify(allParams));
     navigate(location.pathname, { replace: true });
   }, [location.search, location.pathname, navigate]);
-
+  
   
   useEffect(() => {
     sessionStorage.setItem('paymentStep', step);
@@ -88,6 +108,7 @@ export default function PaymentFlowPage() {
   // Re-fetch contracts on refresh when coming to step 2
   useEffect(() => {
     if (paymentParams && selectedMethod && contracts.length === 0) {
+      console.log("paymentParams:", paymentParams);
       let active = true;
       (async () => {
         const res = await fetch(
@@ -220,7 +241,6 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         // Собираем уникальные способы оплаты
         const allWays = json.directions.flatMap(d =>
           d.contracts.flatMap(c =>
-            // ensure c.ways is always an array
             (Array.isArray(c.ways) ? c.ways : [c.ways]).map(w => w.code)
           )
         );
@@ -260,9 +280,10 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
   const { t } = useTranslation();
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [requisites, setRequisites] = useState(null);
+  const [isConfirmed, setIsConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showProcessingMessage, setShowProcessingMessage] = useState(false);
 
   // Таймер обратного отсчёта
   useEffect(() => {
@@ -324,10 +345,15 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
 
   // Polling статуса каждые 10 сек
   useEffect(() => {
-    if (!orderId) return;
-    const interval = setInterval(async () => {
+    if (!orderData.orderId) return;
+  
+    const timeout = setTimeout(() => {
+      setShowProcessingMessage(true);
+    }, 30000); // 30 сек
+  
+    let interval = setInterval(async () => {
       try {
-        const res = await fetch('/check/', {
+        const res = await fetch('/api/order/check/', {
           method: 'POST',
           credentials: 'include',
           headers: {
@@ -337,22 +363,29 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
           body: JSON.stringify({
             contract: contractId,
             invid: paymentParams.invid,
-            signature: paymentParams.signature,
+            signature: paymentParams.contract_signature,
           }),
         });
         if (!res.ok) throw new Error('Ошибка проверки статуса');
         const data = await res.json();
         console.log("[CardForm] status response:", data);
-        if (data.status === 'paid') {
+  
+        if (data.status === 'confirmed') {
+          setIsConfirmed(true);
           clearInterval(interval);
-          onPaid();
+          clearTimeout(timeout); // отменяем сообщение
         }
       } catch (e) {
         console.error(e);
       }
     }, 10000);
-    return () => clearInterval(interval);
-  }, [orderId]);
+  
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [orderData.orderId, contractId, paymentParams]);
+  
 
   // Если ошибка при создании заказа
   if (error) return <p className="text-red-500">{error}</p>;
@@ -393,10 +426,18 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
           </Button>
         </div>
       )}
+      {!isConfirmed && showProcessingMessage && (
+        <p className="text-yellow-400 text-sm">{t('payment.processing')}</p>
+      )}      
       {orderData.requisites.fio && <p className="text-sm">{t('payment.fio')}: {orderData.requisites.fio}</p>}
-      <Button className="w-full mt-2 bg-green-600 hover:bg-green-700" onClick={() => setShowConfirm(true)}>
-        {t('payment.paid_button')}
-      </Button>
+      {isConfirmed && (
+        <Button
+          className="w-full mt-2 bg-green-600 hover:bg-green-700"
+          onClick={() => setShowConfirm(true)}
+        >
+          {t('payment.paid_button')}
+        </Button>
+      )}
       {showConfirm && (
         <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
           <div className="bg-white dark:bg-gray-700 rounded p-6 max-w-sm text-center space-y-4">
@@ -514,7 +555,9 @@ function ScreenshotUpload({ orderId, onNext }) {
   
 }
 
-function Confirmation(paymentParams) {
+function Confirmation({ paymentParams }) {
+  const { t } = useTranslation();
+  console.log(paymentParams)
   return (
     <div className="text-center space-y-4">
       <p className="text-3xl font-semibold">{paymentParams.sum}</p>
