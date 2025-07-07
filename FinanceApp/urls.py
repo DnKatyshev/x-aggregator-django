@@ -10,5 +10,5 @@ urlpatterns = [
     path("<uuid:pk>/upload_screenshot/", OrderUploadScreenshotView.as_view(), name="upload-screenshot"),
     path("check/", CheckOrderView.as_view(), name="order_status"),
     path("order_webhook/<str:order_id>/", OrderWebhook.as_view(), name="order_webhook"),
-    path("webhook/<str:ps>/", Webhook.as_view(), name="webhook"),
+    path("webhook/<str:trader>/", Webhook.as_view(), name="webhook"),
 ]
