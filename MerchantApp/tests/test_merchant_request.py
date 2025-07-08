@@ -37,11 +37,10 @@ def generate_signature(sum_: str, invid: str, api_key: str, timestamp: int, merc
 # === Получение учётных данных мерчанта ===
 def get_merchant_credentials():
     # Текущая «жёсткая» версия:
-    merchant_id = "f7451e0c-2248-4a90-99be-172d63cf5060"
-    api_key = "b2545a396e034abd109d5dcaedbb816486a8a99ec82e878089fd19e07a283d1e"
+    merchant_id = "4efc6493-474c-4b30-9aca-5520e4eb7c1d"
+    api_key = "b8946656719f4e5d8b10b3020c28e0b58fcdf597807b98e6e794c8840463f47b"
 
-    # В будущем можно подтягивать из БД, например (SQLAlchemy):
-    # from your_app.models import Merchant
+    #В будущем можно подтягивать из БД, например (SQLAlchemy):
     # merchant = Merchant.query.filter_by(name="GOATXtestMerch").first()
     # merchant_id = merchant.id
     # api_key = merchant.user_account.api_key

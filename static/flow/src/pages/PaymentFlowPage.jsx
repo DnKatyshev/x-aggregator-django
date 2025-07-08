@@ -561,17 +561,16 @@ function ScreenshotUpload({ orderId, onNext }) {
 
 function Confirmation({ paymentParams }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
 
   useEffect(() => {
-    if (!paymentParams.return_url) return;      
+    if (!paymentParams.return_url) return;
 
     const timer = setTimeout(() => {
-      navigate(paymentParams.return_url);
+      window.location.href = paymentParams.return_url;
     }, 3000);
 
     return () => clearTimeout(timer);
-  }, [paymentParams.return_url, navigate]);
+  }, [paymentParams.return_url]);
 
   return (
     <div className="text-center space-y-4">
