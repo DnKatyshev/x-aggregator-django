@@ -523,6 +523,7 @@ class Webhook(APIView):
         order_data = order_handler(request_data, new=False)
         if not order_data.validate_signature():
             logger.warning(f"Error: {trader} not verified")
+            logger.warning(f"Error: sum: {order_data.incoming_amount()}, id: {order_data.id()}, sign: {order_data.signature()}")
             logger.warning(f"Error data: {request.data}, {request.headers}")
             return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
         order = Orders.objects.filter(id=order_data.id).first()
