@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.decorators.csrf import csrf_exempt
 
-from .views import BasicCreateOrderView, CheckOrderView, CreateOrderView, OrderUploadScreenshotView, OrderWebhook, ReceiveOrderStatus
+from .views import BasicCreateOrderView, CheckOrderView, CreateOrderView, OrderUploadScreenshotView, OrderWebhook, ReceiveOrderStatus, Webhook
 
 urlpatterns = [
     path("raw/", CreateOrderView.as_view(), name="create_order_raw"),
@@ -10,4 +10,5 @@ urlpatterns = [
     path("<uuid:pk>/upload_screenshot/", OrderUploadScreenshotView.as_view(), name="upload-screenshot"),
     path("check/", CheckOrderView.as_view(), name="order_status"),
     path("order_webhook/<str:order_id>/", OrderWebhook.as_view(), name="order_webhook"),
+    path("webhook/<str:trader>/", Webhook.as_view(), name="webhook"),
 ]
