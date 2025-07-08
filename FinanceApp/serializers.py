@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import uuid
+from json import JSONDecodeError
 from typing import Optional, Any
 
 import httpx
@@ -165,14 +166,31 @@ async def _fetch(
     try:
         resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2, headers=headers, follow_redirects=True)
         resp.raise_for_status()
-        logger.info(f"[{trader_title}] статус {resp.status_code}")
-        return True, resp.json(), None
+        # return True, resp.json(), None
     except httpx.HTTPStatusError as e:
-        logger.warning(f"[{trader_title}] статус {e.response.status_code}, ответ: {str(e)}")
-        return False, None, {"status": e.response.status_code, "exception": str(e)}
-    except Exception as e:
-        logger.warning(f"[{trader_title}] ошибка: {e}")
-        return False, None, {"exception": str(e)}
+        body = e.response.text
+        logger.warning(f"[{trader_title}] статус {e.response.status_code}, тело: {body!r}")
+        return False, None, {"status": e.response.status_code, "body": body}
+    except httpx.ReadTimeout as e:
+        logger.error(f"[{trader_title}] таймаут чтения ({e}) при запросе к {endpoint}")
+        return False, None, {"exception": "read_timeout", "detail": str(e)}
+    except httpx.ConnectTimeout as e:
+        logger.error(f"[{trader_title}] таймаут соединения ({e}) при попытке подключиться к {endpoint}")
+        return False, None, {"exception": "connect_timeout", "detail": str(e)}
+    except httpx.RequestError:
+        logger.exception(f"[{trader_title}] ошибка сети при запросе к {endpoint}")
+        return False, None, {"exception": "network_error"}
+    # except Exception as e:
+    #     logger.warning(f"[{trader_title}] ошибка: {e}")
+    #     return False, None, {"exception": str(e)}
+    try:
+        data = resp.json()
+    except JSONDecodeError as jde:
+        text = resp.text
+        logger.error(f"[{trader_title}] некорректный JSON ({jde}): {text!r}")
+        return False, None, {"exception": "invalid_json", "body": text}
+    logger.info(f"[{trader_title}] успех, статус {resp.status_code}")
+    return True, data, None
 
 
 def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None) -> tuple[bool, Optional[dict], Optional[dict]]:
