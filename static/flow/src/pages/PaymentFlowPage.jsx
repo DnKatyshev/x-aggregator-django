@@ -479,8 +479,6 @@ function CopyBlock({ label, value }) {
   );
 }
 
-
-
 function ScreenshotUpload({ orderId, onNext }) {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -561,7 +559,7 @@ function ScreenshotUpload({ orderId, onNext }) {
   
 }
 
-export default function Confirmation({ paymentParams }) {
+function Confirmation({ paymentParams }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
