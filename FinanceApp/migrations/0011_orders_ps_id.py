@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('FinanceApp', '0010_withdrawowner'),
+        ("FinanceApp", "0010_withdrawowner"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='orders',
-            name='ps_id',
-            field=models.CharField(blank=True, max_length=255, null=True, verbose_name='ИД ордера платежки'),
+            model_name="orders",
+            name="ps_id",
+            field=models.CharField(blank=True, max_length=255, null=True, verbose_name="ИД ордера платежки"),
         ),
     ]

@@ -26,7 +26,7 @@ from utils.calculate import CalcCourse
 
 from .models import Orders
 from .tasks import run_check_status
-from .utils import order_deadlines
+from .utils import order_deadlines, get_ps_id
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
 logger = logging.getLogger(__name__)
@@ -91,6 +91,7 @@ class OrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.ps_id = order.id if order.ps_id is None else order.ps_id
         order.save()
         order.pending()
         order_deadlines(order)
@@ -273,6 +274,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     calc_data_fee = CalcCourse().get_all_fee(m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee)
     way = Way.objects.get(code=way)
     fake_order.check_status_url = check_status_url
+    fake_order.ps_id = get_ps_id(check_status_url, best_td.trader)
     fake_order.way = way
     fake_order.requisite = best_td
     fake_order.trader = best_td.trader
@@ -363,6 +365,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.ps_id = order.id if order.ps_id is None else order.ps_id
         order.save()
         order.pending()
         order_deadlines(order)
