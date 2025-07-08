@@ -69,6 +69,7 @@ class Orders(models.Model):
     rate = models.FloatField(default=0.00, verbose_name="Курс")
     stock_market = models.ForeignKey(StockMarkets, on_delete=models.CASCADE, verbose_name="Биржа")
     invid = models.CharField(max_length=255, verbose_name="ИД ордера мерчанта", blank=True, null=True)
+    ps_id = models.CharField(max_length=255, verbose_name="ИД ордера платежки", blank=True, null=True)
     card = models.CharField(
         max_length=255,
         verbose_name="Номер карты",
