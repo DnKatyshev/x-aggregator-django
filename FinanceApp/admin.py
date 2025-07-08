@@ -104,6 +104,7 @@ class OrdersAdmin(admin.ModelAdmin):
     search_fields = (
         "id",
         "invid",
+        "ps_id",
         "merchant__user_account__username",
         "trader__user_account__username",
     )
@@ -117,6 +118,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 "fields": (
                     "id",
                     "invid",
+                    "ps_id",
                     "direction",
                     "way",
                     "merchant",

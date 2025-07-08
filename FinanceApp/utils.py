@@ -81,3 +81,11 @@ def round4(value):
     if not isinstance(value, Decimal):
         value = Decimal(str(value))
     return value.quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
+
+
+def get_ps_id(check_status_url, trader):
+    if trader.title == "Sweets":
+        return check_status_url.rstrip("/").split("/")[-1]
+    elif trader.title == "PandaPay":
+        return check_status_url.rsplit("/", 1)[-1]
+    return None
