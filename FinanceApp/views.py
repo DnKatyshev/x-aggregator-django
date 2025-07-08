@@ -526,7 +526,7 @@ class Webhook(APIView):
             logger.warning(f"Error: sum: {order_data.incoming_amount()}, id: {order_data.id()}, sign: {order_data.signature()}")
             logger.warning(f"Error data: {request.data}, {request.headers}")
             return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
-        order = Orders.objects.filter(id=order_data.id).first()
+        order = Orders.objects.filter(id=order_data.id()).first()
         if not order:
             return Response({"error": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
         match order_data.status():

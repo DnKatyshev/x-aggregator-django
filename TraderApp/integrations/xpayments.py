@@ -154,5 +154,5 @@ class XPaymentsDataMap(DataMap):
         if self.new:
             build_sign = ""  # TODO  Добавить вариант для новых заказов
         else:
-            build_sign = hashlib.sha256(f"{self.incoming_amount}:{self.id}:{XPAYMENTS_API_KEY}".encode()).hexdigest()
+            build_sign = hashlib.sha256(f"{self.incoming_amount()}:{self.id()}:{XPAYMENTS_API_KEY}".encode()).hexdigest()
         return build_sign == self.signature()
