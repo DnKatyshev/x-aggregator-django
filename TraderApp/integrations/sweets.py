@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 
 import httpx
 
@@ -8,6 +9,8 @@ from config.settings import SWEETS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
+
+logger = logging.getLogger(__name__)
 
 class Sweets:
     PAYMENT_METHOD_MAPPING = {
@@ -182,5 +185,5 @@ class SweetsDataMap(DataMap):
         if self.new:
             build_sign = ""  # TODO  Добавить вариант для новых заказов
         else:
-            build_sign = hashlib.sha256(f"{self.incoming_amount}:{self.id}:{SWEETS_API_KEY}".encode()).hexdigest()
+            build_sign = hashlib.sha256(f"{self.incoming_amount()}:{self.id()}:{SWEETS_API_KEY}".encode()).hexdigest()
         return build_sign == self.signature()

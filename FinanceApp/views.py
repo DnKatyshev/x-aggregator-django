@@ -522,21 +522,22 @@ class Webhook(APIView):
             request_data["signature"] = request.headers.get("X-Signature")
         order_data = order_handler(request_data, new=False)
         if not order_data.validate_signature():
-            logger.warning(f"Error: {trader} not verified")
-            logger.warning(f"Error: sum: {order_data.incoming_amount()}, id: {order_data.id()}, sign: {order_data.signature()}")
-            logger.warning(f"Error data: {request.data}, {request.headers}")
+            logger.warning(f"Error: [{trader}] not verified")
             return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
-        order = Orders.objects.filter(id=order_data.id).first()
+        order = Orders.objects.filter(id=order_data.id()).first()
         if not order:
+            logger.warning(f"Error: [{trader}] Заказ не найден {order_data.id()}")
             return Response({"error": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
         match order_data.status():
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
+                    txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.COMPLETED}")
                     order.completed()
             case Orders.Status.CANCELED:
                 if order.status != Orders.Status.CANCELED:
+                    txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.CANCELED}")
                     order.canceled()
             case _:
-                logger.warning(f"Error: Не конечный статус")
+                logger.warning(f"Error: [{trader}] Не конечный статус")
                 return Response({"error": "Не конечный статус"}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"status": "ok"}, status=status.HTTP_202_ACCEPTED)
