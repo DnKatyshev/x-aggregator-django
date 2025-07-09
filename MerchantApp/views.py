@@ -65,7 +65,7 @@ class CheckSignatureView(APIView):
         new_invid = generate_invid(invid, ts)
 
         # Формируем URL
-        #base_url = "http://127.0.0.1:8000/merchant/"
+        # base_url = "http://127.0.0.1:8000/merchant/"
         base_url = "https://goatx.me/merchant/"
         query = f"?sum={sum_}&invid={new_invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
         return Response({"ok": True, "url": base_url + query})
@@ -235,14 +235,11 @@ class SubmitCreateOrderView(APIView):
         try:
             resp = requests.post(internal_url, json=internal_payload, headers=headers, timeout=10)
             logger.info(f"Ответ внутреннего API /api/order/: статус {resp.status_code}")
-            logger.debug(f"Тело ответа внутреннего API: {resp.text}")  
+            logger.debug(f"Тело ответа внутреннего API: {resp.text}")
         except Exception as e:
             logger.error(f"Ошибка при запросе к внутреннему API /api/order/: {e}")
-            logger.error(traceback.format_exc())                     
-            return Response(
-                {"detail": "Ошибка при обращении к внутреннему API", "error": str(e)},
-                status=status.HTTP_502_BAD_GATEWAY
-            )
+            logger.error(traceback.format_exc())
+            return Response({"detail": "Ошибка при обращении к внутреннему API", "error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 
         if resp.status_code not in (200, 201):
             try:
@@ -250,20 +247,14 @@ class SubmitCreateOrderView(APIView):
             except ValueError:
                 error_json = resp.text
             logger.error(f"Внутренний API вернул ошибку {resp.status_code}: {error_json}")
-            return Response(
-                {"detail": "Ошибка при создании заявки", "errors": error_json},
-                status=status.HTTP_502_BAD_GATEWAY
-            )
+            return Response({"detail": "Ошибка при создании заявки", "errors": error_json}, status=status.HTTP_502_BAD_GATEWAY)
 
         try:
             resp_json = resp.json()
         except ValueError as e:
             logger.error(f"Ошибка парсинга JSON из ответа внутреннего API: {e}")
-            logger.error(f"Текст ответа: {resp.text}")                  
-            return Response(
-                {"detail": "Ошибка обработки ответа внутреннего API", "raw": resp.text},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            logger.error(f"Текст ответа: {resp.text}")
+            return Response({"detail": "Ошибка обработки ответа внутреннего API", "raw": resp.text}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         logger.info(f"Успешно создана заявка с данными: {resp_json}")
         return Response(resp_json, status=resp.status_code)

@@ -287,7 +287,7 @@ class BasicCreateOrderView(APIView):
         required_fields = ["contract", "invid", "sum", "signature"]
         for field in required_fields:
             if field not in data:
-                logger.error(f"Missing field in request: {field}") 
+                logger.error(f"Missing field in request: {field}")
                 return Response(
                     {field: "Обязательно для заполнения"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -307,7 +307,7 @@ class BasicCreateOrderView(APIView):
         if signature_calculated != data["signature"]:
             logger.error(f"Invalid signature. Calculated={signature_calculated}, Received={data['signature']}")
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
             try:
@@ -328,10 +328,7 @@ class BasicCreateOrderView(APIView):
             except Exception as e:
                 logger.error(f"Error saving order: {e}")
                 logger.error(traceback.format_exc())
-                return Response(
-                    {"detail": "Ошибка при сохранении заявки", "error": str(e)},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
-                )
+                return Response({"detail": "Ошибка при сохранении заявки", "error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 

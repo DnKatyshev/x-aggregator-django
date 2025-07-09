@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from MerchantApp.models import Merchant
 from django.contrib.auth import get_user_model
 
-URL_NAME = 'check-signature'  
+URL_NAME = "check-signature"
 
 from MerchantApp.views import TIME_THRESHOLD
 
@@ -21,11 +21,7 @@ def user_account(db):
     """
     User = get_user_model()
     # assumes your User model has an `api_key` field; adapt as needed
-    return User.objects.create_user(
-        username='testuser',
-        password='password',
-        api_key='topsecretkey123'
-    )
+    return User.objects.create_user(username="testuser", password="password", api_key="topsecretkey123")
 
 
 @pytest.fixture
@@ -63,13 +59,16 @@ class TestCheckSignatureView:
         merchant_id = str(self.merchant.pk)
         sig = make_signature(sum_, invid, self.merchant.user_account.api_key, now_ts, merchant_id)
 
-        resp = self.client.get(self.url, {
-            "invid": invid,
-            "sum": sum_,
-            "merchant_id": merchant_id,
-            "timestamp": now_ts,
-            "signature": sig,
-        })
+        resp = self.client.get(
+            self.url,
+            {
+                "invid": invid,
+                "sum": sum_,
+                "merchant_id": merchant_id,
+                "timestamp": now_ts,
+                "signature": sig,
+            },
+        )
 
         assert resp.status_code == 200, resp.content
         data = resp.json()
@@ -79,10 +78,13 @@ class TestCheckSignatureView:
         assert f"sum={sum_}" in data["url"]
         assert f"merchant_id={merchant_id}" in data["url"]
 
-    @pytest.mark.parametrize("params", [
-        {},  # no params at all
-        {"invid": "x"},  # some but not all
-    ])
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {},  # no params at all
+            {"invid": "x"},  # some but not all
+        ],
+    )
     def test_missing_params_gives_400(self, params):
         resp = self.client.get(self.url, params)
         assert resp.status_code == 400
@@ -95,28 +97,34 @@ class TestCheckSignatureView:
         merchant_id = str(self.merchant.pk)
         sig = make_signature(sum_, invid, self.merchant.user_account.api_key, past_ts, merchant_id)
 
-        resp = self.client.get(self.url, {
-            "invid": invid,
-            "sum": sum_,
-            "merchant_id": merchant_id,
-            "timestamp": past_ts,
-            "signature": sig,
-        })
+        resp = self.client.get(
+            self.url,
+            {
+                "invid": invid,
+                "sum": sum_,
+                "merchant_id": merchant_id,
+                "timestamp": past_ts,
+                "signature": sig,
+            },
+        )
 
         assert resp.status_code == 400
 
     def test_invalid_signature(self):
         now_ts = int(timezone.now().timestamp() * 1000)
         # compute a bad signature
-        bad_sig = "0" * 64  
+        bad_sig = "0" * 64
 
-        resp = self.client.get(self.url, {
-            "invid": "INV300",
-            "sum": "500",
-            "merchant_id": str(self.merchant.pk),
-            "timestamp": now_ts,
-            "signature": bad_sig,
-        })
+        resp = self.client.get(
+            self.url,
+            {
+                "invid": "INV300",
+                "sum": "500",
+                "merchant_id": str(self.merchant.pk),
+                "timestamp": now_ts,
+                "signature": bad_sig,
+            },
+        )
 
         assert resp.status_code == 400
         data = resp.json()
