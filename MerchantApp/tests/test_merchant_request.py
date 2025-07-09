@@ -8,8 +8,8 @@ import requests
 STORE_FILE = "current_sum.txt"
 DEFAULT_SUM = 1311.00
 
-BASE_URL = "http://localhost:8000"
-# BASE_URL="https://goatx.me/"
+#BASE_URL = "http://localhost:8000"
+BASE_URL="https://goatx.me/"
 ENDPOINT = "/merchant/check/"
 FULL_URL = f"{BASE_URL}{ENDPOINT}"
 
@@ -42,12 +42,12 @@ def generate_signature(sum_: str, invid: str, api_key: str, timestamp: int, merc
 # === Получение учётных данных мерчанта ===
 def get_merchant_credentials():
     # Текущая «жёсткая» версия:
-    # merchant_id = "4a649d71-4021-498d-ba06-5d6160c98bc7"
-    # api_key = "cabbc50c87e8254a1b24db1b04ce66fb5edf4660868c23e784c3237fcac9d651"
+    merchant_id = "4a649d71-4021-498d-ba06-5d6160c98bc7"
+    api_key = "cabbc50c87e8254a1b24db1b04ce66fb5edf4660868c23e784c3237fcac9d651"
 
     # for test, local Merchant
-    merchant_id = "4efc6493-474c-4b30-9aca-5520e4eb7c1d"
-    api_key = "b8946656719f4e5d8b10b3020c28e0b58fcdf597807b98e6e794c8840463f47b"
+    # merchant_id = "4efc6493-474c-4b30-9aca-5520e4eb7c1d"
+    # api_key = "b8946656719f4e5d8b10b3020c28e0b58fcdf597807b98e6e794c8840463f47b"
     # В будущем можно подтягивать из БД, например (SQLAlchemy):
     # merchant = Merchant.query.filter_by(name="GOATXtestMerch").first()
     # merchant_id = merchant.id

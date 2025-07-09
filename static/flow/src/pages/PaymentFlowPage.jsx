@@ -211,7 +211,6 @@ export default function PaymentFlowPage() {
       </div>
   );
 }  
-
 function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContracts, paymentParams, setPaymentParams, onError }) {
   const { t } = useTranslation();
   const [methods, setMethods] = useState([]);
@@ -220,70 +219,50 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
 
   useEffect(() => {
     if (!paymentParams) return;
-
     let active = true;
-
-    const fetchContracts = async () => {
-      console.log('▶ Fetching contracts for merchant:', paymentParams.merchant_id);
-
+  
+    (async () => {
       try {
         const res = await fetch(
           `/merchant/${paymentParams.merchant_id}/contracts/?invid=${paymentParams.invid}`
         );
-        console.log('▶ Response status:', res.status); 
-
         if (!res.ok) throw new Error(`Ошибка ${res.status}`);
-
         const json = await res.json();
         if (!active) return;
-
-        console.log('▶ Contracts response:', json); 
-
+  
         setContracts(json.directions || []);
-
+  
         const updatedParams = {
           ...paymentParams,
           contract_signature: json.signature,
           return_url: json.return_url ?? null,
         };
-
+  
         setPaymentParams(updatedParams);
         sessionStorage.setItem('paymentParams', JSON.stringify(updatedParams));
-        console.log('▶ Updated paymentParams saved to sessionStorage'); 
+  
         const allWays = json.directions
-          ?.flatMap(d => d.contracts)
-          ?.flatMap(c => (Array.isArray(c.ways) ? c.ways : [c.ways]))
-          ?.map(w => w.code);
-
+          .flatMap(d => d.contracts)
+          .flatMap(c =>
+            (Array.isArray(c.ways) ? c.ways : [c.ways]).map(w => w.code)
+          );
         const codes = Array.from(new Set(allWays));
-        const mapped = codes.map(code => ({
-          id: code,
-          label: t(`payment.${code}_button`)
-        }));
-
-        console.log('▶ Available payment methods:', mapped); 
-
+        const mapped = codes.map(code => ({ id: code, label: t(`payment.${code}_button`) }));
         setMethods(mapped);
         onError(null);
       } catch (e) {
-        console.error('⛔ Error fetching contracts:', e); 
         setError(e.message);
         onError(e.message);
       } finally {
-        if (active) {
-          setLoading(false);
-          console.log('✔ Fetch finished'); 
-        }
+        if (active) setLoading(false);
       }
-    };
-
-    fetchContracts();
-
+    })();
+  
     return () => {
       active = false;
-      console.log('⚠ useEffect cleanup'); 
     };
   }, [paymentParams]);
+  
 
   if (loading) return <p>{t('loading')}</p>;
   if (error) return <p className="text-red-500">{error}</p>;
@@ -294,10 +273,7 @@ function PaymentMethods({ onNext, selectedMethod, setSelectedMethod, setContract
         <Button
           key={id}
           className={`w-full py-2 ${selectedMethod === id ? 'bg-blue-600' : 'bg-gray-200'}`}
-          onClick={() => {
-            setSelectedMethod(id);
-            onNext();
-          }}
+          onClick={() => { setSelectedMethod(id); onNext();}}
         >
           {label}
         </Button>
