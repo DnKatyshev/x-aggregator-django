@@ -137,7 +137,6 @@ class AppealsAdmin(admin.ModelAdmin):
         return request.user.groups.filter(name__in=["Администратор", "Support"]).exists()
 
     def get_readonly_fields(self, request, obj=None):
-        print(list(super().get_readonly_fields(request, obj)))
         readonly_fields = ["expiration_datetime", "files_list", "created_datetime", "id"]
         if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
             readonly_fields.append("user")
