@@ -12,6 +12,7 @@ from TraderApp.models import TraderBanks
 
 logger = logging.getLogger(__name__)
 
+
 class Sweets:
     PAYMENT_METHOD_MAPPING = {
         "card": "c2c",
