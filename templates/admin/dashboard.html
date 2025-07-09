@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <div class="dashboard-container" style="padding: 1em;">
+    <h1>{% trans "Администраторский Дашборд" %} — {{ now|date:"d.m.Y" }}</h1>
+    <div style="display: flex; gap: 2em; margin-top: 1em;">
+      <div class="card" style="flex:1; padding:1em; border:1px solid #ddd; border-radius:4px;">
+        <h2>{% trans "Оборот (вход)" %}</h2>
+        <p style="font-size:2em; margin:0;">
+          {{ turnover_in|default_if_none:"0" }}
+        </p>
+      </div>
+      <div class="card" style="flex:1; padding:1em; border:1px solid #ddd; border-radius:4px;">
+        <h2>{% trans "Конверсия" %}</h2>
+        <p style="font-size:2em; margin:0;">
+          {{ conversion|default_if_none:"0" }} %
+        </p>
+      </div>
+      <div class="card" style="flex:1; padding:1em; border:1px solid #ddd; border-radius:4px;">
+        <h2>{% trans "Профит" %}</h2>
+        <p style="font-size:2em; margin:0;">
+          {{ profit|default_if_none:"0" }}
+        </p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

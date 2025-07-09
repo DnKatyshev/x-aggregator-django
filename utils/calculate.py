@@ -103,8 +103,16 @@ class CalcCourse:
             "abs_fee": abs_fee,
         }
 
-    def get_all_fee(self, direction: Directions, incoming: float, stock_market, merchant_fee_percent=0.0,
-                    trader_fee_percent=0.0, agent_merch_fee_percent=0.0, agent_trader_fee_percent=0.0) -> dict:
+    def get_all_fee(
+        self,
+        direction: Directions,
+        incoming: float,
+        stock_market,
+        merchant_fee_percent=0.0,
+        trader_fee_percent=0.0,
+        agent_merch_fee_percent=0.0,
+        agent_trader_fee_percent=0.0,
+    ) -> dict:
         """
         Метод рассчитывает все комиссии
         :param direction:
@@ -124,8 +132,7 @@ class CalcCourse:
         outgoing, abs_fee = self._basic_calc(course_dict.get("course"), incoming, merchant_fee_percent, course_dict.get("calculated"))
         _, trader_fee = self._basic_calc(course_dict.get("course"), incoming, trader_fee_percent, course_dict.get("calculated"))
         _, agent_merch_fee = self._basic_calc(course_dict.get("course"), incoming, agent_merch_fee_percent, course_dict.get("calculated"))
-        _, agent_trader_fee = self._basic_calc(course_dict.get("course"), incoming, agent_trader_fee_percent,
-                                        course_dict.get("calculated"))
+        _, agent_trader_fee = self._basic_calc(course_dict.get("course"), incoming, agent_trader_fee_percent, course_dict.get("calculated"))
         owner_fee = abs_fee - trader_fee - agent_merch_fee - agent_trader_fee
         return {
             "outgoing": outgoing,
