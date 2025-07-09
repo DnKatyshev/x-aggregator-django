@@ -14,6 +14,7 @@ from FinanceApp.models import Orders
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
+from django.utils.html import format_html
 from UsersApp.models import UserAccounts
 
 from .fitlers import MerchantFilter, TraderFilter
@@ -92,6 +93,26 @@ class AppealsAdmin(admin.ModelAdmin):
     ]
     filter_horizontal = ("files",)  # Add this line for M2M UI
     autocomplete_fields = ["order"]
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    "id",
+                    "order",
+                    "sum",
+                    "user",
+                    "status",
+                    "reason",
+                    "files",
+                    "files_list",
+                    "expiration_datetime",
+                    "is_repeat_payment",
+                    "service_id",
+                )
+            },
+        ),
+    )
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -102,15 +123,22 @@ class AppealsAdmin(admin.ModelAdmin):
         return qs
 
     def files_list(self, obj):
-        return ", ".join([str(file.file) for file in obj.files.all()])
+        links = []
+        for file_obj in obj.files.all():
+            url = file_obj.file.url
+            name = str(file_obj.file)
+            link = format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, name)
+            links.append(link)
+        return format_html(", ".join(links))
 
-    files_list.short_description = "Files"
+    files_list.short_description = "Ссылки на файлы"
 
     def has_action_permission(self, request):
         return request.user.groups.filter(name__in=["Администратор", "Support"]).exists()
 
     def get_readonly_fields(self, request, obj=None):
-        readonly_fields = list(super().get_readonly_fields(request, obj)) + ["expiration_datetime"]
+        print(list(super().get_readonly_fields(request, obj)))
+        readonly_fields = ["expiration_datetime", "files_list", "created_datetime", "id"]
         if request.user.groups.filter(name__in=["Трейдер (Платформа)", "Мерчант"]).exists():
             readonly_fields.append("user")
         return readonly_fields
