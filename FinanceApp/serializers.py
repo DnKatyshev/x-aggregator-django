@@ -27,7 +27,7 @@ from utils.calculate import CalcCourse
 
 from .models import Orders
 from .tasks import run_check_status
-from .utils import order_deadlines
+from .utils import order_deadlines, get_ps_id
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
 logger = logging.getLogger(__name__)
@@ -92,6 +92,7 @@ class OrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.ps_id = order.id if order.ps_id is None else order.ps_id
         order.save()
         order.pending()
         order_deadlines(order)
@@ -164,33 +165,33 @@ async def _fetch(
     Возвращает (success, data, error_info).
     """
     try:
-        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=3, headers=headers, follow_redirects=True)
+        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2.0, headers=headers, follow_redirects=True)
         resp.raise_for_status()
-        # return True, resp.json(), None
+        return True, resp.json(), None
     except httpx.HTTPStatusError as e:
         body = e.response.text
         logger.warning(f"[{trader_title}] статус {e.response.status_code}, тело: {body!r}")
         return False, None, {"status": e.response.status_code, "body": body}
-    except httpx.ReadTimeout as e:
-        logger.error(f"[{trader_title}] таймаут чтения ({e}) при запросе к {endpoint}")
-        return False, None, {"exception": "read_timeout", "detail": str(e)}
-    except httpx.ConnectTimeout as e:
-        logger.error(f"[{trader_title}] таймаут соединения ({e}) при попытке подключиться к {endpoint}")
-        return False, None, {"exception": "connect_timeout", "detail": str(e)}
-    except httpx.RequestError:
-        logger.exception(f"[{trader_title}] ошибка сети при запросе к {endpoint}")
-        return False, None, {"exception": "network_error"}
-    # except Exception as e:
-    #     logger.warning(f"[{trader_title}] ошибка: {e}")
-    #     return False, None, {"exception": str(e)}
-    try:
-        data = resp.json()
-    except JSONDecodeError as jde:
-        text = resp.text
-        logger.error(f"[{trader_title}] некорректный JSON ({jde}): {text!r}")
-        return False, None, {"exception": "invalid_json", "body": text}
-    logger.info(f"[{trader_title}] успех, статус {resp.status_code}")
-    return True, data, None
+    # except httpx.ReadTimeout as e:
+    #     logger.error(f"[{trader_title}] таймаут чтения ({e}) при запросе к {endpoint}")
+    #     return False, None, {"exception": "read_timeout", "detail": str(e)}
+    # except httpx.ConnectTimeout as e:
+    #     logger.error(f"[{trader_title}] таймаут соединения ({e}) при попытке подключиться к {endpoint}")
+    #     return False, None, {"exception": "connect_timeout", "detail": str(e)}
+    # except httpx.RequestError:
+    #     logger.exception(f"[{trader_title}] ошибка сети при запросе к {endpoint}")
+    #     return False, None, {"exception": "network_error"}
+    except Exception as e:
+        logger.warning(f"[{trader_title}] ошибка: {e}")
+        return False, None, {"exception": str(e)}
+    # try:
+    #     data = resp.json()
+    # except JSONDecodeError as jde:
+    #     text = resp.text
+    #     logger.error(f"[{trader_title}] некорректный JSON ({jde}): {text!r}")
+    #     return False, None, {"exception": "invalid_json", "body": text}
+    # logger.info(f"[{trader_title}], статус {resp.status_code}")
+    # return True, data, None
 
 
 def fetch(endpoint: str, payload: dict, trader_title: str, headers: Optional[dict] = None) -> tuple[bool, Optional[dict], Optional[dict]]:
@@ -291,6 +292,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     calc_data_fee = CalcCourse().get_all_fee(m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee)
     way = Way.objects.get(code=way)
     fake_order.check_status_url = check_status_url
+    fake_order.ps_id = get_ps_id(check_status_url, best_td.trader)
     fake_order.way = way
     fake_order.requisite = best_td
     fake_order.trader = best_td.trader
@@ -299,7 +301,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.stock_market = m_contract.stock_market
     fake_order.commission = calc_data_fee["abs_fee"]
     fake_order.commission_trader = calc_data_fee["trader_fee"]
-    fake_order.commission_agent = calc_data_fee["agent_fee"]
+    fake_order.commission_agent = calc_data_fee["agent_merch_fee"]
+    # fake_order.commission_agent = calc_data_fee["agent_trader_fee"]
     fake_order.commission_owner = calc_data_fee["owner_fee"]
     fake_order.merchant_deadline = m_contract.sla
     fake_order.trader_deadline = m_contract.lifetime_order
@@ -381,6 +384,7 @@ class BasicOrdersSerializer(serializers.Serializer):
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
         order.invid = invid
+        order.ps_id = order.id if order.ps_id is None else order.ps_id
         order.save()
         order.pending()
         order_deadlines(order)

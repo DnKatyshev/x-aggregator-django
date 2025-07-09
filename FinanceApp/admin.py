@@ -104,6 +104,7 @@ class OrdersAdmin(admin.ModelAdmin):
     search_fields = (
         "id",
         "invid",
+        "ps_id",
         "merchant__user_account__username",
         "trader__user_account__username",
     )
@@ -117,6 +118,7 @@ class OrdersAdmin(admin.ModelAdmin):
                 "fields": (
                     "id",
                     "invid",
+                    "ps_id",
                     "direction",
                     "way",
                     "merchant",
@@ -321,7 +323,8 @@ class OrdersAdmin(admin.ModelAdmin):
             obj.outgoing_amount = calc.get("outgoing")
             obj.commission = calc.get("abs_fee")
             obj.commission_trader = calc.get("trader_fee")
-            obj.commission_agent = calc.get("agent_fee")
+            obj.commission_agent = calc.get("agent_merch_fee")
+            # obj.commission_agent = calc.get("agent_trader_fee")
             obj.commission_owner = calc.get("owner_fee")
             obj.save()
         if "status" in form.changed_data:

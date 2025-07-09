@@ -104,7 +104,14 @@ class CalcCourse:
         }
 
     def get_all_fee(
-        self, direction: Directions, incoming: float, stock_market, merchant_fee_percent=0.0, trader_fee_percent=0.0, agent_fee_percent=0.0
+        self,
+        direction: Directions,
+        incoming: float,
+        stock_market,
+        merchant_fee_percent=0.0,
+        trader_fee_percent=0.0,
+        agent_merch_fee_percent=0.0,
+        agent_trader_fee_percent=0.0,
     ) -> dict:
         """
         Метод рассчитывает все комиссии
@@ -113,8 +120,9 @@ class CalcCourse:
         :param stock_market:
         :param merchant_fee_percent:
         :param trader_fee_percent:
-        :param agent_fee_percent:
-        :return: outgoing, abs_fee, trader_fee, agent_fee, owner_fee, sm_course, sm
+        :param agent_merch_fee_percent:
+        :param agent_trader_fee_percent:
+        :return: outgoing, abs_fee, trader_fee, agent_merch_fee, agent_trader_fee, owner_fee, sm_course, sm
         """
         symbol = direction.symbol
         course_dict = SMIService().get_course(symbol=symbol, stock_market=stock_market)[0]
@@ -123,13 +131,15 @@ class CalcCourse:
             raise
         outgoing, abs_fee = self._basic_calc(course_dict.get("course"), incoming, merchant_fee_percent, course_dict.get("calculated"))
         _, trader_fee = self._basic_calc(course_dict.get("course"), incoming, trader_fee_percent, course_dict.get("calculated"))
-        _, agent_fee = self._basic_calc(course_dict.get("course"), incoming, agent_fee_percent, course_dict.get("calculated"))
-        owner_fee = abs_fee - trader_fee - agent_fee
+        _, agent_merch_fee = self._basic_calc(course_dict.get("course"), incoming, agent_merch_fee_percent, course_dict.get("calculated"))
+        _, agent_trader_fee = self._basic_calc(course_dict.get("course"), incoming, agent_trader_fee_percent, course_dict.get("calculated"))
+        owner_fee = abs_fee - trader_fee - agent_merch_fee - agent_trader_fee
         return {
             "outgoing": outgoing,
             "abs_fee": abs_fee,
             "trader_fee": trader_fee,
-            "agent_fee": agent_fee,
+            "agent_merch_fee": agent_merch_fee,
+            "agent_trader_fee": agent_trader_fee,
             "owner_fee": owner_fee,
             "sm_course": course_dict.get("course"),
             "sm": course_dict.get("stock_market"),

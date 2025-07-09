@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import random
+import traceback
 
 import qrcode
 from django.forms import model_to_dict
@@ -286,6 +287,7 @@ class BasicCreateOrderView(APIView):
         required_fields = ["contract", "invid", "sum", "signature"]
         for field in required_fields:
             if field not in data:
+                logger.error(f"Missing field in request: {field}")
                 return Response(
                     {field: "Обязательно для заполнения"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -295,6 +297,7 @@ class BasicCreateOrderView(APIView):
         try:
             contract = MerchantContracts.objects.get(id=data["contract"])
         except MerchantContracts.DoesNotExist:
+            logger.error(f"Contract not found: {data.get('contract')}")
             return Response({"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         # Проверяем подпись
@@ -302,24 +305,30 @@ class BasicCreateOrderView(APIView):
             f"{contract.merchant.user_account.username}:{data['sum']}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
         if signature_calculated != data["signature"]:
+            logger.error(f"Invalid signature. Calculated={signature_calculated}, Received={data['signature']}")
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = BasicOrdersSerializer(data=data)
         if serializer.is_valid():
-            x = serializer.save()
-            data_ser = model_to_dict(x, fields=["incoming_amount", "og_amount", "status", "rate", "invid"])
-            data_ser["currency"] = x.requisite.currency.code
-            field_req = ["fio", "card_number", "phone_number"]
-            # field_req.append("bank_account")
-            data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
-            data_ser["way"] = x.way.code
-            data_ser["country"] = x.country.code
-            data_ser["stock_market"] = x.stock_market.name
-            data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
-            data_ser["id"] = x.id
-            data_ser["created_at"] = x.created_at.isoformat()
-            data_ser["ttl"] = max(int((x.merchant_deadline * 60) - (x.created_at - timezone.now()).total_seconds()), 0)
-            return Response(data_ser, status=status.HTTP_201_CREATED)
+            try:
+                x = serializer.save()
+                data_ser = model_to_dict(x, fields=["incoming_amount", "og_amount", "status", "rate", "invid"])
+                data_ser["currency"] = x.requisite.currency.code
+                field_req = ["fio", "card_number", "phone_number"]
+                # field_req.append("bank_account")
+                data_ser["requisite"] = model_to_dict(x.requisite, fields=field_req)
+                data_ser["way"] = x.way.code
+                data_ser["country"] = x.country.code
+                data_ser["stock_market"] = x.stock_market.name
+                data_ser["rate"] = x.rate if x.rate > 1 else 1 / x.rate
+                data_ser["id"] = x.id
+                data_ser["created_at"] = x.created_at.isoformat()
+                data_ser["ttl"] = max(int((x.merchant_deadline * 60) - (x.created_at - timezone.now()).total_seconds()), 0)
+                return Response(data_ser, status=status.HTTP_201_CREATED)
+            except Exception as e:
+                logger.error(f"Error saving order: {e}")
+                logger.error(traceback.format_exc())
+                return Response({"detail": "Ошибка при сохранении заявки", "error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -522,21 +531,22 @@ class Webhook(APIView):
             request_data["signature"] = request.headers.get("X-Signature")
         order_data = order_handler(request_data, new=False)
         if not order_data.validate_signature():
-            logger.warning(f"Error: {trader} not verified")
-            logger.warning(f"Error: sum: {order_data.incoming_amount()}, id: {order_data.id()}, sign: {order_data.signature()}")
-            logger.warning(f"Error data: {request.data}, {request.headers}")
+            logger.warning(f"Error: [{trader}] not verified")
             return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
         order = Orders.objects.filter(id=order_data.id()).first()
         if not order:
+            logger.warning(f"Error: [{trader}] Заказ не найден {order_data.id()}")
             return Response({"error": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
         match order_data.status():
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
+                    txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.COMPLETED}")
                     order.completed()
             case Orders.Status.CANCELED:
                 if order.status != Orders.Status.CANCELED:
+                    txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.CANCELED}")
                     order.canceled()
             case _:
-                logger.warning(f"Error: Не конечный статус")
+                logger.warning(f"Error: [{trader}] Не конечный статус")
                 return Response({"error": "Не конечный статус"}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"status": "ok"}, status=status.HTTP_202_ACCEPTED)
