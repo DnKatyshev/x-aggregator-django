@@ -165,7 +165,7 @@ async def _fetch(
     Возвращает (success, data, error_info).
     """
     try:
-        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=1.5, headers=headers, follow_redirects=True)
+        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2, headers=headers, follow_redirects=True)
         resp.raise_for_status()
         # return True, resp.json(), None
     except httpx.HTTPStatusError as e:
