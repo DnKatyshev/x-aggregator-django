@@ -91,7 +91,7 @@ DATABASES = (
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }
     }
-    if ENV_TYPE == "development"
+    if ENV_TYPE != "development"
     else {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
