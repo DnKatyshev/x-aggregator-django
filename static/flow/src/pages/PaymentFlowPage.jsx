@@ -297,15 +297,25 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
     return () => clearInterval(timer);
   }, []);
 
-  // Создание заказа
   useEffect(() => {
     let active = true;
   
+    console.log('useEffect start', { selectedMethod, orderData });
+  
     if (selectedMethod && !orderData.requisites) {
       setOrderId(null);
+  
       (async () => {
         setLoading(true);
         setError(null);
+  
+        console.log('Submitting order...', {
+          contract_id: contractId,
+          invid: paymentParams.invid,
+          sum: paymentParams.sum,
+          way: selectedMethod,
+        });
+  
         try {
           const res = await fetch('/merchant/submit-order/', {
             method: 'POST',
@@ -321,18 +331,31 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
               way: selectedMethod,
             }),
           });
+  
+          console.log('Response status:', res.status);
+  
           if (!res.ok) {
             const err = await res.json();
+            console.error('Error response body:', err);
             throw new Error(err.detail || t('error_order_creation'));
           }
+  
           const data = await res.json();
+          console.log('Order created, response data:', data);
+  
           if (active) {
             setOrderData({ orderId: data.id, requisites: data.requisite });
             setOrderId(data.id);
+            console.log('State updated:', {
+              orderId: data.id,
+              requisites: data.requisite,
+            });
           }
         } catch (e) {
+          console.error('Fetch error:', e);
           if (active) setError(e.message);
         } finally {
+          console.log('Finished submitting order');
           if (active) setLoading(false);
         }
       })();
@@ -340,8 +363,10 @@ function CardForm({ onPaid, selectedMethod, contracts, orderId, setOrderId, paym
   
     return () => {
       active = false;
+      console.log('useEffect cleanup');
     };
-  }, [selectedMethod, paymentParams, contractId]);  
+  }, [selectedMethod, contractId, paymentParams, orderData, t]);
+  
   
   useEffect(() => {
     if (orderData?.orderId && !orderId) {
