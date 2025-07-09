@@ -301,7 +301,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.stock_market = m_contract.stock_market
     fake_order.commission = calc_data_fee["abs_fee"]
     fake_order.commission_trader = calc_data_fee["trader_fee"]
-    fake_order.commission_agent = calc_data_fee["agent_fee"]
+    fake_order.commission_agent = calc_data_fee["agent_merch_fee"]
+    # fake_order.commission_agent = calc_data_fee["agent_trader_fee"]
     fake_order.commission_owner = calc_data_fee["owner_fee"]
     fake_order.merchant_deadline = m_contract.sla
     fake_order.trader_deadline = m_contract.lifetime_order
