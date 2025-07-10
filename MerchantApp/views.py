@@ -45,16 +45,19 @@ class CheckSignatureView(APIView):
         timestamp = request.query_params.get("timestamp")
 
         if not all([invid, sum_, merchant_id, signature, timestamp]):
-            return render(request, "missing_param.html", status=400)
+            return render(request, "errors/missing_param.html", status=400)
 
         # Базовая проверка подписи
         merchant = get_object_or_404(Merchant, pk=merchant_id)
+        if not merchant.user_account or not merchant.user_account.api_key:
+            return Response({"detail": "Invalid merchant account"}, status=400)
+
         api_key = merchant.user_account.api_key
 
         current_time = int(datetime.now(timezone.utc).timestamp() * 1000)
         ts = int(timestamp)
         if abs(current_time - ts) > TIME_THRESHOLD:
-            return render(request, "signature_expired.html", status=400)
+            return render(request, "errors/signature_expired.html", status=400)
 
         raw = f"{sum_}:{invid}:{api_key}:{timestamp}:{merchant_id}"
         calc = hashlib.sha256(raw.encode()).hexdigest()

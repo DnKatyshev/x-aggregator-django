@@ -4,6 +4,11 @@
 {% block content %}
   <div class="dashboard-container" style="padding: 1em;">
     <h1>{% trans "Администраторский Дашборд" %} — {{ now|date:"d.m.Y" }}</h1>
+    
+    <div style="margin-bottom: 1em;">
+      <a href="{% url 'custom_admin:index' %}" class="button">Вернуться к админке</a>
+    </div>
+    
     <div style="display: flex; gap: 2em; margin-top: 1em;">
       <div class="card" style="flex:1; padding:1em; border:1px solid #ddd; border-radius:4px;">
         <h2>{% trans "Оборот (вход)" %}</h2>
