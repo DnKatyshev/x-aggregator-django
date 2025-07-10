@@ -19,30 +19,30 @@ def is_administrator(user):
     """
     if not user.is_active:
         return False
-    
+
     if user.is_superuser:
         return True
-    
+
     admin_groups = ["administrator", "Admin group", "admin", "administrators"]
     return user.groups.filter(name__in=admin_groups).exists()
 
 
 def dashboard_view(request):
     if not request.user.is_authenticated:
-        return HttpResponseRedirect(reverse('custom_admin:login'))
-    
+        return HttpResponseRedirect(reverse("custom_admin:login"))
+
     if not is_administrator(request.user):
-        return HttpResponseRedirect(reverse('custom_admin:login'))
-    
+        return HttpResponseRedirect(reverse("custom_admin:login"))
+
     today = timezone.now().date()
-    
+
     qs_today = Orders.objects.filter(created_at__date=today)
 
     turnover_in = qs_today.filter(status="confirmed").aggregate(total=Sum("incoming_amount"))["total"] or 0
     confirmed = qs_today.filter(status="confirmed").count()
     total = qs_today.count() or 1
     conversion = round(confirmed / total * 100, 2)
-    
+
     profit = qs_today.aggregate(sum=Sum("commission"))["sum"] or 0
 
     context = {
