@@ -99,17 +99,20 @@ class Appeal(models.Model):
         return f"Апелляция #{self.id} - Заявка {self.order.id} ({self.status})"
 
     def handle_status_change(self, is_new, old_status=None):
-        if is_new and self.order.status != Orders.Status.DISPUTE:
-            self.order.dispute()
-        elif not is_new and self.status == Appeal.Status.PENDING and old_status != Appeal.Status.PENDING:
-            self.order.dispute()
-        elif self.status == Appeal.Status.APPROVED:
-            self.order.recount_amounts(self.sum)
-            self.order.completed()
-        elif self.status == Appeal.Status.CANCELLED:
-            self.order.canceled()
-
-        logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
+        try:
+            if is_new and self.order.status != Orders.Status.DISPUTE:
+                self.order.dispute()
+            elif not is_new and self.status == Appeal.Status.PENDING and old_status != Appeal.Status.PENDING:
+                self.order.dispute()
+            elif self.status == Appeal.Status.APPROVED:
+                self.order.recount_amounts(self.sum)
+                self.order.completed()
+            elif self.status == Appeal.Status.CANCELLED:
+                self.order.canceled()
+            logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
+        except Exception:
+            self.status = old_status
+            self.save()
 
     def handle_is_repeat_payment(self):
         appeal = self

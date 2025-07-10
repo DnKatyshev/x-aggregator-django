@@ -165,13 +165,13 @@ async def _fetch(
     Возвращает (success, data, error_info).
     """
     try:
-        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=5, headers=headers, follow_redirects=True)
+        resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2.0, headers=headers, follow_redirects=True)
         resp.raise_for_status()
-        # return True, resp.json(), None
+        return True, resp.json(), None
     except httpx.HTTPStatusError as e:
         body = e.response.text
         logger.warning(f"[{trader_title}] статус {e.response.status_code}, тело: {body!r}")
-        return False, None, {"status": e.response.status_code, "body": body}
+        # return False, None, {"status": e.response.status_code, "body": body}
     except httpx.ReadTimeout as e:
         logger.error(f"[{trader_title}] таймаут чтения ({e}) при запросе к {endpoint}")
         return False, None, {"exception": "read_timeout", "detail": str(e)}
@@ -190,7 +190,7 @@ async def _fetch(
         text = resp.text
         logger.error(f"[{trader_title}] некорректный JSON ({jde}): {text!r}")
         return False, None, {"exception": "invalid_json", "body": text}
-    logger.info(f"[{trader_title}] успех, статус {resp.status_code}")
+    logger.info(f"[{trader_title}], статус {resp.status_code}")
     return True, data, None
 
 
