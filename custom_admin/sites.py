@@ -4,7 +4,7 @@ from django.contrib.auth import REDIRECT_FIELD_NAME
 from django.urls import path, reverse
 from django.shortcuts import render
 from django.utils import timezone
-from django.contrib.auth.decorators import user_passes_test
+from django.http import HttpResponseRedirect
 from UsersApp.models import UserTwoFactorAuthData
 from UsersApp.views import AdminConfirmTwoFactorAuthView, AdminSetupTwoFactorAuthView
 from FinanceApp.models import Orders
@@ -12,19 +12,38 @@ from django.db.models import Sum
 
 
 def is_administrator(user):
-    return user.is_active and user.groups.filter(name="administrator").exists()
+    """
+    Check if user is administrator using multiple criteria:
+    1. Check if user is superuser
+    2. Check if user is in any admin-related group
+    """
+    if not user.is_active:
+        return False
+    
+    if user.is_superuser:
+        return True
+    
+    admin_groups = ["administrator", "Admin group", "admin", "administrators"]
+    return user.groups.filter(name__in=admin_groups).exists()
 
 
-@user_passes_test(is_administrator, login_url="/admin/login/")
 def dashboard_view(request):
+    if not request.user.is_authenticated:
+        return HttpResponseRedirect(reverse('custom_admin:login'))
+    
+    if not is_administrator(request.user):
+        return HttpResponseRedirect(reverse('custom_admin:login'))
+    
     today = timezone.now().date()
-    qs_today = Orders.objects.filter(created__date=today)
+    
+    qs_today = Orders.objects.filter(created_at__date=today)
 
-    turnover_in = qs_today.filter(status="confirmed").aggregate(total=Sum("amount"))["total"] or 0
+    turnover_in = qs_today.filter(status="confirmed").aggregate(total=Sum("incoming_amount"))["total"] or 0
     confirmed = qs_today.filter(status="confirmed").count()
     total = qs_today.count() or 1
     conversion = round(confirmed / total * 100, 2)
-    profit = qs_today.aggregate(sum=Sum("profit"))["sum"] or 0
+    
+    profit = qs_today.aggregate(sum=Sum("commission"))["sum"] or 0
 
     context = {
         "turnover_in": turnover_in,
@@ -59,11 +78,9 @@ class CustomAdminSite(admin.AdminSite):
             two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user__username=username).first()
 
             request.POST._mutable = True
-            # request.POST[REDIRECT_FIELD_NAME] = reverse("admin:confirm-2fa")
             request.POST[REDIRECT_FIELD_NAME] = reverse("custom_admin:confirm-2fa")
 
             if two_factor_auth_data is None:
-                # request.POST[REDIRECT_FIELD_NAME] = reverse("admin:setup-2fa")
                 request.POST[REDIRECT_FIELD_NAME] = reverse("custom_admin:setup-2fa")
 
             request.POST._mutable = False
@@ -78,7 +95,6 @@ class CustomAdminSite(admin.AdminSite):
         if settings.ENV_TYPE == "production":
             two_factor_auth_data = UserTwoFactorAuthData.objects.filter(user=request.user).first()
 
-            # allowed_paths = [reverse("admin:confirm-2fa"), reverse("admin:setup-2fa")]
             allowed_paths = [reverse("custom_admin:confirm-2fa"), reverse("custom_admin:setup-2fa")]
 
             if request.path in allowed_paths:
