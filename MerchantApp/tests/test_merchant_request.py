@@ -8,8 +8,8 @@ import requests
 STORE_FILE = "current_sum.txt"
 DEFAULT_SUM = 1311.00
 
-#BASE_URL = "http://localhost:8000"
-BASE_URL="https://goatx.me/"
+# BASE_URL = "http://localhost:8000"
+BASE_URL = "https://goatx.me/"
 ENDPOINT = "/merchant/check/"
 FULL_URL = f"{BASE_URL}{ENDPOINT}"
 
