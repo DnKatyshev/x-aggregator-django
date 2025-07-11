@@ -505,7 +505,7 @@ def create_trader_frozen_balance_operation(order):
 
 
 def create_balance_operations_on_complete(order):
-    from .utils import round4
+    from .utils.order_payment_utils import round4
 
     trader = order.trader
     merchant = order.merchant
@@ -553,7 +553,7 @@ def create_balance_operations_on_complete(order):
 
 
 def create_balance_operations_on_cancel(order):
-    from .utils import round4
+    from .utils.order_payment_utils import round4
 
     trader = order.trader
     total_trader_deduction = order.outgoing_amount + order.commission
@@ -579,7 +579,7 @@ def create_balance_operations_on_cancel(order):
 
 
 def create_balance_operations_on_pending(order):
-    from .utils import round4
+    from .utils.order_payment_utils import round4
 
     trader = order.trader
     total_trader_deduction = order.outgoing_amount + order.commission

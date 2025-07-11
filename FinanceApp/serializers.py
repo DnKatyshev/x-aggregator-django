@@ -27,7 +27,7 @@ from utils.calculate import CalcCourse
 
 from .models import Orders
 from .tasks import run_check_status
-from .utils import order_deadlines, get_ps_id
+from .utils.order_payment_utils import order_deadlines, get_ps_id
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
 logger = logging.getLogger(__name__)

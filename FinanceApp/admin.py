@@ -1,6 +1,7 @@
 import base64
 import csv
 import io
+from pyexpat.errors import messages
 
 import qrcode
 from django.contrib import admin
@@ -16,12 +17,13 @@ from django.utils.timezone import localtime
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
 from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw, WithdrawOwner
-from FinanceApp.utils import order_deadlines
+from FinanceApp.utils.order_payment_utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
+from utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
 
 
 class AppealInline(admin.TabularInline):
@@ -521,11 +523,19 @@ class OrdersAdmin(admin.ModelAdmin):
         return response
 
     def changelist_view(self, request, extra_context=None):
+        """
+        Переопределяем changelist_view для добавления дашборда
+        """
         if extra_context is None:
             extra_context = {}
+        
         export_url = reverse("admin:orders_export_csv", current_app=self.admin_site.name)
         query = request.GET.urlencode()
         extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
+        
+        # Добавляем дашборд для админов и поддержки
+        extra_context = setup_dashboard_context(request, self, extra_context)
+        
         return super().changelist_view(request, extra_context=extra_context)
 
     def _get_export_value(self, obj, name):
@@ -554,6 +564,29 @@ class OrdersAdmin(admin.ModelAdmin):
         else:
             field = self.model._meta.get_field(name)
         return field.verbose_name
+    
+    #  метод для принудительной очистки кэша 
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                "export-csv/",
+                self.admin_site.admin_view(self.export_csv),
+                name="orders_export_csv",
+            ),
+            path(
+                "clear-dashboard-cache/",
+                self.admin_site.admin_view(self.clear_dashboard_cache),
+                name="orders_clear_dashboard_cache",
+            ),
+        ]
+        return custom_urls + urls
+    
+    def clear_dashboard_cache(self, request):
+        """Очистка кэша дашборда"""
+        clear_dashboard_cache()
+        messages.success(request, "Кэш дашборда очищен")
+        return self.changelist_view(request)
 
 
 @admin.register(Deposit, site=custom_admin_site)

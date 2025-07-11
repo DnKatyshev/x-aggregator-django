@@ -2,16 +2,74 @@
 {% load i18n static %}
 
 {% block extrastyle %}
-    {{ block.super }}
+{{ block.super }}
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/dashboard.css' %}">
+{% endblock %}
+
+{% block content_title %}
+{{ content_title }}
+
+<!-- Дашборд для админов -->
+{% if show_dashboard and dashboard_data %}
+<div class="dashboard-container">
+    <div class="dashboard-header">
+        <h3>📊 Аналитика по текущим фильтрам</h3>
+        {% if dashboard_data.date_range.start and dashboard_data.date_range.end %}
+        <span class="date-range">
+            {{ dashboard_data.date_range.start|date:"d.m.Y" }} - {{ dashboard_data.date_range.end|date:"d.m.Y" }}
+        </span>
+        {% endif %}
+        <span class="total-orders">Всего заявок: {{ dashboard_data.total_orders }}</span>
+    </div>
+    
+    <div class="dashboard-metrics">
+        <div class="metric-card" title="Общая сумма входящих платежей от клиентов">
+            <div class="metric-icon">💰</div>
+            <div class="metric-content">
+                <div class="metric-label">Оборот (вход)</div>
+                <div class="metric-value">{{ dashboard_data.turnover_in|default_if_none:"0" }}</div>
+            </div>
+        </div>
+        
+        <div class="metric-card" title="Процент завершенных заявок от общего количества">
+            <div class="metric-icon">📈</div>
+            <div class="metric-content">
+                <div class="metric-label">Конверсия</div>
+                <div class="metric-value">{{ dashboard_data.conversion|default_if_none:"0" }}%</div>
+            </div>
+        </div>
+        
+        <div class="metric-card" title="Общая прибыль от комиссий по завершенным заявкам">
+            <div class="metric-icon">💸</div>
+            <div class="metric-content">
+                <div class="metric-label">Профит</div>
+                <div class="metric-value">{{ dashboard_data.total_commission|default_if_none:"0" }}</div>
+            </div>
+        </div>
+    </div>
+    
+    {% if dashboard_data.is_empty %}
+    <div class="dashboard-empty">
+        <p>📭 Нет данных для отображения по текущим фильтрам</p>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if dashboard_error %}
+<div class="dashboard-error">
+    <p>⚠️ {{ dashboard_error }}</p>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block object-tools-items %}
-    {% if opts.model_name == "orders" %}
-        <li>
-            <a href="{{ export_url }}" class="button">
-                {% trans "Скачать CSV" %}
-            </a>
-        </li>
-    {% endif %}
-    {{ block.super }}
+{% if opts.model_name == "orders" %}
+<li>
+    <a href="{{ export_url }}" class="button">
+        {% trans "Скачать CSV" %}
+    </a>
+</li>
+{% endif %}
+{{ block.super }}
 {% endblock %}
