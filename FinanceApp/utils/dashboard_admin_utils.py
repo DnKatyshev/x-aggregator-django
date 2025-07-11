@@ -393,7 +393,8 @@ def setup_dashboard_context(request, admin_instance, extra_context):
     
     try:
         # URL экспорта
-        export_url = reverse("custom_admin:financeapp_orders_export_csv")
+        export_url = reverse("admin:orders_export_csv", current_app=admin_instance.admin_site.name)
+
         query = request.GET.urlencode()
         extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
         

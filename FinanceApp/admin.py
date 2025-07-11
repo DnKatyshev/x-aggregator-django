@@ -23,7 +23,7 @@ from TraderApp.models import Trader, TraderContractRange
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
-from utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
+from .utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
 
 
 class AppealInline(admin.TabularInline):

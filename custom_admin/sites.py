@@ -27,33 +27,6 @@ def is_administrator(user):
     return user.groups.filter(name__in=admin_groups).exists()
 
 
-def dashboard_view(request):
-    if not request.user.is_authenticated:
-        return HttpResponseRedirect(reverse("custom_admin:login"))
-
-    if not is_administrator(request.user):
-        return HttpResponseRedirect(reverse("custom_admin:login"))
-
-    today = timezone.now().date()
-
-    qs_today = Orders.objects.filter(created_at__date=today)
-
-    turnover_in = qs_today.filter(status="confirmed").aggregate(total=Sum("incoming_amount"))["total"] or 0
-    confirmed = qs_today.filter(status="confirmed").count()
-    total = qs_today.count() or 1
-    conversion = round(confirmed / total * 100, 2)
-
-    profit = qs_today.aggregate(sum=Sum("commission"))["sum"] or 0
-
-    context = {
-        "turnover_in": turnover_in,
-        "conversion": conversion,
-        "profit": profit,
-        "now": timezone.now(),
-    }
-    return render(request, "admin/dashboard.html", context)
-
-
 class CustomAdminSite(admin.AdminSite):
     site_header = "GOATX"
     site_title = "GOATX"
@@ -63,7 +36,6 @@ class CustomAdminSite(admin.AdminSite):
         base_urlpatterns = super().get_urls()
 
         extra_urlpatterns = [
-            path("dashboard/", self.admin_view(dashboard_view), name="dashboard"),
             path("setup-2fa/", self.admin_view(AdminSetupTwoFactorAuthView.as_view()), name="setup-2fa"),
             path("confirm-2fa/", self.admin_view(AdminConfirmTwoFactorAuthView.as_view()), name="confirm-2fa"),
         ]
