@@ -547,6 +547,6 @@ class Webhook(APIView):
                     txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.CANCELED}")
                     order.canceled()
             case _:
-                logger.warning(f"Error: [{trader}] Не конечный статус")
-                return Response({"error": "Не конечный статус"}, status=status.HTTP_400_BAD_REQUEST)
+                logger.warning(f"Warning: [{trader}] Не конечный статус {order_data.status()}")
+                return Response({"Warning": "Не конечный статус"}, status=status.HTTP_200_OK)
         return Response({"status": "ok"}, status=status.HTTP_202_ACCEPTED)
