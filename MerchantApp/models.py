@@ -4,6 +4,7 @@ from django.db import models
 
 from MainApp.models import Assets, Directions, StockMarkets, Way
 from UsersApp.models import UserAccounts
+from agents.models import AgentContract
 
 
 class Merchant(models.Model):
@@ -56,6 +57,9 @@ class MerchantContracts(models.Model):
     lifetime_order = models.IntegerField(default=30, verbose_name="Время жизни заявки")
     amount_up = models.BooleanField(
         default=False, verbose_name="Увеличение суммы", help_text="Разрешить увеличивать входящую сумму на +1 для повторного поиска реквезитов"
+    )
+    agent_contract = models.ForeignKey(
+        AgentContract, on_delete=models.CASCADE, related_name="merchant_contracts", verbose_name="Контракт агента", null=True, blank=True
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
