@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from MerchantApp.models import MerchantContracts
 from TraderApp.models import TraderContractRange
 from utils.calculate import CalcCourse
+from agents.models import Agent
 import logging
 
 
@@ -89,18 +90,29 @@ class Orders(models.Model):
         verbose_name="Комиссия платежки/провайдера",
         help_text="Комиссия за заявку в USDT",
     )
-    commission_agent = models.FloatField(
-        default=0.00,
-        verbose_name="Комиссия агента",
-        blank=True,
-        null=True,
-        help_text="Комиссия за заявку в USDT",
-    )
     commission_owner = models.FloatField(
         default=0.00,
         verbose_name="Комиссия владельца",
         help_text="Комиссия за заявку в USDT",
     )
+    merchant_agent = models.ForeignKey(Agent, on_delete=models.PROTECT, related_name="merchant_orders", blank=True, null=True)
+    trader_agent = models.ForeignKey(Agent, on_delete=models.PROTECT, related_name="traders_orders", blank=True, null=True)
+    commission_agent = models.FloatField(
+        default=0.00,
+        verbose_name="Комиссия агента",
+        help_text="Комиссия за заявку в USDT",
+    )
+    commission_merchant_agent = models.FloatField(
+        default=0.00,
+        verbose_name="Комиссия агента мерча",
+        help_text="Комиссия за заявку в USDT",
+    )
+    commission_trader_agent = models.FloatField(
+        default=0.00,
+        verbose_name="Комиссия агента платежки",
+        help_text="Комиссия за заявку в USDT",
+    )
+
     merchant_deadline = models.PositiveSmallIntegerField(default=15, verbose_name="Время для мерчанта (в минутах)")
     trader_deadline = models.PositiveSmallIntegerField(default=30, verbose_name="Общее время жизни заявки (в минутах)")
     merchant_task_id = models.CharField(max_length=255, blank=True, null=True, verbose_name="ID задачи для мерчанта")
@@ -170,6 +182,11 @@ class Orders(models.Model):
         )
         if owner := self._get_owner():
             self._adjust_balances({}, {owner: ("balance", self.commission_owner)})
+        if merchant_agent := self.merchant_agent:
+            self._adjust_balances({}, {merchant_agent: ("balance", self.commission_merchant_agent)})
+        if trader_agent := self.trader_agent:
+            self._adjust_balances({}, {trader_agent: ("balance", self.commission_trader_agent)})
+
         self.status = self.Status.COMPLETED
         self.save()
 
@@ -242,6 +259,12 @@ class Orders(models.Model):
             if owner := self._get_owner():
                 self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
                 create_owner_withdraw_balance_operation(self, owner)
+            if merchant_agent := self.merchant_agent:
+                self._adjust_balances({merchant_agent: ("balance", self.commission_merchant_agent)}, {})
+                create_merchant_agent_withdraw(self)
+            if trader_agent := self.trader_agent:
+                self._adjust_balances({trader_agent: ("balance", self.commission_trader_agent)}, {})
+                create_trader_agent_withdraw(self)
         else:
             self._adjust_balances({self.trader: ("balance", self.outgoing_amount + self.commission)}, {})
             create_trader_withdraw_balance_operation(self)
@@ -444,6 +467,10 @@ class BalanceOperation(models.Model):
         TRADER_REWARD = ("trader_reward", "начисление вознаграждения платежки")
         OWNER_REWARD = ("owner_reward", "начисление вознаграждения платформе")
         OWNER_WITHDRAW = ("owner_withdraw", "списание средств с баланса платформы")
+        MERCHANT_AGENT_REWARD = ("merchant_agent_reward", "начисление вознаграждения агенту мерчанта")
+        TRADER_AGENT_REWARD = ("trader_agent_reward", "начисление вознаграждения агенту платежки")
+        MERCHANT_AGENT_WITHDRAW = ("merchant_agent_withdraw", "списание средств с баланса агента мерчанта")
+        TRADER_AGENT_WITHDRAW = ("trader_agent_withdraw", "списание средств с баланса агента платежки")
 
     order = models.ForeignKey(Orders, on_delete=models.CASCADE, related_name="balance_operations")
     user = models.ForeignKey(UserAccounts, on_delete=models.CASCADE, related_name="balance_operations")
@@ -546,6 +573,32 @@ def create_balance_operations_on_complete(order):
             if owner
             else []
         ),
+        *(
+            [
+                {
+                    "type": BalanceOperation.Type.MERCHANT_AGENT_REWARD,
+                    "user": order.merchant_agent.user_account,
+                    "sum": round4(order.commission_merchant_agent),
+                    "amount_before": round4(order.merchant_agent.balance),
+                    "amount_after": round4(order.merchant_agent.balance + order.commission_merchant_agent),
+                }
+            ]
+            if order.merchant_agent
+            else []
+        ),
+        *(
+            [
+                {
+                    "type": BalanceOperation.Type.TRADER_AGENT_REWARD,
+                    "user": order.trader_agent.user_account,
+                    "sum": round4(order.commission_trader_agent),
+                    "amount_before": round4(order.trader_agent.balance),
+                    "amount_after": round4(order.trader_agent.balance + order.commission_trader_agent),
+                }
+            ]
+            if order.trader_agent
+            else []
+        ),
     ]
     operation_objects = [BalanceOperation(order=order, **operation_data) for operation_data in balance_operations]
     if operation_objects:
@@ -602,3 +655,27 @@ def create_balance_operations_on_pending(order):
     operation_objects = [BalanceOperation(order=order, **operation_data) for operation_data in balance_operations]
     if operation_objects:
         BalanceOperation.objects.bulk_create(operation_objects)
+
+
+def create_merchant_agent_withdraw(order):
+    from .utils import round4
+
+    return BalanceOperation.objects.create(
+        type=BalanceOperation.Type.MERCHANT_AGENT_WITHDRAW,
+        user=order.merchant_agent.user_account,
+        sum=round4(order.commission_merchant_agent),
+        amount_before=round4(order.merchant_agent.balance + order.commission_merchant_agent),
+        amount_after=round4(order.merchant_agent.balance),
+    )
+
+
+def create_trader_agent_withdraw(order):
+    from .utils import round4
+
+    return BalanceOperation.objects.create(
+        type=BalanceOperation.Type.TRADER_AGENT_WITHDRAW,
+        user=order.trader_agent.user_account,
+        sum=round4(order.commission_trader_agent),
+        amount_before=round4(order.trader_agent.balance + order.commission_trader_agent),
+        amount_after=round4(order.trader_agent.balance),
+    )
