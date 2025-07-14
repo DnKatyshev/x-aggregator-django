@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "utils",
     "bot",
     "metrics",
+    "agents",
 ]
 
 MIDDLEWARE = [

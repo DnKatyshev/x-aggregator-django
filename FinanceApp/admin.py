@@ -18,7 +18,7 @@ from custom_admin.sites import custom_admin_site
 from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw, WithdrawOwner
 from FinanceApp.utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
-from TraderApp.models import Trader, TraderContractRange
+from TraderApp.models import Trader, TraderContractRange, TraderContract
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
@@ -114,7 +114,17 @@ class OrdersAdmin(admin.ModelAdmin):
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-    readonly_fields = ("id", "created_at", "updated_at", "merch_percent", "trader_percent", "agent_percent", "owner_percent", "rev_rate")
+    readonly_fields = (
+        "id",
+        "created_at",
+        "updated_at",
+        "merch_percent",
+        "trader_percent",
+        "merch_agent_percent",
+        "trader_agent_percent",
+        "owner_percent",
+        "rev_rate",
+    )
     fieldsets = (
         (
             "Основная информация",
@@ -146,8 +156,10 @@ class OrdersAdmin(admin.ModelAdmin):
                     "merch_percent",
                     "commission_trader",
                     "trader_percent",
-                    "commission_agent",
-                    "agent_percent",
+                    "commission_merchant_agent",
+                    "commission_trader_agent",
+                    "merch_agent_percent",
+                    "trader_agent_percent",
                     "commission_owner",
                     "owner_percent",
                     "og_amount",
@@ -263,7 +275,7 @@ class OrdersAdmin(admin.ModelAdmin):
         """
         Если объект уже существует и его статус "завершено" (confirmed), делаем все поля только для чтения.
         """
-        base = ["merch_percent", "trader_percent", "agent_percent", "owner_percent", "rev_rate"]
+        base = ["merch_percent", "trader_percent", "merch_agent_percent", "trader_agent_percent", "owner_percent", "rev_rate"]
         if obj and obj.status == Orders.Status.COMPLETED:
             model_fields = [field.name for field in self.model._meta.fields]
             return base + model_fields
@@ -321,14 +333,29 @@ class OrdersAdmin(admin.ModelAdmin):
                 .order_by("fee")
                 .first()
             )
+
+            agent_merch_fee_percent = getattr(merchant_contract.agent_contract, "fee", 0)
+            trader_contract = TraderContract.objects.filter(trader=obj.trader).select_related("agent_contract").first()
+            if trader_contract and trader_contract.agent_contract:
+                agent_trader_fee_percent = getattr(trader_contract.agent_contract, "fee", 0)
+            else:
+                agent_trader_fee_percent = 0
             calc = CalcCourse().get_all_fee(
-                obj.direction, obj.incoming_amount, merchant_contract.stock_market, merchant_contract.fee, selected_range.fee
+                obj.direction,
+                obj.incoming_amount,
+                merchant_contract.stock_market,
+                merchant_contract.fee,
+                selected_range.fee,
+                agent_merch_fee_percent,
+                agent_trader_fee_percent,
             )
             obj.outgoing_amount = calc.get("outgoing")
             obj.commission = calc.get("abs_fee")
             obj.commission_trader = calc.get("trader_fee")
-            obj.commission_agent = calc.get("agent_merch_fee")
-            # obj.commission_agent = calc.get("agent_trader_fee")
+            obj.commission_merchant_agent = calc.get("agent_merch_fee")
+            obj.commission_trader_agent = calc.get("agent_trader_fee")
+            obj.merchant_agent = getattr(merchant_contract.agent_contract, "agent", None)
+            obj.trader_agent = trader_contract.agent_contract.agent if trader_contract and trader_contract.agent_contract else None
             obj.commission_owner = calc.get("owner_fee")
             obj.save()
         if "status" in form.changed_data:
@@ -379,8 +406,10 @@ class OrdersAdmin(admin.ModelAdmin):
                 "trader",
                 "trader_percent",
                 "commission_trader",
-                "agent_percent",
-                "commission_agent",
+                "merch_agent_percent",
+                "trader_agent_percent",
+                "commission_merchant_agent",
+                "commission_trader_agent",
                 "owner_percent",
                 "commission_owner",
                 "requisite__card_number",
@@ -440,8 +469,10 @@ class OrdersAdmin(admin.ModelAdmin):
                 "rate",
                 "incoming_amount",
                 "og_amount",
-                "agent_percent",
-                "commission_agent",
+                "merch_agent_percent",
+                "trader_agent_percent",
+                "commission_merchant_agent",
+                "commission_trader_agent",
             )
         else:
             return (
@@ -475,9 +506,13 @@ class OrdersAdmin(admin.ModelAdmin):
     def trader_percent(self, obj):
         return self._percent(obj.commission_trader, obj) or "—"
 
-    @admin.display(description="% комиссии агента")
-    def agent_percent(self, obj):
-        return self._percent(obj.commission_agent, obj) or "—"
+    @admin.display(description="% комиссии агента мерчанта")
+    def merch_agent_percent(self, obj):
+        return self._percent(obj.commission_merchant_agent, obj) or "—"
+
+    @admin.display(description="% комиссии агента платежки/провайдера")
+    def trader_agent_percent(self, obj):
+        return self._percent(obj.commission_trader_agent, obj) or "—"
 
     @admin.display(description="% комиссии владельца")
     def owner_percent(self, obj):
