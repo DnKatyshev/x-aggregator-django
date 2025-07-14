@@ -185,6 +185,8 @@ GOLDENPAY_API_KEY = os.getenv("GOLDENPAY_API_KEY", None)
 PANDAPAY_API_KEY = os.getenv("PANDAPAY_API_KEY", None)
 PANDAPAY_SECRET = os.getenv("PANDAPAY_SECRET", None)
 
+FIREEX_API_KEY = os.getenv("FIREEX_API_KEY", None)
+
 STATIC_URL = "/static/"
 
 # 1) Where collectstatic will dump everything for production

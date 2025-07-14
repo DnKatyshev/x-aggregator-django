@@ -1,4 +1,5 @@
 from TraderApp.integrations.cryptopoly import CryptopolyDataMap
+from TraderApp.integrations.fireex import FireexDataMap
 from TraderApp.integrations.goldenpay import GoldenPayDataMap
 from TraderApp.integrations.pandapay import PandaPayDataMap, PandaPay
 from TraderApp.integrations.payup import PayupDataMap
@@ -12,6 +13,7 @@ ORDER_DATA = {
     "Sweets": SweetsDataMap,
     "GoldenPay": GoldenPayDataMap,
     "PandaPay": PandaPayDataMap,
+    "Fireex": FireexDataMap,
 }
 
 REQUEST_DATA = {

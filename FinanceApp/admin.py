@@ -105,8 +105,12 @@ class OrdersAdmin(admin.ModelAdmin):
         "id",
         "invid",
         "ps_id",
+        "merchant__title",
+        "trader__title",
         "merchant__user_account__username",
         "trader__user_account__username",
+        "requisite__card_number",
+        "requisite__phone_number",
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
