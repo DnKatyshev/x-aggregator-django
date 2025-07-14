@@ -166,7 +166,7 @@ async def _fetch(
     Возвращает (success, data, error_info).
     """
     try:
-        logger.debug(f'[{trader_title}] POST {endpoint} {payload}')
+        logger.debug(f"[{trader_title}] POST {endpoint} {payload}")
         resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2.0, headers=headers, follow_redirects=True)
         resp.raise_for_status()
         return True, resp.json(), None

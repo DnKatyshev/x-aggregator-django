@@ -112,6 +112,7 @@ class FireexDataMap(DataMap):
         5. **b2c** - перевод на реквизиты счета юридического лица
         6. **b2c_qr** - перевод на счет юридического лица через QR-код/ссылку на сервис НСПК для перевода по СБП
     """
+
     def id(self) -> str:
         if self.new:
             return self.raw.get("invid", "")
