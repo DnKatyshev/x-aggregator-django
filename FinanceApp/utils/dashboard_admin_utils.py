@@ -400,13 +400,12 @@ def setup_dashboard_context(request, admin_instance, extra_context):
         
         # Проверяем права
         user_groups = set(request.user.groups.values_list("name", flat=True))
-        is_admin_or_support = (
-            UserGroup.Groups.ADMIN in user_groups or 
-            UserGroup.Groups.SUPPORT in user_groups or 
-            request.user.is_superuser
-        )
+        is_admin_only = (
+    UserGroup.Groups.ADMIN in user_groups or
+    request.user.is_superuser
+)
         
-        if is_admin_or_support:
+        if is_admin_only:
             try:
                 # Получаем данные
                 cl = admin_instance.get_changelist_instance(request)
