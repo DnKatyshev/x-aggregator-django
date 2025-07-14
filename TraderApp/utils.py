@@ -4,6 +4,7 @@ from django.db import transaction
 
 from MainApp.models import Banks
 from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
@@ -23,6 +24,7 @@ class MappingBanks:
             "Sweets": Sweets().get_banks(),
             "GoldenPay": GoldenPay().get_banks(),
             "PandaPay": PandaPay().get_banks(),
+            "Fireex": Fireex().get_banks(),
         }
 
     def mapping(self):
@@ -75,3 +77,6 @@ class MappingBanks:
 
     def _pandapay_mapping(self, data):
         return (data["Bank Code"], data["Bank Name"], None, None)
+
+    def _fireex_mapping(self, data):
+        return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))

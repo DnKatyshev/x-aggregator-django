@@ -16,6 +16,7 @@ from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
 from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
@@ -165,6 +166,7 @@ async def _fetch(
     Возвращает (success, data, error_info).
     """
     try:
+        logger.debug(f'[{trader_title}] POST {endpoint} {payload}')
         resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2.0, headers=headers, follow_redirects=True)
         resp.raise_for_status()
         return True, resp.json(), None
@@ -324,6 +326,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return GoldenPay().create_order(order, way)
         case "PandaPay":
             return PandaPay().create_order(order, way)
+        case "Fireex":
+            return {}, Fireex().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
