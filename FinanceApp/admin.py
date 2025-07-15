@@ -1,7 +1,10 @@
 import base64
 import csv
+from datetime import datetime
 import io
-from pyexpat.errors import messages
+import logging
+from django.contrib import messages
+logger = logging.getLogger(__name__)
 
 import qrcode
 from django.contrib import admin
@@ -24,7 +27,7 @@ from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
 from .utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
-
+from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 
 class AppealInline(admin.TabularInline):
     model = Appeal
@@ -70,7 +73,6 @@ class BalanceOperationInline(admin.TabularInline):
                 ]
             )
         return qs
-
 
 @admin.register(Orders, site=custom_admin_site)
 class OrdersAdmin(admin.ModelAdmin):
@@ -344,6 +346,22 @@ class OrdersAdmin(admin.ModelAdmin):
 
     inlines = [AppealInline, BalanceOperationInline]
 
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                "export-csv/",
+                self.admin_site.admin_view(self.export_csv),
+                name="orders_export_csv",
+            ),
+            path(
+                "clear-dashboard-cache/",
+                self.admin_site.admin_view(self.clear_dashboard_cache),
+                name="orders_clear_dashboard_cache",
+            ),
+        ]
+        return custom_urls + urls
+
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name__in=[UserGroup.Groups.ADMIN, UserGroup.Groups.SUPPORT]).exists():
@@ -489,38 +507,100 @@ class OrdersAdmin(admin.ModelAdmin):
             return "—"
         return round(rate, 4)
 
-    def get_urls(self):
-        urls = super().get_urls()
-        custom_urls = [
-            path(
-                "export-csv/",
-                self.admin_site.admin_view(self.export_csv),
-                name="orders_export_csv",
-            ),
-        ]
-        return custom_urls + urls
-
     def export_csv(self, request):
         """
         Генерируем CSV по тем же фильтрам/поиску, что и ChangeList.
+        Исключаем пользовательские параметры при обработке через admin.
         """
-        cl = self.get_changelist_instance(request)
-        qs = cl.get_queryset(request)
-        now = timezone.localtime().strftime("%Y%m%d_%H%M%S")
-        filename = f"orders_{now}.csv"
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        writer = csv.writer(response)
-        fields = self.get_export_fields(request)
-        writer.writerow([self._get_export_header(n) for n in fields])
+        from django.http import QueryDict
+        import csv
+        
+        try:
+            # Создаем отфильтрованные параметры для changelist (без пользовательских)
+            filtered_params = QueryDict(mutable=True)
+            date_from = request.GET.get('date_from', '')
+            date_to = request.GET.get('date_to', '')
+            
+            for key, value in request.GET.items():
+                if key not in ['date_from', 'date_to']:
+                    filtered_params[key] = value
+            
+            # Создаем временный request для changelist
+            class FilteredRequest:
+                def __init__(self, original_request, filtered_get):
+                    for attr in dir(original_request):
+                        if not attr.startswith('_') and attr != 'GET':
+                            try:
+                                setattr(self, attr, getattr(original_request, attr))
+                            except (AttributeError, TypeError):
+                                pass
+                    self.GET = filtered_get
+                    self.META = original_request.META
+                    self.user = original_request.user
+                    self.session = original_request.session
+            
+            filtered_request = FilteredRequest(request, filtered_params)
+            
+            # Получаем queryset через changelist
+            cl = self.get_changelist_instance(filtered_request)
+            qs = cl.get_queryset(filtered_request)
+            
+            # Применяем пользовательские фильтры по дате
+            if date_from and date_from.strip():
+                try:
+                    date_from_obj = datetime.datetime.strptime(date_from.strip(), '%Y-%m-%d').date()
+                    qs = qs.filter(created_at__date__gte=date_from_obj)
 
-        def sanitize(val):
-            s = str(val)
-            return ("'" + s) if s and s[0] in ("=", "+", "-", "@") else s
+                except ValueError:
+                    logger.warning(f"Неверный формат date_from: {date_from}")
+                    
+            if date_to and date_to.strip():
+                try:
+                    date_to_obj = datetime.datetime.strptime(date_to.strip(), '%Y-%m-%d').date()
+                    qs = qs.filter(created_at__date__lte=date_to_obj)
+                except ValueError:
+                    logger.warning(f"Неверный формат date_to: {date_to}")
+            
+            # Проверяем количество записей
+            if qs.count() > 10000:
+                messages.warning(
+                    request, 
+                    "Слишком много записей для экспорта. Используйте фильтры для уменьшения выборки."
+                )
+                return self.changelist_view(request)
+            
+            # Создаем CSV ответ
+            now = timezone.localtime().strftime("%Y%m%d_%H%M%S")
+            filename = f"orders_{now}.csv"
+            response = HttpResponse(content_type="text/csv")
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            response.write('\ufeff'.encode('utf8'))  # BOM для Excel
+            
+            # Записываем данные
+            writer = csv.writer(response)
+            fields = self.get_export_fields(request)
+            writer.writerow([self._get_export_header(n) for n in fields])
 
-        for obj in qs.iterator():
-            writer.writerow([sanitize(self._get_export_value(obj, n)) for n in fields])
-        return response
+            def sanitize(val):
+                if val is None:
+                    return ""
+                s = str(val)
+                return ("'" + s) if s and s[0] in ("=", "+", "-", "@") else s
+
+            for obj in qs.iterator():
+                try:
+                    writer.writerow([sanitize(self._get_export_value(obj, n)) for n in fields])
+                except Exception as e:
+                    logger.error(f"Ошибка экспорта заявки {obj.id}: {e}")
+                    continue
+                    
+            logger.info(f"Экспортировано {qs.count()} заявок пользователем {request.user.username}")
+            return response
+            
+        except Exception as e:
+            logger.error(f"Ошибка CSV экспорта: {e}", exc_info=True)
+            messages.error(request, f"Ошибка при экспорте данных: {str(e)}")
+            return self.changelist_view(request)
 
     def changelist_view(self, request, extra_context=None):
         """
@@ -529,13 +609,63 @@ class OrdersAdmin(admin.ModelAdmin):
         if extra_context is None:
             extra_context = {}
         
+        # Всегда настраиваем export URL в начале
         export_url = reverse("admin:orders_export_csv", current_app=self.admin_site.name)
         query = request.GET.urlencode()
         extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
         
-        # Добавляем дашборд для админов и поддержки
-        extra_context = setup_dashboard_context(request, self, extra_context)
+        # Сохраняем параметры даты
+        date_from = request.GET.get('date_from', '')
+        date_to = request.GET.get('date_to', '')
         
+        # Если есть параметры даты, обрабатываем их отдельно
+        if date_from or date_to:
+            # Создаем копию GET без наших параметров
+            filtered_params = request.GET.copy()
+            filtered_params.pop('date_from', None)
+            filtered_params.pop('date_to', None)
+            
+            # Временно подменяем GET параметры
+            original_get = request.GET
+            request.GET = filtered_params
+            
+            try:
+                # ВАЖНО: Добавляем дашборд контекст ПЕРЕД вызовом parent метода
+                extra_context = setup_dashboard_context(request, self, extra_context)
+                
+                # Вызываем родительский метод
+                response = super().changelist_view(request, extra_context)
+                
+                # Если это редирект, добавляем параметры даты обратно
+                if hasattr(response, 'status_code') and response.status_code == 302:
+                    location = response.get('Location', '')
+                    if location:
+                        from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+                        parsed = urlparse(location)
+                        query_params = parse_qs(parsed.query)
+                        
+                        # Добавляем параметры даты
+                        if date_from:
+                            query_params['date_from'] = [date_from]
+                        if date_to:
+                            query_params['date_to'] = [date_to]
+                        
+                        # Формируем новый URL
+                        new_query = urlencode(query_params, doseq=True)
+                        new_location = urlunparse((
+                            parsed.scheme, parsed.netloc, parsed.path,
+                            parsed.params, new_query, parsed.fragment
+                        ))
+                        response['Location'] = new_location
+                
+                return response
+                
+            finally:
+                # Восстанавливаем исходные GET параметры
+                request.GET = original_get
+        
+        # Стандартная обработка без параметров даты
+        extra_context = setup_dashboard_context(request, self, extra_context)
         return super().changelist_view(request, extra_context=extra_context)
 
     def _get_export_value(self, obj, name):
@@ -566,22 +696,6 @@ class OrdersAdmin(admin.ModelAdmin):
         return field.verbose_name
     
     #  метод для принудительной очистки кэша 
-    def get_urls(self):
-        urls = super().get_urls()
-        custom_urls = [
-            path(
-                "export-csv/",
-                self.admin_site.admin_view(self.export_csv),
-                name="orders_export_csv",
-            ),
-            path(
-                "clear-dashboard-cache/",
-                self.admin_site.admin_view(self.clear_dashboard_cache),
-                name="orders_clear_dashboard_cache",
-            ),
-        ]
-        return custom_urls + urls
-    
     def clear_dashboard_cache(self, request):
         """Очистка кэша дашборда"""
         clear_dashboard_cache()
