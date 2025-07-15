@@ -1,5 +1,5 @@
 import hashlib
-
+import logging
 import httpx
 
 from AppealsApp.models import Appeal, File
@@ -8,6 +8,7 @@ from config.settings import FIREEX_API_KEY, ENV_TYPE
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
+logger = logging.getLogger(__name__)
 
 class Fireex:
     PAYMENT_METHOD_MAPPING = {
@@ -180,4 +181,5 @@ class FireexDataMap(DataMap):
             build_sign = ""  # TODO  Добавить вариант для новых заказов
         else:
             build_sign = hashlib.sha256(f"{self.incoming_amount()}:{self.id()}:{FIREEX_API_KEY}".encode()).hexdigest()
+        logger.info(f'build_sign: "{self.incoming_amount()}:{self.id()}:{FIREEX_API_KEY}" - {build_sign}, signature: {self.signature()}')
         return build_sign == self.signature()
