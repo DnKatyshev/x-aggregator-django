@@ -6,6 +6,7 @@ from django.db import models, transaction
 
 from MainApp.models import Banks, Currencies, Directions, Assets, Way
 from UsersApp.models import UserAccounts
+from agents.models import AgentContract
 
 
 class Trader(models.Model):
@@ -97,6 +98,9 @@ class TraderContract(models.Model):
     asset = models.ForeignKey(Assets, blank=True, null=True, on_delete=models.CASCADE, verbose_name="Актив")
     ways = models.ManyToManyField(Way, related_name="trader_contracts", verbose_name="Способы перевода")
     direction = models.ForeignKey(Directions, on_delete=models.CASCADE, verbose_name="Направление")
+    agent_contract = models.ForeignKey(
+        AgentContract, on_delete=models.CASCADE, related_name="trader_contracts", verbose_name="Контракт агента", null=True, blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания контракта")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата последнего обновления контракта")
 

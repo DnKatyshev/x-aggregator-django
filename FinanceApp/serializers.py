@@ -16,12 +16,13 @@ from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
 from TraderApp.integrations.cryptopoly import Cryptopoly
+from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
-from TraderApp.models import Trader, TraderContractRange, TraderDetails
+from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails
 from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 from utils.calculate import CalcCourse
 
@@ -165,6 +166,7 @@ async def _fetch(
     Возвращает (success, data, error_info).
     """
     try:
+        logger.debug(f"[{trader_title}] POST {endpoint} {payload}")
         resp = await client.post(endpoint, content=json.dumps(payload).encode("utf-8"), timeout=2.0, headers=headers, follow_redirects=True)
         resp.raise_for_status()
         return True, resp.json(), None
@@ -289,7 +291,23 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         )
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
     best_range, best_td, check_status_url, way = results[0]
-    calc_data_fee = CalcCourse().get_all_fee(m_contract.direction, incoming_amount, m_contract.stock_market, m_contract.fee, best_range.fee)
+
+    agent_merch_fee_percent = getattr(m_contract.agent_contract, "fee", 0)
+    trader_contract = TraderContract.objects.filter(trader=best_td.trader).select_related("agent_contract").first()
+    if trader_contract and trader_contract.agent_contract:
+        agent_trader_fee_percent = getattr(trader_contract.agent_contract, "fee", 0)
+    else:
+        agent_trader_fee_percent = 0
+
+    calc_data_fee = CalcCourse().get_all_fee(
+        m_contract.direction,
+        incoming_amount,
+        m_contract.stock_market,
+        m_contract.fee,
+        best_range.fee,
+        agent_merch_fee_percent,
+        agent_trader_fee_percent,
+    )
     way = Way.objects.get(code=way)
     fake_order.check_status_url = check_status_url
     fake_order.ps_id = get_ps_id(check_status_url, best_td.trader)
@@ -301,8 +319,10 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.stock_market = m_contract.stock_market
     fake_order.commission = calc_data_fee["abs_fee"]
     fake_order.commission_trader = calc_data_fee["trader_fee"]
-    fake_order.commission_agent = calc_data_fee["agent_merch_fee"]
-    # fake_order.commission_agent = calc_data_fee["agent_trader_fee"]
+    fake_order.commission_merchant_agent = calc_data_fee["agent_merch_fee"]
+    fake_order.commission_trader_agent = calc_data_fee["agent_trader_fee"]
+    fake_order.merchant_agent = getattr(m_contract.agent_contract, "agent", None)
+    fake_order.trader_agent = trader_contract.agent_contract.agent if trader_contract and trader_contract.agent_contract else None
     fake_order.commission_owner = calc_data_fee["owner_fee"]
     fake_order.merchant_deadline = m_contract.sla
     fake_order.trader_deadline = m_contract.lifetime_order
@@ -324,6 +344,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return GoldenPay().create_order(order, way)
         case "PandaPay":
             return PandaPay().create_order(order, way)
+        case "Fireex":
+            return {}, Fireex().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 

@@ -52,8 +52,9 @@ class CountriesAdmin(admin.ModelAdmin):
 
 @admin.register(Banks, site=custom_admin_site)
 class BanksAdmin(admin.ModelAdmin):
-    list_display = ("name", "logo_preview", "code", "code_nspk")
-    search_fields = ("name", "code")
+    list_display = ("name", "logo_preview", "code", "code_nspk", "country__name")
+    search_fields = ("name", "code", "country__name")
+    list_filter = ("country__name",)
     readonly_fields = ("logo_preview",)
 
     def logo_preview(self, obj):

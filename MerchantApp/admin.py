@@ -86,6 +86,7 @@ class MerchantContractsAdmin(admin.ModelAdmin):
                     "min_amount",
                     "max_amount",
                     "fee",
+                    "agent_contract",
                 )
             },
         ),
