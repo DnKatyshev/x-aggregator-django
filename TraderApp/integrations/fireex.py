@@ -144,9 +144,9 @@ class FireexDataMap(DataMap):
 
     def incoming_amount(self) -> float:
         if self.new:
-            return self.raw.get("sum", 0.0)  # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0)
+            return self.raw.get("sum", 0.0)
         else:
-            return self.raw.get("OutSum", 0.0)  # FactSum
+            return self.raw.get("OutSum", 0.0)  # FactSum использовать когда будем принимать измененые суммы
 
     def rate(self) -> float:
         return self.raw.get("curs", 0.0)
@@ -173,7 +173,7 @@ class FireexDataMap(DataMap):
         return requisite.get("fio", "")
 
     def signature(self) -> str:
-        return self.raw.get("signature", "")
+        return self.raw.get("signature", "") if self.new else self.raw.get("SignatureValue", "")
 
     def validate_signature(self) -> bool:
         if self.new:
