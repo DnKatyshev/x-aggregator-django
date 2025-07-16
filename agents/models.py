@@ -30,7 +30,7 @@ class Agent(models.Model):
 class AgentContract(models.Model):
     title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Название")
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    agent = models.ForeignKey(Agent, on_delete=models.CASCADE, verbose_name="Агент")
+    agent = models.ForeignKey(Agent, on_delete=models.CASCADE, verbose_name="Агент", related_name="contracts")
     fee = models.FloatField(default=0.00, verbose_name="Комиссия агента (%)")
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")

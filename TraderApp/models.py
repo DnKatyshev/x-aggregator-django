@@ -6,7 +6,7 @@ from django.db import models, transaction
 
 from MainApp.models import Banks, Currencies, Directions, Assets, Way
 from UsersApp.models import UserAccounts
-from agents.models import AgentContract
+from agents.models import AgentContract, Agent
 
 
 class Trader(models.Model):
@@ -34,6 +34,13 @@ class Trader(models.Model):
     address_received = models.URLField(null=True, blank=True, verbose_name="Callback для получения карт")
     callback_appeal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Callback спора")
     api_platform = models.CharField(max_length=255, blank=True, null=True, verbose_name="API платежки/провайдера")
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.CASCADE,
+        verbose_name="Агент",
+        blank=True,
+        null=True,
+    )
 
     class Meta:
         verbose_name = "Платежка/Провайдер"
@@ -107,6 +114,13 @@ class TraderContract(models.Model):
     class Meta:
         verbose_name = "Контракт платежки/провайдера"
         verbose_name_plural = "Контракты платежки/провайдера"
+
+    def save(self, *args, **kwargs):
+        if not self.agent_contract and self.trader.agent:
+            agent_contract = self.trader.agent.contracts.last()
+            if agent_contract:
+                self.agent_contract = agent_contract
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.trader} - {self.direction}"

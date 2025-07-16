@@ -2,9 +2,12 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.urls import reverse_lazy
 from django.views.generic import FormView, TemplateView
-
-from .models import UserTwoFactorAuthData
+from django.shortcuts import redirect
+import base64
+from .models import UserTwoFactorAuthData, UserAccounts
+from .forms import AdminRegistrationForm, AgentUrlGenerationForm
 from .otp import user_two_factor_auth_data_create
+from django.contrib import messages
 
 
 class AdminSetupTwoFactorAuthView(TemplateView):
@@ -62,3 +65,40 @@ class AdminConfirmTwoFactorAuthView(FormView):
         self.request.session["2fa_token"] = str(form.two_factor_auth_data.session_identifier)
 
         return super().form_valid(form)
+
+
+class AdminRegistrationView(TemplateView):
+    template_name = "admin/register.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = kwargs.get("form") or AdminRegistrationForm()
+        return context
+
+    def post(self, request, *args, **kwargs):
+        form = AdminRegistrationForm(request.POST)
+        agent_code = request.GET.get("agent")
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Пользователь успешно зарегистрирован.")
+            return redirect("custom_admin:login")
+        else:
+            return self.render_to_response(self.get_context_data(form=form))
+
+
+class AgentUrlGenerationsView(TemplateView):
+    template_name = "admin/agent_url_generation.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = kwargs.get("form") or AgentUrlGenerationForm()
+        return context
+
+    def post(self, request, *args, **kwargs):
+        form = AgentUrlGenerationForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data.get("data")
+            encoded = base64.b64encode(data.encode("utf-8")).decode("utf-8")
+            return self.render_to_response(self.get_context_data(form=form, encoded=encoded))
+        else:
+            return self.render_to_response(self.get_context_data(form=form))

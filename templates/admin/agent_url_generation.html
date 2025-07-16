@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>Encode Some Data</h1>
+  <form method="post">{% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="default">Encode</button>
+  </form>
+
+  {% if encoded %}
+    <h2>Encoded Result:</h2>
+    <textarea rows="5" cols="80" readonly>{{ encoded }}</textarea>
+  {% endif %}
+{% endblock %}
