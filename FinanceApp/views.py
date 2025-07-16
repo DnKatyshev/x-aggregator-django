@@ -411,7 +411,7 @@ class ReceiveOrderStatus(APIView):
                 if order.status != Orders.Status.COMPLETED:
                     order.completed()
             case Orders.Status.CANCELED:
-                if order.status != Orders.Status.CANCELED:
+                if order.status not in [Orders.Status.CANCELED, Orders.Status.COMPLETED]:
                     order.canceled()
         txn_logger.info(f"message: От {order.trader.title} по заявке {trader_data.id()} получен статус {tr_status}")
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
@@ -541,7 +541,7 @@ class Webhook(APIView):
                 else:
                     logger.info(f"Update order: [{trader}] статус уже был {order_data.status()}")
             case Orders.Status.CANCELED:
-                if order.status != Orders.Status.CANCELED:
+                if order.status not in [Orders.Status.CANCELED, Orders.Status.COMPLETED]:
                     order.canceled()
                     txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.CANCELED}")
                 else:
