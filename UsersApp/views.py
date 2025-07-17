@@ -97,7 +97,7 @@ class AgentUrlGenerationsView(TemplateView):
     def post(self, request, *args, **kwargs):
         form = AgentUrlGenerationForm(request.POST)
         if form.is_valid():
-            data = form.cleaned_data.get("data")
+            data = form.cleaned_data.get("stock_market")
             encoded = base64.b64encode(data.encode("utf-8")).decode("utf-8")
             return self.render_to_response(self.get_context_data(form=form, encoded=encoded))
         else:
