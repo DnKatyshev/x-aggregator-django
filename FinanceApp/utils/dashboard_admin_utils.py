@@ -17,335 +17,362 @@ import datetime
 logger = logging.getLogger(__name__)
 
 
+"""
+Исправленная логика расчета метрик дашборда
+"""
+
+import logging
+from decimal import Decimal
+from django.db import models
+from django.utils import timezone
+from datetime import datetime, timedelta
+
+logger = logging.getLogger(__name__)
+
 class DashboardCalculator:
     """
-    Калькулятор метрик дашборда
+    Калькулятор метрик дашборда с правильными расчетами
     """
     
     @staticmethod
-    def calculate_metrics(queryset, user_groups=None, date_filters=None):
-        """Основной метод расчета метрик БЕЗ КЭША"""
+    def calculate_metrics(queryset, user_groups):
+        """
+        Основной метод для расчета всех метрик дашборда
+        """
         try:
-            # DISABLE CACHE COMPLETELY
-            logger.debug("Вычисляем метрики БЕЗ кэша")
-            data = DashboardCalculator._perform_calculation(queryset)
+            from FinanceApp.models import Orders
+            from UsersApp.models import UserGroup
             
-            if date_filters:
-                data['custom_date_filter'] = True
-                data['filter_date_from'] = date_filters.get('date_from', '')
-                data['filter_date_to'] = date_filters.get('date_to', '')
+            # Фильтруем только завершенные заявки для расчетов
+            completed_qs = queryset.filter(status=Orders.Status.COMPLETED)
             
-            return data
-            
-        except Exception as e:
-            logger.error(f"Ошибка расчета метрик: {e}")
-            return DashboardCalculator._get_empty_data()
-        
-        
-    @staticmethod
-    def _perform_calculation(queryset):
-        """Выполняет расчеты"""
-        from FinanceApp.models import Orders
-        
-        # Проверяем что queryset не пустой
-        try:
+            # Базовые метрики
             total_orders = queryset.count()
-            if total_orders == 0:
-                return DashboardCalculator._get_empty_data()
-        except Exception as e:
-            logger.error(f"Ошибка подсчета заявок: {e}")
-            return DashboardCalculator._get_empty_data()
-        
-        # НЕ ИСПОЛЬЗУЕМ only() - это может вызвать проблемы с доступом к связанным полям
-        try:
-            # Используем select_related для оптимизации, но не ограничиваем поля
-            optimized_qs = queryset.select_related('merchant__user_account', 'trader__user_account', 'way')
-        except Exception as e:
-            logger.error(f"Ошибка оптимизации queryset: {e}")
-            optimized_qs = queryset
-        
-        # Статусы
-        status_data = DashboardCalculator._calculate_status_stats(optimized_qs, total_orders)
-        
-        # Финансы (только завершенные)
-        completed_qs = optimized_qs.filter(status=Orders.Status.COMPLETED)
-        financial_data = DashboardCalculator._calculate_financial_stats(completed_qs)
-        
-        # Дополнительная статистика с проверками
-        additional_stats = DashboardCalculator._calculate_additional_stats(completed_qs)
-        
-        # Объединяем все данные
-        return {
-            'total_orders': total_orders,
-            **status_data,
-            **financial_data,
-            **additional_stats,
-            'date_range': DashboardCalculator._get_date_range(queryset),
-        }
-    
-    @staticmethod
-    def _calculate_status_stats(queryset, total_orders):
-        """Рассчитывает статистику по статусам"""
-        from FinanceApp.models import Orders
-        
-        try:
-            status_counts = queryset.values('status').annotate(
-                count=models.Count('id'),
-                sum_incoming=models.Sum('incoming_amount')
-            )
+            completed_orders = completed_qs.count()
             
-            completed_orders = 0
-            pending_orders = 0
-            canceled_orders = 0
-            dispute_orders = 0
-            status_stats = []
+            # Финансовые метрики
+            financial_stats = DashboardCalculator._calculate_financial_stats(completed_qs)
             
-            for stat in status_counts:
-                status_code = stat['status']
-                count = stat['count'] or 0
-                sum_amount = stat['sum_incoming'] or Decimal('0')
+            # Метрики по статусам
+            status_stats = DashboardCalculator._calculate_status_stats(queryset)
+            
+            # Конверсия (общая) - исправленный расчет
+            if total_orders > 0:
+                conversion_rate = (completed_orders / total_orders) * 100
+                conversion_decimal = round(Decimal(str(conversion_rate)), 2)
+            else:
+                conversion_decimal = Decimal('0.00')
+            
+            # Отладочная информация
+            logger.info(f"Dashboard metrics: total={total_orders}, completed={completed_orders}, conversion={conversion_decimal}")
+            
+            dashboard_data = {
+                # Общие метрики
+                'total_orders': total_orders,
+                'completed_orders': completed_orders,
+                'conversion': conversion_decimal,  # Основная метрика конверсии
+                'conversion_rate': conversion_decimal,  # Дублирование для совместимости
                 
-                if status_code == Orders.Status.COMPLETED:
-                    completed_orders = count
-                elif status_code == Orders.Status.PENDING:
-                    pending_orders = count
-                elif status_code == Orders.Status.CANCELED:
-                    canceled_orders = count
-                elif status_code == Orders.Status.DISPUTE:
-                    dispute_orders = count
+                # Финансовые метрики
+                'turnover_in': financial_stats['turnover_in'],
+                'turnover_out': financial_stats['turnover_out'],
+                'total_commission': financial_stats['total_commission'],
+                'trader_commission': financial_stats['trader_commission'],
+                'owner_commission': financial_stats['owner_commission'],
                 
-                status_name = dict(Orders.Status.choices).get(status_code, status_code)
+                # Среднее за день
+                'avg_daily_conversion': financial_stats['conversion'],
+                'avg_daily_profit': financial_stats['total_commission'],
                 
-                status_stats.append({
-                    'status': status_code,
-                    'status_name': status_name,
-                    'count': count,
-                    'sum_amount': sum_amount,
-                    'percentage': round((count / total_orders * 100) if total_orders > 0 else 0, 1)
+                # Статистика по статусам
+                'status_stats': status_stats,
+                
+                # Дополнительные метрики
+                'success_rate': conversion_decimal,
+            }
+            
+            # Добавляем специфичные метрики для разных групп пользователей
+            if UserGroup.Groups.ADMIN in user_groups or UserGroup.Groups.OWNER in user_groups:
+                dashboard_data.update({
+                    'merchant_stats': DashboardCalculator._calculate_merchant_stats(completed_qs),
+                    'trader_stats': DashboardCalculator._calculate_trader_stats(completed_qs),
                 })
             
-            conversion = round((completed_orders / total_orders * 100) if total_orders > 0 else 0, 2)
+            # Дополнительная отладка
+            logger.debug(f"Dashboard data keys: {list(dashboard_data.keys())}")
+            logger.debug(f"Conversion value in data: {dashboard_data.get('conversion', 'NOT_FOUND')}")
             
-            return {
-                'completed_orders': completed_orders,
-                'pending_orders': pending_orders,
-                'canceled_orders': canceled_orders,
-                'dispute_orders': dispute_orders,
-                'conversion': conversion,
-                'status_stats': status_stats,
-            }
+            return dashboard_data
+            
         except Exception as e:
-            logger.error(f"Ошибка расчета статистики статусов: {e}")
-            return {
-                'completed_orders': 0,
-                'pending_orders': 0,
-                'canceled_orders': 0,
-                'dispute_orders': 0,
-                'conversion': 0,
-                'status_stats': [],
-            }
+            logger.error(f"Ошибка в calculate_metrics: {e}", exc_info=True)
+            return DashboardCalculator._get_empty_dashboard_data()
     
     @staticmethod
     def _calculate_financial_stats(completed_qs):
-        """Рассчитывает финансовые метрики"""
+        """Рассчитывает финансовые метрики с правильной логикой"""
         try:
-            financial_metrics = completed_qs.aggregate(
-                turnover_in=models.Sum('incoming_amount'),
-                turnover_out=models.Sum('outgoing_amount'), 
-                total_commission=models.Sum('commission'),
-                trader_commission=models.Sum('commission_trader'),
-                agent_commission=models.Sum('commission_agent'),
-                owner_commission=models.Sum('commission_owner'),
-                avg_order_amount=models.Avg('incoming_amount'),
-                avg_commission_rate=models.Avg('commission')
-            )
+            # 1. ОБОРОТ НА ВХОД (ПРАВИЛЬНО) - общий успешный оборот
+            turnover_in = completed_qs.aggregate(
+                total=models.Sum('incoming_amount')
+            )['total'] or Decimal('0')
+            
+            # 2. ОБОРОТ НА ВЫХОД (если технически реализован)
+            # Пока оставляем как есть, но можно закомментить если не нужно
+            turnover_out = completed_qs.aggregate(
+                total=models.Sum('outgoing_amount')
+            )['total'] or Decimal('0')
+            
+            # 3. КОНВЕРСИЯ - СРЕДНЕЕ ЗНАЧЕНИЕ ЗА ДЕНЬ
+            conversion_per_day = DashboardCalculator._calculate_daily_conversion(completed_qs)
+            
+            # 4. ПРОФИТ - СРЕДНЕЕ ЗНАЧЕНИЕ ЗА ДЕНЬ  
+            profit_per_day = DashboardCalculator._calculate_daily_profit(completed_qs)
             
             return {
-                'turnover_in': financial_metrics['turnover_in'] or Decimal('0'),
-                'turnover_out': financial_metrics['turnover_out'] or Decimal('0'),
-                'total_commission': financial_metrics['total_commission'] or Decimal('0'),
-                'trader_commission': financial_metrics['trader_commission'] or Decimal('0'),
-                'agent_commission': financial_metrics['agent_commission'] or Decimal('0'),
-                'owner_commission': financial_metrics['owner_commission'] or Decimal('0'),
-                'avg_order_amount': financial_metrics['avg_order_amount'] or Decimal('0'),
-                'avg_commission_rate': financial_metrics['avg_commission_rate'] or Decimal('0'),
+                'turnover_in': turnover_in,
+                'turnover_out': turnover_out,
+                'conversion': conversion_per_day,  # Среднее за день
+                'total_commission': profit_per_day,  # Среднее за день
+                # Дополнительные метрики
+                'trader_commission': completed_qs.aggregate(total=models.Sum('commission_trader'))['total'] or Decimal('0'),
+                'owner_commission': completed_qs.aggregate(total=models.Sum('commission_owner'))['total'] or Decimal('0'),
             }
+            
         except Exception as e:
             logger.error(f"Ошибка расчета финансовых метрик: {e}")
-            return {
-                'turnover_in': Decimal('0'),
-                'turnover_out': Decimal('0'),
-                'total_commission': Decimal('0'),
-                'trader_commission': Decimal('0'),
-                'agent_commission': Decimal('0'),
-                'owner_commission': Decimal('0'),
-                'avg_order_amount': Decimal('0'),
-                'avg_commission_rate': Decimal('0'),
-            }
+            return DashboardCalculator._get_empty_financial_data()
     
     @staticmethod
-    def _calculate_additional_stats(completed_qs):
-        """Рассчитывает дополнительную статистику"""
+    def _calculate_status_stats(queryset):
+        """Рассчитывает статистику по статусам заявок"""
         try:
-            # Топ способы перевода
-            way_stats = []
-            try:
-                way_stats = completed_qs.values('way__code', 'way__name').annotate(
-                    count=models.Count('id'),
-                    sum_incoming=models.Sum('incoming_amount')
-                ).order_by('-sum_incoming')[:5]
-            except Exception as e:
-                logger.warning(f"Ошибка получения статистики способов: {e}")
-                way_stats = completed_qs.values('way').annotate(
-                    count=models.Count('id'),
-                    sum_incoming=models.Sum('incoming_amount')
-                ).order_by('-sum_incoming')[:5]
+            from FinanceApp.models import Orders
             
-            # Топ мерчанты - с проверкой существования связи
-            merchant_stats = []
-            try:
-                merchant_stats = completed_qs.values(
-                    'merchant__user_account__username'
-                ).annotate(
-                    count=models.Count('id'),
-                    sum_incoming=models.Sum('incoming_amount'),
-                    sum_commission=models.Sum('commission')
-                ).order_by('-sum_incoming')[:10]
-            except Exception as e:
-                logger.warning(f"Ошибка получения статистики мерчантов: {e}")
-                # Fallback без join
-                merchant_stats = completed_qs.values('merchant_id').annotate(
-                    count=models.Count('id'),
-                    sum_incoming=models.Sum('incoming_amount'),
-                    sum_commission=models.Sum('commission')
-                ).order_by('-sum_incoming')[:10]
+            status_counts = {}
+            for status_choice in Orders.Status.choices:
+                status_code = status_choice[0]
+                status_name = status_choice[1]
+                count = queryset.filter(status=status_code).count()
+                status_counts[status_name] = count
             
-            # Топ трейдеры - с проверкой существования связи
-            trader_stats = []
-            try:
-                trader_stats = completed_qs.values(
-                    'trader__user_account__username'
-                ).annotate(
-                    count=models.Count('id'),
-                    sum_incoming=models.Sum('incoming_amount'),
-                    sum_commission=models.Sum('commission_trader')
-                ).order_by('-sum_incoming')[:10]
-            except Exception as e:
-                logger.warning(f"Ошибка получения статистики трейдеров: {e}")
-                # Fallback без join
-                trader_stats = completed_qs.values('trader_id').annotate(
-                    count=models.Count('id'),
-                    sum_incoming=models.Sum('incoming_amount'),
-                    sum_commission=models.Sum('commission_trader')
-                ).order_by('-sum_incoming')[:10]
+            return status_counts
             
-            return {
-                'way_stats': list(way_stats),
-                'merchant_stats': list(merchant_stats),
-                'trader_stats': list(trader_stats),
-            }
         except Exception as e:
-            logger.error(f"Ошибка расчета дополнительной статистики: {e}")
-            return {
-                'way_stats': [],
-                'merchant_stats': [],
-                'trader_stats': [],
-            }
+            logger.error(f"Ошибка расчета статистики по статусам: {e}")
+            return {}
     
     @staticmethod
-    def _get_date_range(queryset):
-        """Получает диапазон дат"""
+    def _calculate_merchant_stats(completed_qs):
+        """Рассчитывает статистику по мерчантам"""
         try:
-            dates = queryset.aggregate(
+            return completed_qs.values('merchant__title').annotate(
+                orders_count=models.Count('id'),
+                total_turnover=models.Sum('incoming_amount'),
+                total_profit=models.Sum('commission')
+            ).order_by('-total_turnover')[:10]
+            
+        except Exception as e:
+            logger.error(f"Ошибка расчета статистики мерчантов: {e}")
+            return []
+    
+    @staticmethod
+    def _calculate_trader_stats(completed_qs):
+        """Рассчитывает статистику по трейдерам"""
+        try:
+            return completed_qs.values('trader__title').annotate(
+                orders_count=models.Count('id'),
+                total_turnover=models.Sum('incoming_amount'),
+                total_commission=models.Sum('commission_trader')
+            ).order_by('-total_turnover')[:10]
+            
+        except Exception as e:
+            logger.error(f"Ошибка расчета статистики трейдеров: {e}")
+            return []
+    
+    @staticmethod
+    def _calculate_daily_conversion(completed_qs):
+        """
+        Рассчитывает среднюю конверсию за день
+        """
+        try:
+            # Получаем все заявки (не только completed) для правильного расчета конверсии
+            from FinanceApp.models import Orders
+            
+            # Определяем диапазон дат из completed заявок
+            date_range = completed_qs.aggregate(
                 min_date=models.Min('created_at'),
                 max_date=models.Max('created_at')
             )
-            return {
-                'start': dates['min_date'],
-                'end': dates['max_date']
-            }
-        except Exception as e:
-            logger.error(f"Ошибка получения дат: {e}")
-            return {'start': None, 'end': None}
-    
-    @staticmethod
-    def _generate_cache_key(queryset, user_groups=None, date_filters=None):
-        """Генерирует уникальный ключ кэша с учетом всех фильтров"""
-        import hashlib
-        
-        try:
-            # Build unique components
-            components = []
             
-            # 1. Query signature
-            query_str = str(queryset.query)
-            components.append(f"query_{hashlib.md5(query_str.encode()).hexdigest()[:8]}")
+            if not date_range['min_date'] or not date_range['max_date']:
+                return Decimal('0')
             
-            # 2. User groups
-            if user_groups:
-                groups_str = "_".join(sorted(user_groups))
-                components.append(f"groups_{hashlib.md5(groups_str.encode()).hexdigest()[:8]}")
+            # Группируем по дням и считаем конверсию для каждого дня
+            start_date = date_range['min_date'].date()
+            end_date = date_range['max_date'].date()
             
-            # 3. Date filters (IMPORTANT: this was missing proper uniqueness)
-            if date_filters:
-                date_from = date_filters.get('date_from', 'none')
-                date_to = date_filters.get('date_to', 'none')
-                date_str = f"from_{date_from}_to_{date_to}"
-                components.append(f"dates_{hashlib.md5(date_str.encode()).hexdigest()[:8]}")
+            daily_conversions = []
+            current_date = start_date
+            
+            while current_date <= end_date:
+                # Все заявки за этот день
+                day_start = timezone.make_aware(datetime.combine(current_date, datetime.min.time()))
+                day_end = timezone.make_aware(datetime.combine(current_date, datetime.max.time()))
+                
+                total_orders_day = Orders.objects.filter(
+                    created_at__gte=day_start,
+                    created_at__lte=day_end
+                ).count()
+                
+                completed_orders_day = Orders.objects.filter(
+                    created_at__gte=day_start,
+                    created_at__lte=day_end,
+                    status=Orders.Status.COMPLETED
+                ).count()
+                
+                if total_orders_day > 0:
+                    day_conversion = (completed_orders_day / total_orders_day) * 100
+                    daily_conversions.append(day_conversion)
+                
+                current_date += timedelta(days=1)
+            
+            # Среднее значение конверсии за день
+            if daily_conversions:
+                avg_conversion = sum(daily_conversions) / len(daily_conversions)
+                return round(Decimal(str(avg_conversion)), 2)
             else:
-                components.append("dates_none")
-            
-            # 4. Queryset count (ensures different data = different cache)
-            try:
-                count = queryset.count()
-                components.append(f"count_{count}")
-            except:
-                components.append("count_unknown")
-            
-            # 5. Time component (cache expires every 5 minutes)
-            import time
-            time_component = int(time.time() / 300)  # 5 minutes
-            components.append(f"time_{time_component}")
-            
-            cache_key = "dashboard_" + "_".join(components)
-            
-            logger.debug(f"Generated cache key: {cache_key}")
-            logger.debug(f"Components: {components}")
-            
-            return cache_key
-            
+                return Decimal('0')
+                
         except Exception as e:
-            logger.error(f"Ошибка генерации ключа кэша: {e}")
-            # Fallback - always unique
-            import uuid
-            return f"dashboard_fallback_{str(uuid.uuid4())[:8]}"
+            logger.error(f"Ошибка расчета дневной конверсии: {e}")
+            return Decimal('0')
     
     @staticmethod
-    def _get_empty_data():
-        """Возвращает пустые данные"""
+    def _calculate_daily_profit(completed_qs):
+        """
+        Рассчитывает средний профит за день
+        """
+        try:
+            # Определяем диапазон дат
+            date_range = completed_qs.aggregate(
+                min_date=models.Min('created_at'),
+                max_date=models.Max('created_at')
+            )
+            
+            if not date_range['min_date'] or not date_range['max_date']:
+                return Decimal('0')
+            
+            # Общий профит
+            total_profit = completed_qs.aggregate(
+                total=models.Sum('commission')
+            )['total'] or Decimal('0')
+            
+            # Количество дней
+            start_date = date_range['min_date'].date()
+            end_date = date_range['max_date'].date()
+            days_count = (end_date - start_date).days + 1
+            
+            # Средний профит за день
+            if days_count > 0:
+                daily_profit = total_profit / days_count
+                return round(daily_profit, 2)
+            else:
+                return total_profit
+                
+        except Exception as e:
+            logger.error(f"Ошибка расчета дневного профита: {e}")
+            return Decimal('0')
+    
+    @staticmethod
+    def _get_empty_financial_data():
+        """Возвращает пустые финансовые данные"""
+        return {
+            'turnover_in': Decimal('0'),
+            'turnover_out': Decimal('0'),
+            'conversion': Decimal('0'),
+            'total_commission': Decimal('0'),
+            'trader_commission': Decimal('0'),
+            'owner_commission': Decimal('0'),
+        }
+    
+    @staticmethod
+    def _get_empty_dashboard_data():
+        """Возвращает пустые данные дашборда"""
         return {
             'total_orders': 0,
             'completed_orders': 0,
-            'pending_orders': 0,
-            'canceled_orders': 0,
-            'dispute_orders': 0,
-            'conversion': 0,
+            'conversion': Decimal('0.00'),  # Добавлен основной ключ конверсии
+            'conversion_rate': Decimal('0.00'),
             'turnover_in': Decimal('0'),
             'turnover_out': Decimal('0'),
             'total_commission': Decimal('0'),
             'trader_commission': Decimal('0'),
-            'agent_commission': Decimal('0'),
             'owner_commission': Decimal('0'),
-            'avg_order_amount': Decimal('0'),
-            'avg_commission_rate': Decimal('0'),
-            'status_stats': [],
-            'way_stats': [],
-            'merchant_stats': [],
-            'trader_stats': [],
-            'date_range': {'start': None, 'end': None},
-            'is_empty': True
+            'avg_daily_conversion': Decimal('0'),
+            'avg_daily_profit': Decimal('0'),
+            'status_stats': {},
+            'success_rate': Decimal('0.00'),
         }
 
+class AlternativeDashboardCalculator:
+    """
+    Альтернативный подход с группировкой по дням
+    """
+    
+    @staticmethod
+    def _calculate_daily_metrics(completed_qs):
+        """
+        Рассчитывает метрики с группировкой по дням
+        """
+        try:
+            from django.db.models import Count, Sum, Avg
+            from django.db.models.functions import TruncDate
+            
+            # Группируем completed заявки по дням
+            daily_stats = completed_qs.annotate(
+                day=TruncDate('created_at')
+            ).values('day').annotate(
+                daily_profit=Sum('commission'),
+                daily_turnover=Sum('incoming_amount'),
+                daily_orders=Count('id')
+            ).order_by('day')
+            
+            # Для конверсии нужны ВСЕ заявки, сгруппированные по дням
+            from FinanceApp.models import Orders
+            
+            all_daily_stats = Orders.objects.annotate(
+                day=TruncDate('created_at')
+            ).values('day').annotate(
+                total_orders=Count('id'),
+                completed_orders=Count('id', filter=models.Q(status=Orders.Status.COMPLETED))
+            ).order_by('day')
+            
+            # Рассчитываем средние значения
+            daily_profits = [stat['daily_profit'] for stat in daily_stats if stat['daily_profit']]
+            daily_conversions = [
+                (stat['completed_orders'] / stat['total_orders']) * 100 
+                for stat in all_daily_stats 
+                if stat['total_orders'] > 0
+            ]
+            
+            avg_daily_profit = sum(daily_profits) / len(daily_profits) if daily_profits else 0
+            avg_daily_conversion = sum(daily_conversions) / len(daily_conversions) if daily_conversions else 0
+            
+            return {
+                'avg_daily_profit': round(Decimal(str(avg_daily_profit)), 2),
+                'avg_daily_conversion': round(Decimal(str(avg_daily_conversion)), 2),
+                'total_turnover_in': sum(stat['daily_turnover'] for stat in daily_stats if stat['daily_turnover']) or 0,
+            }
+            
+        except Exception as e:
+            logger.error(f"Ошибка расчета дневных метрик: {e}")
+            return {
+                'avg_daily_profit': Decimal('0'),
+                'avg_daily_conversion': Decimal('0'),
+                'total_turnover_in': Decimal('0'),
+            }
+        
 
 class OrdersBusinessLogic:
     """
@@ -419,7 +446,6 @@ class OrdersBusinessLogic:
 def clear_dashboard_cache():
     """Очищает кэш дашборда"""
     try:
-        # Очистка кэша
         cache_keys = [
             key for key in cache._cache.keys() 
             if isinstance(key, str) and key.startswith('dashboard_metrics_')
@@ -431,87 +457,42 @@ def clear_dashboard_cache():
 
 
 def setup_dashboard_context(request, admin_instance, extra_context):
-    """Настраивает контекст дашборда с поддержкой фильтра дат"""
+    """Настраивает контекст дашборда (упрощенная версия)"""
     from UsersApp.models import UserGroup
-    from django.http import QueryDict
     
     try:
-        # Сохраняем пользовательские параметры
-        date_from = request.GET.get('date_from', '')
-        date_to = request.GET.get('date_to', '')
+        # Проверяем права доступа
+        user_groups = set(request.user.groups.values_list("name", flat=True))
+        is_admin_only = (
+            UserGroup.Groups.ADMIN in user_groups or
+            request.user.is_superuser
+        )
         
-        # Создаем копию GET параметров без пользовательских полей
-        filtered_get = request.GET.copy()
-        filtered_get.pop('date_from', None)
-        filtered_get.pop('date_to', None)
-        
-        # Временно заменяем GET параметры
-        original_get = request.GET
-        request.GET = filtered_get
-        
-        try:
-            # URL экспорта с исходными параметрами
-            export_url = reverse("admin:orders_export_csv", current_app=admin_instance.admin_site.name)
-            query = original_get.urlencode()
-            extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
-            
-            # Add date range values to context
-            extra_context['date_from'] = date_from
-            extra_context['date_to'] = date_to
-            
-            # Проверяем права
-            user_groups = set(request.user.groups.values_list("name", flat=True))
-            is_admin_only = (
-                UserGroup.Groups.ADMIN in user_groups or
-                request.user.is_superuser
-            )
-            
-            if is_admin_only:
-                try:
-                    # Получаем данные с учетом стандартных фильтров (без пользовательских)
-                    cl = admin_instance.get_changelist_instance(request)
-                    filtered_qs = cl.get_queryset(request)
-                    
-                    # ИСПРАВЛЕНО: Применяем пользовательские фильтры по дате БЕЗ использования __date
-                    if date_from and date_from.strip():
-                        try:
-                            date_from_obj = datetime.datetime.strptime(date_from.strip(), '%Y-%m-%d')
-                            # Используем начало дня
-                            date_from_start = timezone.make_aware(date_from_obj.replace(hour=0, minute=0, second=0, microsecond=0))
-                            filtered_qs = filtered_qs.filter(created_at__gte=date_from_start)
-                        except ValueError:
-                            logger.warning(f"Неверный формат date_from: {date_from}")
-                            
-                    if date_to and date_to.strip():
-                        try:
-                            date_to_obj = datetime.datetime.strptime(date_to.strip(), '%Y-%m-%d')
-                            # Используем конец дня
-                            date_to_end = timezone.make_aware(date_to_obj.replace(hour=23, minute=59, second=59, microsecond=999999))
-                            filtered_qs = filtered_qs.filter(created_at__lte=date_to_end)
-                        except ValueError:
-                            logger.warning(f"Неверный формат date_to: {date_to}")
-                    
-                    # Генерируем ключ кэша с учетом пользовательских фильтров
-                    date_filters = {'date_from': date_from, 'date_to': date_to} if (date_from or date_to) else None
-                    
-                    # Рассчитываем метрики с учетом пользовательских фильтров
-                    dashboard_data = DashboardCalculator.calculate_metrics(filtered_qs, user_groups, date_filters)
-                    
-                    extra_context["dashboard_data"] = dashboard_data
-                    extra_context["show_dashboard"] = True
-                    
-                    logger.info(f"Дашборд загружен для {request.user.username} с фильтрами: {original_get.dict()}")
-                    
-                except Exception as e:
-                    logger.error(f"Ошибка загрузки дашборда: {e}")
-                    extra_context["dashboard_error"] = "Произошла ошибка при загрузке аналитики"
-        
-        finally:
-            # Восстанавливаем исходные GET параметры
-            request.GET = original_get
+        if is_admin_only:
+            try:
+                # Получаем отфильтрованные данные через стандартный changelist
+                cl = admin_instance.get_changelist_instance(request)
+                filtered_qs = cl.get_queryset(request)
+
+                # Рассчитываем метрики на основе отфильтрованных данных
+                dashboard_data = DashboardCalculator.calculate_metrics(filtered_qs, user_groups)
+                
+                # Отладочная информация для проверки передаваемых данных
+                logger.info(f"Передача в шаблон - conversion: {dashboard_data.get('conversion', 'MISSING')}")
+                logger.info(f"Передача в шаблон - conversion_rate: {dashboard_data.get('conversion_rate', 'MISSING')}")
+                logger.debug(f"Полный dashboard_data: {dashboard_data}")
+                                
+                extra_context["dashboard_data"] = dashboard_data
+                extra_context["show_dashboard"] = True
+                
+                logger.info(f"Дашборд загружен для {request.user.username}")
+                
+            except Exception as e:
+                logger.error(f"Ошибка загрузки дашборда: {e}", exc_info=True)
+                extra_context["dashboard_error"] = "Произошла ошибка при загрузке аналитики"
         
         return extra_context
         
     except Exception as e:
-        logger.error(f"Критическая ошибка в setup_dashboard_context: {e}")
+        logger.error(f"Критическая ошибка в setup_dashboard_context: {e}", exc_info=True)
         return extra_context
