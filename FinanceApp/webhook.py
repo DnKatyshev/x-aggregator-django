@@ -77,14 +77,22 @@ class PayupWebhookHandler(BaseWebhookHandler):
         if order is None:
             return False, error or f"Order {order_id} not found"
 
-        status = self._status_mapping(data.get("status"))
-        match status:
+        appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
+        match status := self._status_mapping(data.get("status")):
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
-                    order.completed()
+                    if appeal:
+                        appeal.status = Appeal.Status.APPROVED
+                        appeal.save()
+                    else:
+                        order.completed()
             case Orders.Status.CANCELED:
                 if order.status != Orders.Status.CANCELED:
-                    order.canceled()
+                    if appeal:
+                        appeal.status = Appeal.Status.CANCELLED
+                        appeal.save()
+                    else:
+                        order.canceled()
             case _:
                 return False, f"Invalid status: {status}"
         return True, f"Payup: Order {order_id} updated to {status}"
@@ -123,16 +131,22 @@ class CryptopolyWebhookHandler(BaseWebhookHandler):
         appeal = Appeal.objects.filter(order=order).last()
         if order is None:
             return False, error or f"Order {order_id} not found"
+        appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
         match status := self._status_mapping(deal.get("status")):
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
-                    order.completed()
-                if appeal:
-                    appeal.status = Appeal.Status.APPROVED
-                    appeal.save()
+                    if appeal:
+                        appeal.status = Appeal.Status.APPROVED
+                        appeal.save()
+                    else:
+                        order.completed()
             case Orders.Status.CANCELED:
                 if order.status != Orders.Status.CANCELED:
-                    order.canceled()
+                    if appeal:
+                        appeal.status = Appeal.Status.CANCELLED
+                        appeal.save()
+                    else:
+                        order.canceled()
             case Orders.Status.DISPUTE:
                 if order.status != Orders.Status.DISPUTE:
                     pass
@@ -166,20 +180,22 @@ class GoldenPayWebhookHandler(BaseWebhookHandler):
         # appeal = Appeal.objects.filter(order=order).last()
         if order is None:
             return False, error or f"Order {order_id} not found"
-        appeal = order.appeals.last()
+        appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
         match status := self._status_mapping(self.data.get("status")):
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
-                    order.completed()
-                if appeal:
-                    appeal.status = Appeal.Status.APPROVED
-                    appeal.save()
+                    if appeal:
+                        appeal.status = Appeal.Status.APPROVED
+                        appeal.save()
+                    else:
+                        order.completed()
             case Orders.Status.CANCELED:
                 if order.status != Orders.Status.CANCELED:
-                    order.canceled()
-                if appeal:
-                    appeal.status = Appeal.Status.CANCELLED
-                    appeal.save()
+                    if appeal:
+                        appeal.status = Appeal.Status.CANCELLED
+                        appeal.save()
+                    else:
+                        order.canceled()
             case Orders.Status.DISPUTE:
                 if order.status != Orders.Status.DISPUTE:
                     pass

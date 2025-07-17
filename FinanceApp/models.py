@@ -175,7 +175,6 @@ class Orders(models.Model):
         """
         if self._validate_transition(self.Status.COMPLETED) == False:
             return
-        create_balance_operations_on_complete(self)
         self._adjust_balances(
             {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
             {self.trader: ("balance", self.commission_trader), self.merchant: ("balance", self.outgoing_amount)},
@@ -189,6 +188,7 @@ class Orders(models.Model):
 
         self.status = self.Status.COMPLETED
         self.save()
+        create_balance_operations_on_complete(self)
 
     @transaction.atomic
     def canceled(self):
@@ -569,22 +569,22 @@ def create_balance_operations_on_complete(order):
             "type": BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
             "user": trader.user_account,
             "sum": round4(total_trader_deduction),
-            "amount_before": round4(trader.frozen_balance),
-            "amount_after": round4(trader.frozen_balance - total_trader_deduction),
+            "amount_before": round4(trader.frozen_balance + total_trader_deduction),
+            "amount_after": round4(trader.frozen_balance),
         },
         {
             "type": BalanceOperation.Type.TRADER_REWARD,
             "user": trader.user_account,
             "sum": round4(order.commission_trader),
-            "amount_before": round4(trader.balance),
-            "amount_after": round4(trader.balance + order.commission_trader),
+            "amount_before": round4(trader.balance - order.commission_trader),
+            "amount_after": round4(trader.balance),
         },
         {
             "type": BalanceOperation.Type.MERCHANT_DEPOSIT,
             "user": merchant.user_account,
             "sum": round4(order.outgoing_amount),
-            "amount_before": round4(merchant.balance),
-            "amount_after": round4(merchant.balance + order.outgoing_amount),
+            "amount_before": round4(merchant.balance - order.outgoing_amount),
+            "amount_after": round4(merchant.balance),
         },
         *(
             [
@@ -592,8 +592,8 @@ def create_balance_operations_on_complete(order):
                     "type": BalanceOperation.Type.OWNER_REWARD,
                     "user": owner.user_account,
                     "sum": round4(order.commission_owner),
-                    "amount_before": round4(owner.balance),
-                    "amount_after": round4(owner.balance + order.commission_owner),
+                    "amount_before": round4(owner.balance - order.commission_owner),
+                    "amount_after": round4(owner.balance),
                 }
             ]
             if owner
@@ -605,8 +605,8 @@ def create_balance_operations_on_complete(order):
                     "type": BalanceOperation.Type.MERCHANT_AGENT_REWARD,
                     "user": order.merchant_agent.user_account,
                     "sum": round4(order.commission_merchant_agent),
-                    "amount_before": round4(order.merchant_agent.balance),
-                    "amount_after": round4(order.merchant_agent.balance + order.commission_merchant_agent),
+                    "amount_before": round4(order.merchant_agent.balance - order.commission_merchant_agent),
+                    "amount_after": round4(order.merchant_agent.balance),
                 }
             ]
             if order.merchant_agent
@@ -618,8 +618,8 @@ def create_balance_operations_on_complete(order):
                     "type": BalanceOperation.Type.TRADER_AGENT_REWARD,
                     "user": order.trader_agent.user_account,
                     "sum": round4(order.commission_trader_agent),
-                    "amount_before": round4(order.trader_agent.balance),
-                    "amount_after": round4(order.trader_agent.balance + order.commission_trader_agent),
+                    "amount_before": round4(order.trader_agent.balance - order.commission_trader_agent),
+                    "amount_after": round4(order.trader_agent.balance),
                 }
             ]
             if order.trader_agent
@@ -687,6 +687,7 @@ def create_merchant_agent_withdraw(order):
     from .utils import round4
 
     return BalanceOperation.objects.create(
+        order=order,
         type=BalanceOperation.Type.MERCHANT_AGENT_WITHDRAW,
         user=order.merchant_agent.user_account,
         sum=round4(order.commission_merchant_agent),
@@ -699,6 +700,7 @@ def create_trader_agent_withdraw(order):
     from .utils import round4
 
     return BalanceOperation.objects.create(
+        order=order,
         type=BalanceOperation.Type.TRADER_AGENT_WITHDRAW,
         user=order.trader_agent.user_account,
         sum=round4(order.commission_trader_agent),

@@ -111,7 +111,8 @@ class Appeal(models.Model):
                 self.order.canceled()
             logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
         except Exception:
-            Appeal.objects.filter(id=self.id).update(status=old_status)
+            if not is_new:
+                Appeal.objects.filter(id=self.id).update(status=old_status)
 
     def handle_is_repeat_payment(self):
         appeal = self

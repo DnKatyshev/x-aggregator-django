@@ -55,7 +55,7 @@ class OrdersSerializer(serializers.Serializer):
         invid = validated_data.get("invid")
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
-        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
+        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant, merchant__is_active=True)
         match merchant_contracts.count():
             case 0:
                 txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
@@ -369,7 +369,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         way_str = validated_data.get("way")
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
-        merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
+        merchant_contracts = MerchantContracts.objects.filter(id=contract_id, merchant__is_active=True)
         match merchant_contracts.count():
             case 0:
                 txn_logger.info(f"Create order failed: Контракт мерчанта {contract_id} не найден", extra={"start_time": start})
