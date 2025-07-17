@@ -82,7 +82,11 @@ class Appeal(models.Model):
         default=False, verbose_name="апелляцию на второй платеж по старым реквизитам", help_text="апелляцию на второй платеж по старым реквизитам."
     )
     service_id = models.CharField(
-        max_length=255, null=True, verbose_name="айди апелляции на интегрированном сервисе", help_text="айди апелляции на интегрированном сервисе"
+        max_length=255,
+        null=True,
+        blank=True,
+        verbose_name="айди апелляции на интегрированном сервисе",
+        help_text="айди апелляции на интегрированном сервисе",
     )
     reason = models.CharField(
         max_length=40,
@@ -98,7 +102,10 @@ class Appeal(models.Model):
     def __str__(self):
         return f"Апелляция #{self.id} - Заявка {self.order.id} ({self.status})"
 
-    def handle_status_change(self, is_new, old_status=None):
+    def handle_status_change(self, is_new, old_status=None, old_order_status=None):
+        if self.order.status == old_order_status:
+            return
+
         try:
             if is_new and self.order.status != Orders.Status.DISPUTE:
                 self.order.dispute()
@@ -187,4 +194,4 @@ class Appeal(models.Model):
             raise ValidationError("There is already a appeal with such reason.")
 
         super().save(*args, **kwargs)
-        self.handle_status_change(is_new, old_status)
+        self.handle_status_change(is_new, old_status, self.order.status)
