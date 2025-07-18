@@ -8,6 +8,12 @@ from .models import UserTwoFactorAuthData, UserAccounts
 from .forms import AdminRegistrationForm, AgentUrlGenerationForm
 from .otp import user_two_factor_auth_data_create
 from django.contrib import messages
+import json
+from agents.models import Agent
+from django.utils import timezone
+import hashlib
+from .utils import clean_and_decode_agent_code, create_merchant_with_agent_data
+from MerchantApp.models import Merchant
 
 
 class AdminSetupTwoFactorAuthView(TemplateView):
@@ -78,8 +84,22 @@ class AdminRegistrationView(TemplateView):
     def post(self, request, *args, **kwargs):
         form = AdminRegistrationForm(request.POST)
         agent_code = request.GET.get("agent")
+        agent_data = clean_and_decode_agent_code(agent_code) if agent_code else {}
+        agent = Agent.objects.filter(id=agent_data["agent"]).first()
+        if agent is None:
+            messages.success(request, "Данный агент не найден.")
+            return redirect("custom_admin:login")
+        signature_check = hashlib.sha256(f"{agent.id}:{agent.user_account.api_key}:{agent_data['timestamp']}".encode("utf-8")).hexdigest()
+        if signature_check != agent_data["signature"]:
+            messages.success(request, "Неверная сигнатура.")
+            return redirect("custom_admin:login")
         if form.is_valid():
-            form.save()
+            user = form.save()
+            if agent_data.get("type") == "merchant":
+                create_merchant_with_agent_data(agent_data, agent)
+            elif agent_data.get("type") == "trader":
+                pass
+
             messages.success(request, "Пользователь успешно зарегистрирован.")
             return redirect("custom_admin:login")
         else:
@@ -96,9 +116,24 @@ class AgentUrlGenerationsView(TemplateView):
 
     def post(self, request, *args, **kwargs):
         form = AgentUrlGenerationForm(request.POST)
+        agent = Agent.objects.filter(user_account=request.user).first()
+        if agent is None:
+            return redirect("custom_admin:login")
+
         if form.is_valid():
-            data = form.cleaned_data.get("stock_market")
-            encoded = base64.b64encode(data.encode("utf-8")).decode("utf-8")
+            data = form.cleaned_data
+            data["agent"] = str(agent.id)
+            data["stock_market"] = data["stock_market"].id
+            data["asset"] = data["asset"].id
+            data["ways"] = [way.id for way in data["ways"]]
+            data["direction"] = data["direction"].id
+            data["timestamp"] = str(int(timezone.now().timestamp()))
+            data["signature"] = hashlib.sha256(
+                f"{agent.id}:{request.user.api_key}:{str(int(timezone.now().timestamp()))}".encode("utf-8")
+            ).hexdigest()
+            json_data = json.dumps(data, ensure_ascii=False)
+            encoded = base64.urlsafe_b64encode(json_data.encode("utf-8")).decode("utf-8")
+            encoded = "https://goatx.me/admin/register/?agent=" + "RpdGxlI" + encoded + "MzAyNmR"
             return self.render_to_response(self.get_context_data(form=form, encoded=encoded))
         else:
             return self.render_to_response(self.get_context_data(form=form))

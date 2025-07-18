@@ -2,18 +2,17 @@ from django import forms
 from UsersApp.models import UserAccounts, UserGroup
 from MainApp.models import Assets, Directions, StockMarkets, Way
 
+
 class AdminRegistrationForm(forms.ModelForm):
     password = forms.CharField(widget=forms.PasswordInput(attrs={"class": "wide-input"}), label="Пароль")
-    group = forms.ModelChoiceField(
-        queryset=UserGroup.objects.all(),
-        required=False,
-        widget=forms.Select(attrs={"class": "wide-input"}),
-        label="Группа",
-    )
 
     class Meta:
         model = UserAccounts
-        fields = ["username", "email", "password", "group"]
+        fields = [
+            "username",
+            "email",
+            "password",
+        ]
         widgets = {
             "username": forms.TextInput(attrs={"class": "wide-input"}),
             "email": forms.EmailInput(attrs={"class": "wide-input"}),
@@ -30,10 +29,6 @@ class AdminRegistrationForm(forms.ModelForm):
         user.set_password(self.cleaned_data["password"])
         if commit:
             user.save()
-        print(self.cleaned_data)
-        if self.cleaned_data.get("group"):
-            print([self.cleaned_data["group"]])
-            user.groups.set([self.cleaned_data["group"]])
         return user
 
 
@@ -46,10 +41,13 @@ class AgentUrlGenerationForm(forms.Form):
     type = forms.ChoiceField(
         label="Выберите тип",
         choices=TYPE_CHOICES,
-        widget=forms.RadioSelect, 
+        widget=forms.RadioSelect,
     )
     title = forms.CharField(max_length=255, label="Название")
-    fee = forms.FloatField(label="Комиссия", required=False,)
+    fee = forms.FloatField(
+        label="Комиссия",
+        required=False,
+    )
     stock_market = forms.ModelChoiceField(
         label="Биржа",
         queryset=StockMarkets.objects.all(),
@@ -74,5 +72,5 @@ class AgentUrlGenerationForm(forms.Form):
         empty_label="Выберите направление",
         required=False,
     )
-    min_amount = forms.FloatField(default=0.00, verbose_name="Минимальная сумма")
-    max_amount = forms.FloatField(default=0.00, verbose_name="Максимальная сумма")
+    min_amount = forms.FloatField(label="Минимальная сумма")
+    max_amount = forms.FloatField(label="Максимальная сумма")
