@@ -597,7 +597,6 @@ class BnPayIntegration(IntegrationService):
         """Prepare and send an appeal request to BNpay API."""
         url = f"{self.base_url}/api/v1/s2s/invoice/{appeal.order.ps_id}/appeal/"
         data = self._prepare_data(appeal)
-        print(data)
         headers = self.bnpay_creds._signature()
         return httpx.post(url, headers=headers, json=data)
 
