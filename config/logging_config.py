@@ -89,6 +89,11 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": False,
         },
+        "TraderApp": {
+            "handlers": ["file", "console"],
+            "level": "DEBUG",
+            "propagate": False,
+        },
         "FinanceApp": {
             "handlers": ["file", "console"],
             "level": "DEBUG",
