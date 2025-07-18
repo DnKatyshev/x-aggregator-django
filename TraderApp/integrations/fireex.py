@@ -10,6 +10,7 @@ from TraderApp.models import TraderBanks
 
 logger = logging.getLogger(__name__)
 
+
 class Fireex:
     PAYMENT_METHOD_MAPPING = {
         "card": "any-bank",

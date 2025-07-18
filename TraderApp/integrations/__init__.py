@@ -1,3 +1,4 @@
+from TraderApp.integrations.bnpay import BNPayDataMap
 from TraderApp.integrations.cryptopoly import CryptopolyDataMap
 from TraderApp.integrations.fireex import FireexDataMap
 from TraderApp.integrations.goldenpay import GoldenPayDataMap
@@ -14,6 +15,7 @@ ORDER_DATA = {
     "GoldenPay": GoldenPayDataMap,
     "PandaPay": PandaPayDataMap,
     "Fireex": FireexDataMap,
+    "BNPay": BNPayDataMap,
 }
 
 REQUEST_DATA = {
