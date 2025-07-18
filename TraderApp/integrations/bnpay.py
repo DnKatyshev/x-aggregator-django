@@ -12,6 +12,7 @@ from TraderApp.models import TraderBanks
 
 logger = logging.getLogger(__name__)
 
+
 class BNPay:
     def __init__(self, api_key=BNPAY_API_KEY, secret_key=BNPAY_SECRET):
         self.url = "https://bnpay.world"
@@ -23,7 +24,7 @@ class BNPay:
         uri = "/api/v1/s2s/invoices/set/"
         data = {
             "amount": int(order.incoming_amount),
-            "pair": f"{order.direction.symbol.right.code}-{order.direction.symbol.left.code}",   # "USDT-RUB",
+            "pair": f"{order.direction.symbol.right.code}-{order.direction.symbol.left.code}",  # "USDT-RUB",
             "redirect_url": "https://goatx.me",
             "shop": self.shop_id,
             "bank": 0,
@@ -31,7 +32,7 @@ class BNPay:
             "use_wire": True if way == "bank_account" else False,
             "operation_id": str(order.id),
             "client_id": str(order.merchant.id),
-            "client_type": 2
+            "client_type": 2,
         }
         headers = self._signature()
         return headers, data
@@ -39,7 +40,7 @@ class BNPay:
     def _signature(self) -> dict:
         nonce = int(timezone.now().timestamp() * 1000)
         message = self.api_key + str(nonce)
-        signature = hmac.new(self.secret_key.encode('utf-8'), message.encode('utf-8'), hashlib.sha256).hexdigest()
+        signature = hmac.new(self.secret_key.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
         headers = {
             "APIKEY": self.api_key,
             "NONCE": str(nonce),
@@ -133,7 +134,7 @@ class BNPayDataMap(DataMap):
         6: Orders.Status.CANCELED,
         7: "",
         8: "",
-        9: ""
+        9: "",
     }
     """
         “Created” - выплата создана. Промежуточный статус.
@@ -156,6 +157,7 @@ class BNPayDataMap(DataMap):
         REVERTED = 9 # выполнен откат сделки из PAID
 
     """
+
     def id(self) -> str:
         return self.raw.get("operation_id", "")
 
@@ -165,7 +167,7 @@ class BNPayDataMap(DataMap):
         elif self.raw.get("is_sbp"):
             return "sbp"
         elif self.raw.get("is_wire"):
-            return ""   # "bank_account"
+            return ""  # "bank_account"
         elif self.raw.get("is_tpay"):
             return ""
         elif self.raw.get("is_spay"):
@@ -209,6 +211,6 @@ class BNPayDataMap(DataMap):
 
     def validate_signature(self) -> bool:
         message = BNPAY_API_KEY + self.timestamp()
-        build_sign = hmac.new(BNPAY_SECRET.encode('utf-8'), message.encode('utf-8'), hashlib.sha256).hexdigest()
+        build_sign = hmac.new(BNPAY_SECRET.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
         logger.info(f'build_sign: "{message}" - {build_sign}, signature: {self.signature()}')
         return build_sign == self.signature()
