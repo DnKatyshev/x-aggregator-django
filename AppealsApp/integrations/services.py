@@ -11,8 +11,10 @@ from AppealsApp.models import Appeal, File
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
+from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
+from TraderApp.integrations.payup import PayUp
 from django.conf import settings
 import hashlib
 
@@ -124,7 +126,7 @@ class XPaymentsIntegration(IntegrationService):
         return httpx.put(url, headers=headers)
 
 
-class CryptopolyIntegrations(IntegrationService):
+class CryptopolyIntegration(IntegrationService):
     """Handles integrations with Cryptopoly payment service."""
 
     def __init__(self, merchant):
@@ -197,7 +199,7 @@ class CryptopolyIntegrations(IntegrationService):
         return
 
 
-class SweetsIntegrations(IntegrationService):
+class SweetsIntegration(IntegrationService):
     """Handles integrations with Sweets payment service."""
 
     def __init__(self, merchant):
@@ -246,7 +248,7 @@ class SweetsIntegrations(IntegrationService):
         return
 
 
-class GoldenPayIntegrations(IntegrationService):
+class GoldenPayIntegration(IntegrationService):
     """Handles integrations with Goldenpay payment service."""
 
     def __init__(self, merchant):
@@ -297,7 +299,7 @@ class GoldenPayIntegrations(IntegrationService):
         return
 
 
-class PandaPayIntegrations(IntegrationService):
+class PandaPayIntegration(IntegrationService):
     """Handles integrations with Pandapay payment service."""
 
     def __init__(self, merchant):
@@ -408,8 +410,165 @@ class PandaPayIntegrations(IntegrationService):
         return
 
 
+class FireexIntegration(IntegrationService):
+    """Fireex integration service."""
+
+    def __init__(self, merchant):
+        super().__init__(merchant)
+        self.fireex_creds = Fireex()
+
+    def get_order_id(self, order) -> str | None:
+        start = timezone.now()
+        signature = self.fireex_creds._signature(f"{self.fireex_creds.login}:{int(order.incoming_amount)}:{order.invid}:{self.fireex_creds.api_key}")
+        check_request = self._fireex_checkstatus_request(self.fireex_creds.id_xp, order.invid, signature)
+        if check_request.status_code == 200:
+            return check_request.json()["id"]
+        else:
+            self.logger.warning(f"Error fetching order_id from Fireex: {check_request.json()}", extra={"start_time": start})
+            return None
+
+    def create_appeal(self, appeal: Appeal, order) -> bool:
+        start = timezone.now()
+        order_id = self.get_order_id(order)
+        if not order_id:
+            print("no order id")
+            return False
+
+        self.upload_images(appeal, order_id, start)
+        data = self.fireex_creds.create_appeal(appeal, order_id)
+        signature = self.fireex_creds._signature(f"{self.fireex_creds.login}:{order.invid}:{self.fireex_creds.api_key}")
+        appeal_request = self._fireex_create_appeal_request(data, signature)
+
+        if appeal_request.status_code == 200:
+            appeal.service_id = appeal_request.json()["id"]
+            appeal.save()
+            self.logger.info("Successfully created appeal in Fireex", extra={"start_time": start})
+            return True
+        elif appeal_request.status_code == 406:
+            self.logger.warning(f"Appeal already exists in Fireex: {appeal_request.json()}", extra={"start_time": start})
+        else:
+            self.logger.warning(f"Error creating appeal in Fireex: {appeal_request.json()}", extra={"start_time": start})
+        return False
+
+    def cancel_appeal(self, appeal: Appeal) -> bool:
+        start = timezone.now()
+        signature = self.fireex_creds._signature(f"{self.fireex_creds.login}:{appeal.order.invid}:{self.fireex_creds.api_key}")
+        cancel_request = self._fireex_cancel_appeal_request(appeal.service_id, signature)
+
+        if cancel_request.status_code == 200:
+            self.logger.info("Successfully cancelled appeal in Fireex", extra={"start_time": start})
+            return True
+        else:
+            self.logger.warning(f"Error cancelling appeal in Fireex: {cancel_request.json()}", extra={"start_time": start})
+            return False
+
+    def upload_images(self, appeal: Appeal, order_id: str, start: timezone.datetime) -> None:
+        appeal_files = File.objects.filter(order=appeal.order)
+        for appeal_file in appeal_files:
+            image_path = appeal_file.file.path
+            if not image_path:
+                continue
+
+            with open(image_path, "rb") as f:
+                files = {"file": f}
+                upload_request = httpx.post(f"https://api.fireex.online/api/upload-client-receipt/{order_id}", files=files)
+                if upload_request.status_code == 201:
+                    appeal_file.upload_url = f"https://api.fireex.online{upload_request.json()['receipt']['path']}"
+                    appeal_file.save()
+                else:
+                    self.logger.warning(f"Error uploading image to Fireex: {upload_request.json()}", extra={"start_time": start})
+
+    def _fireex_checkstatus_request(self, merchant_id: str, invid: str, signature: str) -> httpx.Response:
+        url = "https://api.fireex.online/api/orders/check-status"
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        payload = {"merchant": merchant_id, "invid": invid, "signature": str(signature).strip()}
+        return httpx.post(url, headers=headers, json=payload)
+
+    def _fireex_create_appeal_request(self, payload: dict, signature: str) -> httpx.Response:
+        url = "https://api.fireex.online/api/appeals"
+        headers = {"Content-Type": "application/json", "Accept": "application/json", "X-Signature": signature}
+        return httpx.post(url, headers=headers, json=payload)
+
+    def _fireex_cancel_appeal_request(self, appeal_id: str, signature: str) -> httpx.Response:
+        url = f"https://api.fireex.online/api/appeals/{appeal_id}/cancel"
+        headers = {"Content-Type": "application/json", "Accept": "application/json", "X-Signature": signature}
+        return httpx.put(url, headers=headers)
+
+
+class PayUpIntegration(IntegrationService):
+    """Handles integrations with PayUp payment service."""
+
+    def __init__(self, merchant):
+        super().__init__(merchant)
+        self.payup_creds = PayUp()
+        self.base_url = "https://api.payup.ws"
+
+    def create_appeal(self, appeal: Appeal, order) -> bool:
+        """Create an appeal for a disputed order."""
+        start = timezone.now()
+        create_appeal_request = self._create_appeal_request(appeal)
+        if create_appeal_request.status_code == 202:
+            self.logger.info("Payup appeal successfully created", extra={"start_time": start})
+            appeal.service_id = create_appeal_request.json()["id"]
+            appeal.save()
+            return True
+        else:
+            self.logger.warning(
+                f"Something went wrong while creating appeal: {create_appeal_request.status_code} - {create_appeal_request.content}",
+                extra={"start_time": start},
+            )
+            return False
+
+    def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
+        url = f"{self.base_url}/payin/{appeal.order.ps_id}/disput"
+        headers, _ = self.payup_creds._gen_header_and_payload({}, "multipart/form-data")
+        headers.pop("Content-Type", None)
+        return httpx.post(url, headers=headers, data=self._get_data(appeal), files=self._get_files(appeal))
+
+    def _get_data(self, appeal: Appeal):
+        data = {
+            "amount": int(appeal.sum),
+        }
+        if appeal.reason == Appeal.Reason.CHANGED_AMOUNT:
+            data["message"] = "неверная сумма"
+        elif appeal.reason == Appeal.Reason.REPEAT_PAYMENT:
+            data["message"] = "повторный платеж на старые реквизиты"
+        return data
+
+    def _get_files(self, appeal: Appeal):
+        appeal_files = File.objects.filter(order=appeal.order).order_by("-created_datetime")[:5]
+        files = []
+        self.logger.info(f"appeal files: {appeal_files}")
+
+        for appeal_file in appeal_files:
+            if not appeal_file.file:
+                continue
+            try:
+                path = appeal_file.file.path
+                mime_type, _ = mimetypes.guess_type(path)
+                files.append(("files", (appeal_file.file.name, open(path, "rb"), mime_type)))
+            except Exception as e:
+                self.logger.warning(f"Skipping file {appeal_file.file.name}: {e}")
+                continue
+
+        return files
+
+    def _get_order_id(self, appeal: Appeal):
+        periodic_task = PeriodicTask.objects.filter(name=f"check_order_status_{appeal.order.id}").first()
+        if periodic_task is None:
+            return
+        args = json.loads(periodic_task.args)
+        url = args[1]
+        return url.rsplit("/", 1)[-1]
+
+    def cancel_appeal(self, appeal: Appeal):
+        return
+
+
 XPaymentsIntegration.register("x-payments")
-CryptopolyIntegrations.register("cryptopoly")
-SweetsIntegrations.register("sweetsfintech")
-GoldenPayIntegrations.register("way2pay")
-PandaPayIntegrations.register("pandapay")
+CryptopolyIntegration.register("cryptopoly")
+SweetsIntegration.register("sweetsfintech")
+GoldenPayIntegration.register("way2pay")
+PandaPayIntegration.register("pandapay")
+FireexIntegration.register("fireex")
+PayUpIntegration.register("payup")

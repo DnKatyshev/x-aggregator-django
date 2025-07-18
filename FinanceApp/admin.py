@@ -1,6 +1,10 @@
 import base64
 import csv
+from datetime import datetime
 import io
+import logging
+from django.contrib import messages
+logger = logging.getLogger(__name__)
 
 import qrcode
 from django.contrib import admin
@@ -16,13 +20,13 @@ from django.utils.timezone import localtime
 from AppealsApp.models import Appeal
 from custom_admin.sites import custom_admin_site
 from FinanceApp.models import BalanceOperation, Deposit, Orders, Withdraw, WithdrawOwner
-from FinanceApp.utils import order_deadlines
+from FinanceApp.utils.order_payment_utils import order_deadlines
 from MerchantApp.models import Merchant, MerchantContracts
 from TraderApp.models import Trader, TraderContractRange, TraderContract
 from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
-
+from .utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
 
 class AppealInline(admin.TabularInline):
     model = Appeal
@@ -68,7 +72,6 @@ class BalanceOperationInline(admin.TabularInline):
                 ]
             )
         return qs
-
 
 @admin.register(Orders, site=custom_admin_site)
 class OrdersAdmin(admin.ModelAdmin):
@@ -373,6 +376,22 @@ class OrdersAdmin(admin.ModelAdmin):
 
     inlines = [AppealInline, BalanceOperationInline]
 
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                "export-csv/",
+                self.admin_site.admin_view(self.export_csv),
+                name="orders_export_csv",
+            ),
+            path(
+                "clear-dashboard-cache/",
+                self.admin_site.admin_view(self.clear_dashboard_cache),
+                name="orders_clear_dashboard_cache",
+            ),
+        ]
+        return custom_urls + urls
+
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         if request.user.groups.filter(name__in=[UserGroup.Groups.ADMIN, UserGroup.Groups.SUPPORT]).exists():
@@ -526,45 +545,72 @@ class OrdersAdmin(admin.ModelAdmin):
             return "—"
         return round(rate, 4)
 
-    def get_urls(self):
-        urls = super().get_urls()
-        custom_urls = [
-            path(
-                "export-csv/",
-                self.admin_site.admin_view(self.export_csv),
-                name="orders_export_csv",
-            ),
-        ]
-        return custom_urls + urls
-
     def export_csv(self, request):
         """
         Генерируем CSV по тем же фильтрам/поиску, что и ChangeList.
+        Используем стандартную фильтрацию Django admin.
         """
-        cl = self.get_changelist_instance(request)
-        qs = cl.get_queryset(request)
-        now = timezone.localtime().strftime("%Y%m%d_%H%M%S")
-        filename = f"orders_{now}.csv"
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        writer = csv.writer(response)
-        fields = self.get_export_fields(request)
-        writer.writerow([self._get_export_header(n) for n in fields])
+        try:
+            # Получаем отфильтрованные данные через changelist
+            cl = self.get_changelist_instance(request)
+            qs = cl.get_queryset(request)
+            
+            # Проверяем количество записей
+            if qs.count() > 10000:
+                messages.warning(
+                    request, 
+                    "Слишком много записей для экспорта. Используйте фильтры для уменьшения выборки."
+                )
+                return self.changelist_view(request)
+            
+            # Создаем CSV ответ
+            now = timezone.localtime().strftime("%Y%m%d_%H%M%S")
+            filename = f"orders_{now}.csv"
+            response = HttpResponse(content_type="text/csv")
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            response.write('\ufeff'.encode('utf8'))  # BOM для Excel
+            
+            # Записываем данные
+            writer = csv.writer(response)
+            fields = self.get_export_fields(request)
+            writer.writerow([self._get_export_header(n) for n in fields])
 
-        def sanitize(val):
-            s = str(val)
-            return ("'" + s) if s and s[0] in ("=", "+", "-", "@") else s
+            def sanitize(val):
+                if val is None:
+                    return ""
+                s = str(val)
+                return ("'" + s) if s and s[0] in ("=", "+", "-", "@") else s
 
-        for obj in qs.iterator():
-            writer.writerow([sanitize(self._get_export_value(obj, n)) for n in fields])
-        return response
+            for obj in qs.iterator():
+                try:
+                    writer.writerow([sanitize(self._get_export_value(obj, n)) for n in fields])
+                except Exception as e:
+                    logger.error(f"Ошибка экспорта заявки {obj.id}: {e}")
+                    continue
+                    
+            logger.info(f"Экспортировано {qs.count()} заявок пользователем {request.user.username}")
+            return response
+            
+        except Exception as e:
+            logger.error(f"Ошибка CSV экспорта: {e}", exc_info=True)
+            messages.error(request, f"Ошибка при экспорте данных: {str(e)}")
+            return self.changelist_view(request)
 
     def changelist_view(self, request, extra_context=None):
+        """
+        Переопределяем changelist_view для добавления дашборда
+        """
         if extra_context is None:
             extra_context = {}
+        
+        # Настраиваем export URL
         export_url = reverse("admin:orders_export_csv", current_app=self.admin_site.name)
         query = request.GET.urlencode()
         extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
+        
+        # Добавляем дашборд контекст
+        extra_context = setup_dashboard_context(request, self, extra_context)
+        
         return super().changelist_view(request, extra_context=extra_context)
 
     def _get_export_value(self, obj, name):
@@ -593,6 +639,12 @@ class OrdersAdmin(admin.ModelAdmin):
         else:
             field = self.model._meta.get_field(name)
         return field.verbose_name
+    
+    def clear_dashboard_cache(self, request):
+        """Очистка кэша дашборда"""
+        clear_dashboard_cache()
+        messages.success(request, "Кэш дашборда очищен")
+        return self.changelist_view(request)
 
 
 @admin.register(Deposit, site=custom_admin_site)

@@ -9,4 +9,8 @@ def get_service_name(callback_url):
         return "way2pay"
     if "pandapay24" in callback_url:
         return "pandapay"
+    if "fireex" in callback_url:
+        return "fireex"
+    if "payup" in callback_url:
+        return "payup"
     return ""

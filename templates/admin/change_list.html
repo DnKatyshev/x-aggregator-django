@@ -2,16 +2,124 @@
 {% load i18n static %}
 
 {% block extrastyle %}
-    {{ block.super }}
+{{ block.super }}
+<link rel="stylesheet" type="text/css" href="{% static 'admin/dashboard.css' %}">
+<style>
+/* Enhanced metric cards */
+.metric-card {
+    position: relative;
+    transition: transform 0.2s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+}
+
+.metric-card::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.9);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 1000;
+    margin-bottom: 5px;
+}
+
+.metric-card:hover::after {
+    opacity: 1;
+}
+
+.dashboard-empty {
+    text-align: center;
+    padding: 40px;
+    color: white;
+    font-style: italic;
+    font-size: 16px;
+}
+
+.dashboard-error {
+    background: rgba(231, 76, 60, 0.8);
+    color: white;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 15px 0;
+    border: 1px solid rgba(255,255,255,0.3);
+}
+
+.dashboard-error p {
+    margin: 0;
+    font-weight: 600;
+}
+</style>
+{% endblock %}
+
+{% block content_title %}
+{{ content_title }}
+
+<!-- Dashboard for admins -->
+{% if show_dashboard and dashboard_data %}
+<div class="dashboard-container">
+    <!-- Metrics -->
+    <div class="dashboard-metrics">
+        <div class="metric-card" 
+             data-tooltip="Общая сумма входящих платежей от клиентов по завершенным заявкам">
+            <div class="metric-icon">💰</div>
+            <div class="metric-content">
+                <div class="metric-label">Оборот (вход)</div>
+                <div class="metric-value">{{ dashboard_data.turnover_in|default_if_none:"0" }}</div>
+            </div>
+        </div>
+
+        <div class="metric-card" 
+             data-tooltip="Процент завершенных заявок от общего количества ({{ dashboard_data.completed_orders }}/{{ dashboard_data.total_orders }})">
+            <div class="metric-icon">📈</div>
+            <div class="metric-content">
+                <div class="metric-label">Конверсия</div>
+                <div class="metric-value">{{ dashboard_data.conversion|default_if_none:"0" }}%</div>
+            </div>
+        </div>
+
+        <div class="metric-card" 
+             data-tooltip="Общая прибыль от комиссий по завершенным заявкам ({{ dashboard_data.completed_orders }} заявок)">
+            <div class="metric-icon">💸</div>
+            <div class="metric-content">
+                <div class="metric-label">Профит</div>
+                <div class="metric-value">{{ dashboard_data.total_commission|default_if_none:"0" }}</div>
+            </div>
+        </div>
+    </div>
+
+    {% if dashboard_data.is_empty %}
+    <div class="dashboard-empty">
+        <p>📭 Нет данных для отображения по текущим фильтрам</p>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if dashboard_error %}
+<div class="dashboard-error">
+    <p>⚠️ {{ dashboard_error }}</p>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block object-tools-items %}
-    {% if opts.model_name == "orders" %}
-        <li>
-            <a href="{{ export_url }}" class="button">
-                {% trans "Скачать CSV" %}
-            </a>
-        </li>
-    {% endif %}
-    {{ block.super }}
+{% if opts.model_name == "orders" %}
+<li>
+    <a href="{{ export_url }}" class="button" title="Скачать данные в формате CSV с применением текущих фильтров">
+        📥 {% trans "Скачать CSV" %}
+    </a>
+</li>
+{% endif %}
+{{ block.super }}
 {% endblock %}

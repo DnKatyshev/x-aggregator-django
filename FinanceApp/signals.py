@@ -7,7 +7,7 @@ from FinanceApp.models import Owner
 
 from .models import BalanceOperation, Deposit, Orders
 from .tasks import check_deposit_payment_for_deposit, send_order_task
-from .utils import round4
+from .utils.order_payment_utils import round4
 
 
 logger = logging.getLogger(__name__)
