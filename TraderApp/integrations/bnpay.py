@@ -203,12 +203,11 @@ class BNPayDataMap(DataMap):
 
     def signature(self) -> str:
         headers = self.raw.get("headers", {})
-        return headers.get("SIGNATURE", "")
+        return headers.get("SIGNATURE", "").lower()
 
     def timestamp(self) -> str:
         headers = self.raw.get("headers", {})
         return headers.get("NONCE", "")
-
     def validate_signature(self) -> bool:
         message = BNPAY_API_KEY + self.timestamp()
         build_sign = hmac.new(BNPAY_SECRET.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
