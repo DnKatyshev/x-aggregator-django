@@ -15,6 +15,7 @@ from rest_framework import serializers
 from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
+from TraderApp.integrations.bnpay import BNPay
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
@@ -346,6 +347,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return PandaPay().create_order(order, way)
         case "Fireex":
             return {}, Fireex().create_order(order, way)
+        case "BNPay":
+            return BNPay().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 

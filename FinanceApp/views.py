@@ -523,6 +523,7 @@ class Webhook(APIView):
         if not order_handler:
             return Response({"error": "Не известная платежка"}, status=status.HTTP_404_NOT_FOUND)
         request_data = request.data
+        request_data["headers"] = request.headers
         if request.headers.get("X-Signature"):
             request_data["signature"] = request.headers.get("X-Signature")
         order_data = order_handler(request_data, new=False)
