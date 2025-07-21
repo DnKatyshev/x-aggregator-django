@@ -21,7 +21,6 @@ def clean_and_decode_agent_code(agent_code: str) -> dict:
         decoded_str = decoded_bytes.decode("utf-8")
         return json.loads(decoded_str)
     except Exception as e:
-        print("Decoding error:", e)
         return {}
 
 
@@ -48,7 +47,6 @@ def create_merchant_with_agent_data(user_account, agent_data, agent):
     if not all(key in agent_data and agent_data[key] for key in REQUIRED_MERCHANT_CONTRACT_FIELDS):
         return merchant, None
 
-    print(get_deserialized_merchant_agent_data(agent_data))
     merchant_contract = MerchantContracts.objects.create(
         merchant=merchant, agent_contract=agent.get_default_contract, **get_deserialized_merchant_agent_data(agent_data)
     )
