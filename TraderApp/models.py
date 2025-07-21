@@ -117,8 +117,7 @@ class TraderContract(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.agent_contract and self.trader.agent:
-            agent_contract = self.trader.agent.contracts.last()
-            if agent_contract:
+            if agent_contract := self.trader.agent.get_default_contract:
                 self.agent_contract = agent_contract
         return super().save(*args, **kwargs)
 

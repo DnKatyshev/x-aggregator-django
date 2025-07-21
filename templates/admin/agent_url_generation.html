@@ -4,7 +4,11 @@
   <h1>Получение агентской ссылки</h1>
   <form method="post">{% csrf_token %}
     {{ form.as_p }}
-    <button type="submit" class="default">Encode</button>
+    
+    <div class="submit-row">
+      <button type="submit" class="button" style="padding: 10px;">Получить ссылку</button>
+    </div>
+
   </form>
 
   {% if encoded %}

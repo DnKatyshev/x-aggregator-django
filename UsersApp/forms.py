@@ -42,8 +42,13 @@ class AgentUrlGenerationForm(forms.Form):
         label="Выберите тип",
         choices=TYPE_CHOICES,
         widget=forms.RadioSelect,
+        required=True,
     )
-    title = forms.CharField(max_length=255, label="Название")
+    title = forms.CharField(
+        max_length=255,
+        label="Название",
+        required=True,
+    )
     fee = forms.FloatField(
         label="Комиссия",
         required=False,
@@ -72,5 +77,11 @@ class AgentUrlGenerationForm(forms.Form):
         empty_label="Выберите направление",
         required=False,
     )
-    min_amount = forms.FloatField(label="Минимальная сумма")
-    max_amount = forms.FloatField(label="Максимальная сумма")
+    min_amount = forms.FloatField(
+        label="Минимальная сумма",
+        required=False,
+    )
+    max_amount = forms.FloatField(
+        label="Максимальная сумма",
+        required=False,
+    )

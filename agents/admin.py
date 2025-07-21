@@ -90,6 +90,7 @@ class AgentContractAdmin(admin.ModelAdmin):
                     "title",
                     "agent",
                     "fee",
+                    "is_default",
                 )
             },
         ),

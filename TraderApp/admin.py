@@ -1,4 +1,7 @@
+from typing import Any
 from django.contrib import admin
+from django.db.models.query import QuerySet
+from django.http import HttpRequest
 from django.utils import timezone
 
 from custom_admin.sites import custom_admin_site
@@ -24,7 +27,7 @@ class TraderAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "created_at", "updated_at")
 
     fieldsets = (
-        ("Основная информация", {"fields": ("title", "user_account", "is_active")}),
+        ("Основная информация", {"fields": ("title", "user_account", "is_active", "agent")}),
         (
             "Баланс платежки",
             {
@@ -47,6 +50,10 @@ class TraderAdmin(admin.ModelAdmin):
             except UserAccounts.DoesNotExist:
                 return qs.none()
             return qs.filter(user_account=ua)
+        if request.user.groups.filter(name=UserGroup.Groups.REFERRAL).exists():
+            agent = request.user.agent.last()
+            return qs.filter(agent=agent) if agent else qs.none()
+
         return qs
 
     def formatted_balance(self, obj):
@@ -79,6 +86,13 @@ class TraderContractAdmin(admin.ModelAdmin):
         "direction__receive__name",
     ]
     inlines = [TraderContractRangeInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name=UserGroup.Groups.REFERRAL).exists():
+            agent = request.user.agent.last()
+            return qs.filter(agent_contract__agent=agent) if agent else qs.none()
+        return qs
 
 
 @admin.register(TraderDetails, site=custom_admin_site)

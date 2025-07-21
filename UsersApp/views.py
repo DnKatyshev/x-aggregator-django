@@ -12,7 +12,7 @@ import json
 from agents.models import Agent
 from django.utils import timezone
 import hashlib
-from .utils import clean_and_decode_agent_code, create_merchant_with_agent_data
+from .utils import clean_and_decode_agent_code, create_merchant_with_agent_data, create_trader_with_agent_data
 from MerchantApp.models import Merchant
 
 
@@ -96,9 +96,9 @@ class AdminRegistrationView(TemplateView):
         if form.is_valid():
             user = form.save()
             if agent_data.get("type") == "merchant":
-                create_merchant_with_agent_data(agent_data, agent)
+                create_merchant_with_agent_data(user, agent_data, agent)
             elif agent_data.get("type") == "trader":
-                pass
+                create_trader_with_agent_data(user, agent_data, agent)
 
             messages.success(request, "Пользователь успешно зарегистрирован.")
             return redirect("custom_admin:login")
@@ -123,10 +123,10 @@ class AgentUrlGenerationsView(TemplateView):
         if form.is_valid():
             data = form.cleaned_data
             data["agent"] = str(agent.id)
-            data["stock_market"] = data["stock_market"].id
-            data["asset"] = data["asset"].id
-            data["ways"] = [way.id for way in data["ways"]]
-            data["direction"] = data["direction"].id
+            data["stock_market"] = data["stock_market"].id if data["stock_market"] else None
+            data["asset"] = data["asset"].id if data["asset"] else None
+            data["ways"] = [way.id for way in data["ways"]] if data["ways"] else None
+            data["direction"] = data["direction"].id if data["direction"] else None
             data["timestamp"] = str(int(timezone.now().timestamp()))
             data["signature"] = hashlib.sha256(
                 f"{agent.id}:{request.user.api_key}:{str(int(timezone.now().timestamp()))}".encode("utf-8")

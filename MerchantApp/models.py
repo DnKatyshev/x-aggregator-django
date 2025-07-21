@@ -78,8 +78,7 @@ class MerchantContracts(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.agent_contract and self.merchant.agent:
-            agent_contract = self.merchant.agent.contracts.last()
-            if agent_contract:
+            if agent_contract := self.merchant.agent.get_default_contract:
                 self.agent_contract = agent_contract
         return super().save(*args, **kwargs)
 
