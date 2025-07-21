@@ -27,3 +27,14 @@ def base64_to_inmemory_file(base64_str, filename):
         charset=None,
     )
     return uploaded_file
+
+
+def encode_file_to_data_uri(file):
+    if not file:
+        return None
+
+    file = file.file
+    file.seek(0)
+    file_data = file.read()
+    encoded_data = base64.b64encode(file_data).decode("utf-8")
+    return f"data:{file.mimetype};base64,{encoded_data}"
