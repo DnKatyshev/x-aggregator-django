@@ -556,7 +556,7 @@ class OrdersAdmin(admin.ModelAdmin):
     def export_csv(self, request):
         """
         Генерируем CSV по тем же фильтрам/поиску, что и ChangeList.
-        Исключаем пользовательские параметры при обработке через admin.
+        Используем стандартную фильтрацию Django admin.
         """
         from django.http import QueryDict
         import csv
@@ -607,6 +607,10 @@ class OrdersAdmin(admin.ModelAdmin):
                 except ValueError:
                     logger.warning(f"Неверный формат date_to: {date_to}")
 
+        try:
+            # Получаем отфильтрованные данные через changelist
+            cl = self.get_changelist_instance(request)
+            qs = cl.get_queryset(request)
             # Проверяем количество записей
             if qs.count() > 10000:
                 messages.warning(request, "Слишком много записей для экспорта. Используйте фильтры для уменьшения выборки.")
@@ -706,7 +710,12 @@ class OrdersAdmin(admin.ModelAdmin):
                 request.GET = original_get
 
         # Стандартная обработка без параметров даты
+        # Настраиваем export URL
+        export_url = reverse("admin:orders_export_csv", current_app=self.admin_site.name)
+        query = request.GET.urlencode()
+        extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
         extra_context = setup_dashboard_context(request, self, extra_context)
+        
         return super().changelist_view(request, extra_context=extra_context)
 
     def _get_export_value(self, obj, name):

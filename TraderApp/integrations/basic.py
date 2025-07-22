@@ -47,6 +47,9 @@ class DataMap:
         return ""
 
     def is_valid(self) -> bool:
+        """
+        Проверка, что поступили реквизиты
+        """
         return self.requisite_fio() and (self.requisite_card() or self.requisite_bank_account() or self.requisite_phone())
 
     def clean(self) -> dict:

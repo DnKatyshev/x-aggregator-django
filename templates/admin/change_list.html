@@ -5,83 +5,6 @@
 {{ block.super }}
 <link rel="stylesheet" type="text/css" href="{% static 'admin/dashboard.css' %}">
 <style>
-/* Transparent date filter styles - no white background */
-.date-filter-form {
-    background: transparent;
-    padding: 15px;
-    margin: 15px 0;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.3);
-}
-
-.date-filter-form form {
-    display: flex;
-    gap: 15px;
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.date-filter-form label {
-    font-weight: 600;
-    color: white;
-    font-size: 16px;
-}
-
-.date-filter-form input[type="date"] {
-    padding: 8px 12px;
-    border: 1px solid rgba(255,255,255,0.4);
-    border-radius: 4px;
-    font-size: 14px;
-    background: rgba(255,255,255,0.1);
-    color: white;
-}
-
-.date-filter-form input[type="date"]:focus {
-    outline: none;
-    border-color: rgba(255,255,255,0.6);
-    background: rgba(255,255,255,0.2);
-}
-
-.date-filter-form input[type="date"]::-webkit-calendar-picker-indicator {
-    filter: invert(1);
-    cursor: pointer;
-}
-
-.date-filter-form button {
-    padding: 8px 16px;
-    background: rgba(255,255,255,0.2);
-    color: white;
-    border: 1px solid rgba(255,255,255,0.4);
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 600;
-    transition: all 0.2s;
-}
-
-.date-filter-form button:hover {
-    background: rgba(255,255,255,0.3);
-    border-color: rgba(255,255,255,0.6);
-}
-
-.date-filter-form .reset-btn {
-    padding: 8px 16px;
-    background: rgba(255,255,255,0.1);
-    color: white;
-    text-decoration: none;
-    display: inline-block;
-    border: 1px solid rgba(255,255,255,0.4);
-    border-radius: 4px;
-    font-size: 14px;
-    font-weight: 600;
-    transition: all 0.2s;
-}
-
-.date-filter-form .reset-btn:hover {
-    background: rgba(255,255,255,0.2);
-    border-color: rgba(255,255,255,0.6);
-}
-
 /* Enhanced metric cards */
 .metric-card {
     position: relative;
@@ -115,30 +38,6 @@
     opacity: 1;
 }
 
-.dashboard-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-}
-
-.dashboard-header h3 {
-    margin: 0;
-    color: white !important;
-    font-size: 26px;
-    font-weight: 700;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-}
-
-.total-orders {
-    font-weight: 600;
-    color: white;
-    background: rgba(255,255,255,0.2);
-    padding: 8px 16px;
-    border-radius: 20px;
-    border: 1px solid rgba(255,255,255,0.3);
-}
-
 .dashboard-empty {
     text-align: center;
     padding: 40px;
@@ -169,33 +68,6 @@
 <!-- Dashboard for admins -->
 {% if show_dashboard and dashboard_data %}
 <div class="dashboard-container">
-    <div class="dashboard-header">
-        <h3>📊 Аналитика по текущим фильтрам</h3>
-        <span class="total-orders">Всего заявок: {{ dashboard_data.total_orders }}</span>
-    </div>
-
-    <!-- Transparent date filter form -->
-    <div class="date-filter-form">
-        <form method="get">
-            <!-- Preserve all existing filters -->
-            {% for key, value in request.GET.items %}
-                {% if key != 'date_from' and key != 'date_to' %}
-                    <input type="hidden" name="{{ key }}" value="{{ value }}">
-                {% endif %}
-            {% endfor %}
-            
-            <label for="date_from">📅 От:</label>
-            <input type="date" name="date_from" id="date_from" value="{{ date_from }}">
-            
-            <label for="date_to">📅 До:</label>
-            <input type="date" name="date_to" id="date_to" value="{{ date_to }}">
-            
-            <button type="submit">Применить фильтр</button>
-            
-            <a href="?" class="reset-btn">Сбросить все</a>
-        </form>
-    </div>
-
     <!-- Metrics -->
     <div class="dashboard-metrics">
         <div class="metric-card" 

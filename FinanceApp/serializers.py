@@ -15,6 +15,7 @@ from rest_framework import serializers
 from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
+from TraderApp.integrations.bnpay import BNPay
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
@@ -55,7 +56,7 @@ class OrdersSerializer(serializers.Serializer):
         invid = validated_data.get("invid")
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
-        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant)
+        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant, merchant__is_active=True)
         match merchant_contracts.count():
             case 0:
                 txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
@@ -346,6 +347,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return PandaPay().create_order(order, way)
         case "Fireex":
             return {}, Fireex().create_order(order, way)
+        case "BNPay":
+            return BNPay().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
@@ -369,7 +372,7 @@ class BasicOrdersSerializer(serializers.Serializer):
         way_str = validated_data.get("way")
 
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
-        merchant_contracts = MerchantContracts.objects.filter(id=contract_id)
+        merchant_contracts = MerchantContracts.objects.filter(id=contract_id, merchant__is_active=True)
         match merchant_contracts.count():
             case 0:
                 txn_logger.info(f"Create order failed: Контракт мерчанта {contract_id} не найден", extra={"start_time": start})

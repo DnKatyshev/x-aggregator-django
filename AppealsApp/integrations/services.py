@@ -14,6 +14,9 @@ from TraderApp.integrations.xpayments import XPayments
 from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
+from TraderApp.integrations.bnpay import BNPay
+from TraderApp.integrations.payup import PayUp
+from AppealsApp.utils import encode_file_to_data_uri
 from django.conf import settings
 import hashlib
 
@@ -125,7 +128,7 @@ class XPaymentsIntegration(IntegrationService):
         return httpx.put(url, headers=headers)
 
 
-class CryptopolyIntegrations(IntegrationService):
+class CryptopolyIntegration(IntegrationService):
     """Handles integrations with Cryptopoly payment service."""
 
     def __init__(self, merchant):
@@ -198,7 +201,7 @@ class CryptopolyIntegrations(IntegrationService):
         return
 
 
-class SweetsIntegrations(IntegrationService):
+class SweetsIntegration(IntegrationService):
     """Handles integrations with Sweets payment service."""
 
     def __init__(self, merchant):
@@ -247,7 +250,7 @@ class SweetsIntegrations(IntegrationService):
         return
 
 
-class GoldenPayIntegrations(IntegrationService):
+class GoldenPayIntegration(IntegrationService):
     """Handles integrations with Goldenpay payment service."""
 
     def __init__(self, merchant):
@@ -298,7 +301,7 @@ class GoldenPayIntegrations(IntegrationService):
         return
 
 
-class PandaPayIntegrations(IntegrationService):
+class PandaPayIntegration(IntegrationService):
     """Handles integrations with Pandapay payment service."""
 
     def __init__(self, merchant):
@@ -494,9 +497,144 @@ class FireexIntegration(IntegrationService):
         return httpx.put(url, headers=headers)
 
 
+class PayUpIntegration(IntegrationService):
+    """Handles integrations with PayUp payment service."""
+
+    def __init__(self, merchant):
+        super().__init__(merchant)
+        self.payup_creds = PayUp()
+        self.base_url = "https://api.payup.ws"
+
+    def create_appeal(self, appeal: Appeal, order) -> bool:
+        """Create an appeal for a disputed order."""
+        start = timezone.now()
+        create_appeal_request = self._create_appeal_request(appeal)
+        if create_appeal_request.status_code == 202:
+            self.logger.info("Payup appeal successfully created", extra={"start_time": start})
+            appeal.service_id = create_appeal_request.json()["id"]
+            appeal.save()
+            return True
+        else:
+            self.logger.warning(
+                f"Something went wrong while creating appeal: {create_appeal_request.status_code} - {create_appeal_request.content}",
+                extra={"start_time": start},
+            )
+            return False
+
+    def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
+        url = f"{self.base_url}/payin/{appeal.order.ps_id}/disput"
+        headers, _ = self.payup_creds._gen_header_and_payload({}, "multipart/form-data")
+        headers.pop("Content-Type", None)
+        return httpx.post(url, headers=headers, data=self._get_data(appeal), files=self._get_files(appeal))
+
+    def _get_data(self, appeal: Appeal):
+        data = {
+            "amount": int(appeal.sum),
+        }
+        if appeal.reason == Appeal.Reason.CHANGED_AMOUNT:
+            data["message"] = "неверная сумма"
+        elif appeal.reason == Appeal.Reason.REPEAT_PAYMENT:
+            data["message"] = "повторный платеж на старые реквизиты"
+        return data
+
+    def _get_files(self, appeal: Appeal):
+        appeal_files = File.objects.filter(order=appeal.order).order_by("-created_datetime")[:5]
+        files = []
+        self.logger.info(f"appeal files: {appeal_files}")
+
+        for appeal_file in appeal_files:
+            if not appeal_file.file:
+                continue
+            try:
+                path = appeal_file.file.path
+                mime_type, _ = mimetypes.guess_type(path)
+                files.append(("files", (appeal_file.file.name, open(path, "rb"), mime_type)))
+            except Exception as e:
+                self.logger.warning(f"Skipping file {appeal_file.file.name}: {e}")
+                continue
+
+        return files
+
+    def _get_order_id(self, appeal: Appeal):
+        periodic_task = PeriodicTask.objects.filter(name=f"check_order_status_{appeal.order.id}").first()
+        if periodic_task is None:
+            return
+        args = json.loads(periodic_task.args)
+        url = args[1]
+        return url.rsplit("/", 1)[-1]
+
+    def cancel_appeal(self, appeal: Appeal):
+        return
+
+
+class BnPayIntegration(IntegrationService):
+    """Handles integrations with Goldenpay payment service."""
+
+    def __init__(self, merchant):
+        super().__init__(merchant)
+        self.bnpay_creds = BNPay()
+        self.base_url = "https://bnpay.world"
+
+    def create_appeal(self, appeal: Appeal, order) -> bool:
+        """Create an appeal for a disputed order."""
+        start = timezone.now()
+        appeal_request = self._create_appeal_request(appeal)
+        if appeal_request.status_code == 201:
+            self.logger.info("BNpay appeal successfully created", extra={"start_time": start})
+            return True
+        elif appeal_request.status_code == 200:
+            self.logger.info("BNpay deal already confirmed", extra={"start_time": start})
+            appeal.status = Appeal.Status.APPROVED
+            appeal.save()
+            return True
+        else:
+            self.logger.warning(
+                f"Something went wrong while creating appeal: {appeal_request.status_code} - {appeal_request.content}", extra={"start_time": start}
+            )
+            return False
+
+    def _create_appeal_request(self, appeal: Appeal) -> httpx.Response:
+        """Prepare and send an appeal request to BNpay API."""
+        url = f"{self.base_url}/api/v1/s2s/invoice/{appeal.order.ps_id}/appeal/"
+        data = self._prepare_data(appeal)
+        headers = self.bnpay_creds._signature()
+        return httpx.post(url, headers=headers, json=data)
+
+    def _prepare_data(self, appeal: Appeal) -> dict:
+        data = {"reason": self._get_reason(appeal), "appeal_text": f"сумма - {appeal.sum}", "appeal_attachment": self._get_attachment(appeal)}
+        if data["reason"] == 99:
+            data["appeal_text"] += ", повторый платеж по старым реквизитам"
+        elif data["reason"] is None:
+            data.pop("reason")
+        return data
+
+    def _get_reason(self, appeal: Appeal):
+        reason = None
+        if appeal.reason == Appeal.Reason.SAME_AMOUNT:
+            reason = 1
+        if appeal.sum < appeal.order.incoming_amount:
+            reason = 6
+        elif appeal.sum > appeal.order.incoming_amount:
+            reason = 2
+        if appeal.reason == Appeal.Reason.REPEAT_PAYMENT:
+            reason = 99
+        return reason
+
+    def _get_attachment(self, appeal: Appeal):
+        file = appeal.order.files.last()
+        if not file:
+            return None
+        return encode_file_to_data_uri(file.file)
+
+    def cancel_appeal(self, appeal: Appeal):
+        return
+
+
 XPaymentsIntegration.register("x-payments")
-CryptopolyIntegrations.register("cryptopoly")
-SweetsIntegrations.register("sweetsfintech")
-GoldenPayIntegrations.register("way2pay")
-PandaPayIntegrations.register("pandapay")
+CryptopolyIntegration.register("cryptopoly")
+SweetsIntegration.register("sweetsfintech")
+GoldenPayIntegration.register("way2pay")
+PandaPayIntegration.register("pandapay")
 FireexIntegration.register("fireex")
+PayUpIntegration.register("payup")
+BnPayIntegration.register("bnpay")
