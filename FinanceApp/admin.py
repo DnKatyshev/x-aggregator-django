@@ -607,7 +607,6 @@ class OrdersAdmin(admin.ModelAdmin):
                 except ValueError:
                     logger.warning(f"Неверный формат date_to: {date_to}")
 
-        try:
             # Получаем отфильтрованные данные через changelist
             cl = self.get_changelist_instance(request)
             qs = cl.get_queryset(request)
