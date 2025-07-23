@@ -27,6 +27,7 @@ api_patterns = [
 ]
 
 urlpatterns = [
+    path("", include("MerchantApp.integrations.urls")),
     path("api/", include(api_patterns)),
     path("swagger/", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui"),
     # path("favicon.ico", RedirectView.as_view(url="/static/favicon.ico", permanent=True)),

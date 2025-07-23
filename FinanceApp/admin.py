@@ -4,6 +4,7 @@ from datetime import datetime
 import io
 import logging
 from django.contrib import messages
+
 logger = logging.getLogger(__name__)
 
 import qrcode
@@ -27,6 +28,7 @@ from UsersApp.models import UserGroup
 from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
 from .utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
+
 
 class AppealInline(admin.TabularInline):
     model = Appeal
@@ -72,6 +74,7 @@ class BalanceOperationInline(admin.TabularInline):
                 ]
             )
         return qs
+
 
 @admin.register(Orders, site=custom_admin_site)
 class OrdersAdmin(admin.ModelAdmin):
@@ -554,22 +557,19 @@ class OrdersAdmin(admin.ModelAdmin):
             # Получаем отфильтрованные данные через changelist
             cl = self.get_changelist_instance(request)
             qs = cl.get_queryset(request)
-            
+
             # Проверяем количество записей
             if qs.count() > 10000:
-                messages.warning(
-                    request, 
-                    "Слишком много записей для экспорта. Используйте фильтры для уменьшения выборки."
-                )
+                messages.warning(request, "Слишком много записей для экспорта. Используйте фильтры для уменьшения выборки.")
                 return self.changelist_view(request)
-            
+
             # Создаем CSV ответ
             now = timezone.localtime().strftime("%Y%m%d_%H%M%S")
             filename = f"orders_{now}.csv"
             response = HttpResponse(content_type="text/csv")
             response["Content-Disposition"] = f'attachment; filename="{filename}"'
-            response.write('\ufeff'.encode('utf8'))  # BOM для Excel
-            
+            response.write("\ufeff".encode("utf8"))  # BOM для Excel
+
             # Записываем данные
             writer = csv.writer(response)
             fields = self.get_export_fields(request)
@@ -587,10 +587,10 @@ class OrdersAdmin(admin.ModelAdmin):
                 except Exception as e:
                     logger.error(f"Ошибка экспорта заявки {obj.id}: {e}")
                     continue
-                    
+
             logger.info(f"Экспортировано {qs.count()} заявок пользователем {request.user.username}")
             return response
-            
+
         except Exception as e:
             logger.error(f"Ошибка CSV экспорта: {e}", exc_info=True)
             messages.error(request, f"Ошибка при экспорте данных: {str(e)}")
@@ -602,15 +602,15 @@ class OrdersAdmin(admin.ModelAdmin):
         """
         if extra_context is None:
             extra_context = {}
-        
+
         # Настраиваем export URL
         export_url = reverse("admin:orders_export_csv", current_app=self.admin_site.name)
         query = request.GET.urlencode()
         extra_context["export_url"] = f"{export_url}?{query}" if query else export_url
-        
+
         # Добавляем дашборд контекст
         extra_context = setup_dashboard_context(request, self, extra_context)
-        
+
         return super().changelist_view(request, extra_context=extra_context)
 
     def _get_export_value(self, obj, name):
@@ -639,7 +639,7 @@ class OrdersAdmin(admin.ModelAdmin):
         else:
             field = self.model._meta.get_field(name)
         return field.verbose_name
-    
+
     def clear_dashboard_cache(self, request):
         """Очистка кэша дашборда"""
         clear_dashboard_cache()
