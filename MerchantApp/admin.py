@@ -4,7 +4,7 @@ from django.db.models.query import QuerySet
 from django.http import HttpRequest
 
 from custom_admin.sites import custom_admin_site
-from MerchantApp.models import Merchant, MerchantContracts
+from MerchantApp.models import Merchant, MerchantContracts, MerchantBanks
 from UsersApp.models import UserAccounts, UserGroup
 from utils.calculate import CalcCourse
 
@@ -122,3 +122,17 @@ class MerchantContractsAdmin(admin.ModelAdmin):
             course = CalcCourse().get(contract_merchant=сontract, incoming=100.0)
             break
         self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)
+
+    @admin.register(MerchantBanks, site=custom_admin_site)
+    class MerchantBanksAdmin(admin.ModelAdmin):
+        list_display = ["id", "merchant", "name", "code", "code_nspk", "bik", "goatx_bank"]
+        list_filter = ["merchant__title"]
+        search_fields = [
+            "merchant__title",
+            "name",
+            "code",
+            "code_nspk",
+            "bik",
+            "goatx_bank__code",
+            "goatx_bank__name",
+        ]
