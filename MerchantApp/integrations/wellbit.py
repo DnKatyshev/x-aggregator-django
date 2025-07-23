@@ -122,6 +122,7 @@ class HeaderTokenAuthentication(BaseAuthentication):
         expected_signature = self._generate_hmac_signature_with_sorting(Wellbit().secret_key, raw_body)
 
         if expected_signature != api_token:
+            logger.info(f"Invalid API token: {expected_signature}, {raw_body} - {api_token}")
             raise exceptions.AuthenticationFailed("Invalid API token signature")
         return merchant, None
 
