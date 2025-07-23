@@ -1,5 +1,6 @@
 from MainApp.models import Banks, Countries, Currencies, Directions, Symbols
 from TraderApp.integrations.xpayments import XPayments
+import phonenumbers
 
 
 def update_banks():
@@ -57,3 +58,14 @@ def update_banks():
             "Не удалось создать валюты для банков (нет default_asset у страны): %s",
             ", ".join(not_created_currencies),
         )
+
+
+def is_phone_number(number):
+    if not number.startswith("+"):
+        number = "+" + number
+
+    try:
+        number = phonenumbers.parse(number, None)
+        return phonenumbers.is_possible_number(number) and phonenumbers.is_valid_number(number)
+    except phonenumbers.NumberParseException:
+        return False

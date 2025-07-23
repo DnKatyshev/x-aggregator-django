@@ -520,8 +520,6 @@ class Webhook(APIView):
 
     def post(self, request, trader, *args, **kwargs):
         order_handler = ORDER_DATA.get(trader, "")
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        ip = x_forwarded_for.split(",")[0]
         if not order_handler:
             return Response({"error": "Не известная платежка"}, status=status.HTTP_404_NOT_FOUND)
         request_data = request.data
@@ -532,9 +530,6 @@ class Webhook(APIView):
         if not order_data.validate_signature():
             logger.warning(f"Error: [{trader}] not verified")
             return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
-        if not order_data.validate_ip(ip):
-            logger.warning(f"Error: [{ip}] not verified")
-            return Response({"error": "Неверный ip запроса"}, status=status.HTTP_400_BAD_REQUEST)
         order = Orders.objects.filter(id=order_data.id()).first()
         if not order:
             logger.warning(f"Error: [{trader}] Заказ не найден {order_data.id()}")

@@ -10,6 +10,7 @@ from TraderApp.integrations.basic import DataMap
 from config.settings import PAYMATRIX_TOKEN_ACCESS, PAYMATRIX_SIGN_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import Trader, TraderBanks
+from MainApp.utils import is_phone_number
 
 
 class Paymatrix:
@@ -33,7 +34,6 @@ class Paymatrix:
         return
 
     def _signature(self):
-        print(self._get_api_key())
         return {
             "token_access": self._get_api_key(),
             "Content-Type": "application/json",
@@ -64,69 +64,70 @@ class Paymatrix:
             "merchant_payment_id": order.invid,
             "sub_merchant_id": str(order.id),
         }
-        return self._signature(), data
+        headers = self._signature()
+        return headers, data
 
     def get_banks(self) -> list:
-        return {
-            "Akbars": "Ак Барс",
-            "AlfaBank": "Альфа Банк",
-            "MTSBank": "МТС Банк",
-            "Orenburg": "Оренбург",
-            "Otkritie": "Открытие",
-            "Raiffeisen": "Райффайзенбанк",
-            "Rosbank": "Росбанк",
-            "Sberbank": "Сбербанк",
-            "Sinara": "Синара",
-            "Tinkoff": "Тинькофф",
-            "UBRiR": "УБРиР",
-            "Solidarnost": "Солидарность",
-            "Rosselkhozbank": "Россельхоз",
-            "Gazprombank": "Газпромбанк",
-            "Uralsib": "Уралсиб",
-            "GENBANK": "ГЕНБАНК",
-            "Promsvyazbank": "Промсвязьбанк",
-            "ROSSIYA": "РОССИЯ",
-            "CHBDR": "Банк ЧБРР",
-            "Ingosstrakh Bank": "Ингосстрах Банк",
-            "Yandex Bank": "Яндекс Банк",
-            "OTP Bank": "ОТП Банк",
-            "Primsotsbank": "Примсоцбанк",
-            "Bank VTB": "ВТБ",
-            "FORA-BANK": "ФОРА-БАНК",
-            "UNISTREAM BANK": "ЮНИСТРИМ",
-            "Bank DOM.RF": "Банк ДОМ.РФ",
-            "Sovcombank": "Совкомбанк",
-            "Russian standard": "Русский Стандарт",
-            "OZON Bank": "OZON банк",
-            "CREDIT_BANK_OF_MOSCOW": "МКБ",
-            "TRANSKAPITALBANK": "Транскапиталбанк",
-            "BCS": "БКС",
-            "ZENIT": "Зенит",
-            "Center-invest Bank": "Центр- инвест",
-            "RostFinance": "РостФинанс",
-            "NICO-BANK": "НИКО-БАНК",
-            "Forshtadt": "Форштадт",
-            "ProBank": "ПроБанк",
-            "Poidem!": "Пойдём!",
-            "koshelev-bank": "КОШЕЛЕВ-БАНК",
-            "sdm": "СДМ-Банк",
-            "bystrobank": "БыстроБанк",
-            "bank-hlynov": "КБ Хлынов",
-            "expobank": "Экспобанк",
-            "bancaintesa": "Банк Интеза",
-            "mtsdengi": "МТС Деньги",
-            "Amra": "Амра банк",
-            "A-mobile": "а-мобаил",
-            "Yandex Tips": "Яндекс Чаевые",
-            "MBT": "Международный банк Таджикистана",
-            "Avrora": "Аврора",
-            "Spitamenbank": "Спитамен банк",
-            "Eskhata": "Эсхата банк",
-            "Amonatbonk": "Амонат банк",
-            "Matin": "Матин банк",
-            "Oriyonbonk": "Ориён банк",
-            "Vasl": "Васл",
-        }
+        return [
+            ("Akbars", "Ак Барс"),
+            ("AlfaBank", "Альфа Банк"),
+            ("MTSBank", "МТС Банк"),
+            ("Orenburg", "Оренбург"),
+            ("Otkritie", "Открытие"),
+            ("Raiffeisen", "Райффайзенбанк"),
+            ("Rosbank", "Росбанк"),
+            ("Sberbank", "Сбербанк"),
+            ("Sinara", "Синара"),
+            ("Tinkoff", "Тинькофф"),
+            ("UBRiR", "УБРиР"),
+            ("Solidarnost", "Солидарность"),
+            ("Rosselkhozbank", "Россельхоз"),
+            ("Gazprombank", "Газпромбанк"),
+            ("Uralsib", "Уралсиб"),
+            ("GENBANK", "ГЕНБАНК"),
+            ("Promsvyazbank", "Промсвязьбанк"),
+            ("ROSSIYA", "РОССИЯ"),
+            ("CHBDR", "Банк ЧБРР"),
+            ("Ingosstrakh Bank", "Ингосстрах Банк"),
+            ("Yandex Bank", "Яндекс Банк"),
+            ("OTP Bank", "ОТП Банк"),
+            ("Primsotsbank", "Примсоцбанк"),
+            ("Bank VTB", "ВТБ"),
+            ("FORA-BANK", "ФОРА-БАНК"),
+            ("UNISTREAM BANK", "ЮНИСТРИМ"),
+            ("Bank DOM.RF", "Банк ДОМ.РФ"),
+            ("Sovcombank", "Совкомбанк"),
+            ("Russian standard", "Русский Стандарт"),
+            ("OZON Bank", "OZON банк"),
+            ("CREDIT_BANK_OF_MOSCOW", "МКБ"),
+            ("TRANSKAPITALBANK", "Транскапиталбанк"),
+            ("BCS", "БКС"),
+            ("ZENIT", "Зенит"),
+            ("Center-invest Bank", "Центр- инвест"),
+            ("RostFinance", "РостФинанс"),
+            ("NICO-BANK", "НИКО-БАНК"),
+            ("Forshtadt", "Форштадт"),
+            ("ProBank", "ПроБанк"),
+            ("Poidem!", "Пойдём!"),
+            ("koshelev-bank", "КОШЕЛЕВ-БАНК"),
+            ("sdm", "СДМ-Банк"),
+            ("bystrobank", "БыстроБанк"),
+            ("bank-hlynov", "КБ Хлынов"),
+            ("expobank", "Экспобанк"),
+            ("bancaintesa", "Банк Интеза"),
+            ("mtsdengi", "МТС Деньги"),
+            ("Amra", "Амра банк"),
+            ("A-mobile", "а-мобаил"),
+            ("Yandex Tips", "Яндекс Чаевые"),
+            ("MBT", "Международный банк Таджикистана"),
+            ("Avrora", "Аврора"),
+            ("Spitamenbank", "Спитамен банк"),
+            ("Eskhata", "Эсхата банк"),
+            ("Amonatbonk", "Амонат банк"),
+            ("Matin", "Матин банк"),
+            ("Oriyonbonk", "Ориён банк"),
+            ("Vasl", "Васл"),
+        ]
 
 
 class PaymatrixDataMap(DataMap):
@@ -147,6 +148,7 @@ class PaymatrixDataMap(DataMap):
         "65.21.185.227",
         "37.27.25.21",
         "128.140.81.78",
+        "",
     ]
     PAYMENT_METHOD_MAPPING = {""}
     """
@@ -163,7 +165,8 @@ class PaymatrixDataMap(DataMap):
         return "in"
 
     def payment_method(self) -> str:
-        if self.raw.get("pan") == self.raw.get("phone"):
+        print(self.raw.get("pan"), is_phone_number(self.raw.get("pan")))
+        if is_phone_number(self.raw.get("pan")):
             return "sbp"
         return "card"
 
@@ -180,7 +183,7 @@ class PaymatrixDataMap(DataMap):
         banks = self.raw.get("support_banks", {})
         if banks is None:
             return ""
-        trader_bank = TraderBanks.objects.filter(trader__title="paymatrix", name=banks[0]).first() if len(banks) > 0 else []
+        trader_bank = TraderBanks.objects.filter(trader__title="Paymatrix", code=banks[0]).first() if len(banks) > 0 else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
@@ -193,7 +196,6 @@ class PaymatrixDataMap(DataMap):
     def requisite_fio(self) -> str:
         return self.raw.get("seller_name", "")
 
-    def validate_ip(self, ip):
-        if ip not in self.WHILE_LIST_IPS:
-            return False
+    def validate_signature(self):
+        # нечего валидировать, у них нет сигнатуры
         return True
