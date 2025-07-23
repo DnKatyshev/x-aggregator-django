@@ -122,7 +122,6 @@ class HeaderTokenAuthentication(BaseAuthentication):
         expected_signature = self._generate_hmac_signature_with_sorting(Wellbit().secret_key, raw_body)
 
         if expected_signature != api_token:
-            logger.info(f"Invalid API token: {request.data} /// {request.body} /// {request}")
             logger.info(f"Invalid API token: {expected_signature}, {raw_body} - {api_token}")
             raise exceptions.AuthenticationFailed("Invalid API token signature")
         return merchant, None
@@ -172,13 +171,14 @@ class WellbitCreateView(APIView):
             )
             raise exceptions.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, clean_data.incoming_amount, ranges, start, way_in=clean_data.payment_method)
-        if clean_data.bank:
-            if order.requisite.currency.bank.code != clean_data.bank:
-                txn_logger.info(
-                    f"Create order failed: Реквизит получен с другим банком {order.requisite.currency.bank.code}, но запрошенный банк {clean_data.bank}",
-                    extra={"start_time": start, "merchant": merchant_contract.merchant.title},
-                )
-                raise exceptions.ValidationError("Нет доступных реквизитов по лимитам")
+        if clean_data.raw.get("payment_bank"):
+            if clean_data.bank:
+                if order.requisite.currency.bank.code != clean_data.bank:
+                    txn_logger.info(
+                        f"Create order failed: Реквизит получен с другим банком {order.requisite.currency.bank.code}, но запрошенный банк {clean_data.bank}",
+                        extra={"start_time": start, "merchant": merchant_contract.merchant.title},
+                    )
+                    raise exceptions.ValidationError("Нет доступных реквизитов по лимитам")
         created_order = order_create(order, clean_data.invid)
         txn_logger.info(
             f"Creating order: Заявка {clean_data.invid} создана, присвоен номер {order.id}",
@@ -187,7 +187,9 @@ class WellbitCreateView(APIView):
         req = created_order.requisite.card_number if clean_data.payment_method == "card" else created_order.requisite.phone_number
         response = request.data
         response.update({"payment_credential": req})
-        return Response(response, status=status.HTTP_201_CREATED)
+        signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, response)
+        headers = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
+        return Response(response, status=status.HTTP_200_OK, headers=headers)
 
 
 class WellbitGetView(APIView):
@@ -204,7 +206,9 @@ class WellbitGetView(APIView):
         response.update(
             {"payment_status": status_reverse.get(order.status)}
         )  # Возможно нужна проверка апиляций в случаях отмены после апеляции "chargeback"
-        return Response(response, status=status.HTTP_200_OK)
+        signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, response)
+        headers = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
+        return Response(response, status=status.HTTP_200_OK, headers=headers)
 
 
 class WellbitStatusView(APIView):
@@ -227,7 +231,7 @@ class WellbitStatusView(APIView):
         #         order.dispute()
         #     case _:
         #         return Response({"error": "No status"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
-        return Response(request.data, status=status.HTTP_200_OK)
+        return Response(request.data, status=status.HTTP_200_OK, headers=request.headers)
 
 
 class WellbitDataMap:
