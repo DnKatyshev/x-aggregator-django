@@ -1,10 +1,11 @@
+from typing import Iterable
 import uuid
 
 from django.db import models
 
 from MainApp.models import Assets, Directions, StockMarkets, Way, Banks
 from UsersApp.models import UserAccounts
-from agents.models import AgentContract
+from agents.models import AgentContract, Agent
 
 
 class Merchant(models.Model):
@@ -25,6 +26,13 @@ class Merchant(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
     return_url = models.URLField("Ссылка для возврата клиента", blank=True, null=True)
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.CASCADE,
+        verbose_name="Агент",
+        blank=True,
+        null=True,
+    )
 
     def __str__(self):
         return f"{self.title}"
@@ -67,6 +75,12 @@ class MerchantContracts(models.Model):
     class Meta:
         verbose_name = "Контракт мерчанта"
         verbose_name_plural = "Контракты мерчантов"
+
+    def save(self, *args, **kwargs):
+        if not self.agent_contract and self.merchant.agent:
+            if agent_contract := self.merchant.agent.get_default_contract:
+                self.agent_contract = agent_contract
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.merchant} {self.direction}"

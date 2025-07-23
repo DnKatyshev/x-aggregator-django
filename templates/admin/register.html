@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+<style>
+    .wide-input {
+        width: 100%;
+        margin-top: 10px;
+        border: 1px solid #fff;
+        box-sizing: border-box;
+    }
+
+    form p {
+        display: flex;
+        flex-direction: column;
+        gap: 4px; 
+        margin: 0;
+    }
+
+    form label {
+        font-weight: bold;
+        margin-bottom: 2px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: center; margin-top: 40px;">
+  <div style="width: 100%; max-width: 500px; text-align: left;">
+    <h2 style="margin-bottom: 10px;">Регистрация</h2>
+    <form method="post" novalidate style="display: flex; flex-direction: column; gap: 20px;">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="submit-row" style="width: 100%;">
+        <input type="submit" value="Зарегистрироваться">
+      </div>
+    </form>
+
+    {% if messages %}
+      <ul>
+        {% for message in messages %}
+          <li style="color: red">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

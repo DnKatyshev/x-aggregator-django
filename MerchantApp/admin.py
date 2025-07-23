@@ -1,4 +1,7 @@
+from typing import Any
 from django.contrib import admin, messages
+from django.db.models.query import QuerySet
+from django.http import HttpRequest
 
 from custom_admin.sites import custom_admin_site
 from MerchantApp.models import Merchant, MerchantContracts, MerchantBanks
@@ -22,7 +25,7 @@ class MerchantAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
 
     fieldsets = (
-        ("Основная информация", {"fields": ("title", "user_account", "is_active")}),
+        ("Основная информация", {"fields": ("title", "user_account", "is_active", "agent")}),
         (
             "Баланс мерчанта",
             {"fields": (("balance", "frozen_balance"),), "classes": ("collapse",)},
@@ -45,6 +48,9 @@ class MerchantAdmin(admin.ModelAdmin):
             except UserAccounts.DoesNotExist:
                 return qs.none()
             return qs.filter(user_account=ua)
+        if request.user.groups.filter(name=UserGroup.Groups.REFERRAL).exists():
+            agent = request.user.agent.last()
+            return qs.filter(agent=agent) if agent else qs.none()
         return qs
 
 
@@ -102,6 +108,13 @@ class MerchantContractsAdmin(admin.ModelAdmin):
     )
 
     actions = ["calculate_action"]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name=UserGroup.Groups.REFERRAL).exists():
+            agent = request.user.agent.last()
+            return qs.filter(agent_contract__agent=agent) if agent else qs.none()
+        return qs
 
     @admin.action(description="Выполнить расчет (тестовая)")
     def calculate_action(self, request, queryset):
