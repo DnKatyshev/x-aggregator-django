@@ -118,11 +118,11 @@ class HeaderTokenAuthentication(BaseAuthentication):
         except Merchant.DoesNotExist:
             raise exceptions.AuthenticationFailed("Merchant not found")
 
-        # raw_body = request.body.decode("utf-8") if request.body else ""
-        raw_body = request.data if request.data else ""
+        raw_body = request.body.decode("utf-8") if request.body else ""
         expected_signature = self._generate_hmac_signature_with_sorting(Wellbit().secret_key, raw_body)
 
         if expected_signature != api_token:
+            logger.info(f"Invalid API token: {request.data} /// {request.body} /// {request}")
             logger.info(f"Invalid API token: {expected_signature}, {raw_body} - {api_token}")
             raise exceptions.AuthenticationFailed("Invalid API token signature")
         return merchant, None
