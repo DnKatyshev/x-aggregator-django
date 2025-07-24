@@ -171,6 +171,14 @@ class WellbitCreateView(APIView):
             )
             raise exceptions.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, clean_data.incoming_amount, ranges, start, way_in=clean_data.payment_method)
+        try:
+            merchant_bank = MerchantBanks.objects.get(merchant=merchant, goatx_bank=order.requisite.currency.bank)
+        except MerchantBanks.DoesNotExist:
+            txn_logger.info(
+                "Create order failed: Банк не найден",
+                extra={"start_time": start, "merchant": merchant_contract.merchant.title},
+            )
+            raise exceptions.ValidationError("Банк не найден")
         if clean_data.raw.get("payment_bank"):
             if clean_data.bank:
                 if order.requisite.currency.bank.code != clean_data.bank:
@@ -186,7 +194,7 @@ class WellbitCreateView(APIView):
         )
         req = created_order.requisite.card_number if clean_data.payment_method == "card" else created_order.requisite.phone_number
         response = request.data
-        response.update({"payment_credential": req})
+        response.update({"payment_credential": req, "payment_bank": merchant_bank.code})
         signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, response)
         headers = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
         return Response(response, status=status.HTTP_200_OK, headers=headers)
