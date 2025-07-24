@@ -120,13 +120,14 @@ def send_order_task(url, data, headers=None):
         with httpx.Client(timeout=10.0) as client:
             response = client.post(
                 url,
-                content=json.dumps(data).encode("utf-8"),
+                json=data,
                 headers=headers,
             )
             response.raise_for_status()
     except httpx.RequestError as e:
         logger.error(f"Callback to {url} failed: {e}")
     except httpx.HTTPStatusError as e:
+        logger.error(f"Callback to {url} request: {data} - {headers}")
         logger.error(f"Callback to {url} returned an error: {e.response.status_code} - {e.response.text}")
     else:
         logger.info(f"Callback successfully sent to {url}")

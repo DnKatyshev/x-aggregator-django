@@ -39,23 +39,24 @@ def order_created_handler(sender, instance, created, **kwargs):
         if merchant.title == "Wellbit":
             clean_data = WellbitDataMap({})
             status_reverse = {v: k for k, v in clean_data.STATUS_MAPPING.items()}
-            data = {
+            payload = {
                 "callback": "payment",
                 "payment_id": instance.invid,
                 "payment_status": status_reverse.get(instance.status),
             }
-            signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, data)
-            headers = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
+            signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, payload)
+            header = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
+            return payload, header
         else:
-            data = {
+            payload = {
                 "id": str(instance.id),
                 "status": instance.status,
                 "currency": instance.direction.give_away.code,
                 "sum": instance.incoming_amount,
                 "created_at": instance.created_at.isoformat(),
             }
-            headers = None
-        return data, headers
+            header = None
+            return payload, header
 
     if not created:
         merchant = instance.merchant
