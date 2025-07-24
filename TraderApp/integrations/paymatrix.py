@@ -1,13 +1,12 @@
-import base64
-import hashlib
-import hmac
-import json
+import pyotp
 from urllib.parse import urljoin
 from http import HTTPStatus
 import httpx
 
+from django.utils import timezone
+from datetime import timedelta
 from TraderApp.integrations.basic import DataMap
-from config.settings import PAYMATRIX_TOKEN_ACCESS, PAYMATRIX_SIGN_KEY
+from config.settings import PAYMATRIX_OTP_TOKEN, PAYMATRIX_SSO_LOGIN
 from FinanceApp.models import Orders
 from TraderApp.models import Trader, TraderBanks
 from MainApp.utils import is_phone_number
@@ -23,12 +22,39 @@ class Paymatrix:
 
     def __init__(self):
         self.base_url = "https://cryptoacquiring.paymatrix.me"
+        self.sso_url = "https://sso.paymatrix.me"
+        self.last_refreshed_api_key_credentials = None
+        self.token_access = None
+        self.sign_key = None
         self.api_key = self._get_api_key()
         self.client = httpx.Client(base_url=self.base_url)
 
+    def _get_otp(self):
+        otp = pyotp.TOTP(PAYMATRIX_OTP_TOKEN)
+        return otp.now()
+
+    def _retrieve_api_key_credentials(self):
+        body = {"login": PAYMATRIX_SSO_LOGIN, "otp": self._get_otp()}
+        response = httpx.post(f"{self.sso_url}/login", json=body)
+        if response.status_code == HTTPStatus.OK:
+            data = response.json()
+            self.token_access = data.get("token_access")
+            self.sign_key = data.get("sign_key")
+            self.last_refreshed_api_key_credentials = timezone.now()
+        return
+
+    def _get_api_key_credentials(self):
+        now = timezone.now()
+        if self.last_refreshed_api_key_credentials is None or (now - self.last_refreshed_api_key_credentials) > timedelta(hours=18):
+            self._retrieve_api_key_credentials()
+        return {
+            "token_access": self.token_access,
+            "sign_key": self.sign_key,
+        }
+
     def _get_api_key(self):
-        headers = {"token_access": PAYMATRIX_TOKEN_ACCESS, "sign_key": PAYMATRIX_SIGN_KEY}
-        response = httpx.get("https://sso.paymatrix.ru/refresh", headers=headers)
+        headers = self._get_api_key_credentials()
+        response = httpx.get(f"{self.sso_url}/refresh", headers=headers)
         if response.status_code == HTTPStatus.OK:
             return response.json()["token"]
         return
