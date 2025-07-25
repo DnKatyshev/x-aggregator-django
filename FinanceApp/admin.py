@@ -5,6 +5,8 @@ import io
 import logging
 from django.contrib import messages
 
+from .signals import send_callback
+
 logger = logging.getLogger(__name__)
 
 import qrcode
@@ -29,7 +31,7 @@ from utils.calculate import CalcCourse
 from UsersApp.models import UserAccounts
 from .utils.dashboard_admin_utils import setup_dashboard_context, clear_dashboard_cache
 from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 
 class AppealInline(admin.TabularInline):
@@ -751,6 +753,14 @@ class OrdersAdmin(admin.ModelAdmin):
         clear_dashboard_cache()
         messages.success(request, "Кэш дашборда очищен")
         return self.changelist_view(request)
+
+    actions = ["callback"]
+
+    @admin.action(description="Переотправить колбэк")
+    def callback(self, request, queryset: QuerySet[Orders]):
+        for order in queryset:
+            send_callback(order)
+        self.message_user(request, f"Отправлен {len(queryset)} колбэк", level=messages.SUCCESS)
 
 
 @admin.register(Deposit, site=custom_admin_site)
