@@ -84,7 +84,7 @@ class BalanceOperationInline(admin.TabularInline):
 class OrdersAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "direction",
+        "requisite__currency__bank",
         "way",
         "merchant",
         "trader",
@@ -100,13 +100,17 @@ class OrdersAdmin(admin.ModelAdmin):
         "trader",
         "created_at",
         "way",
+        "merchant_agent",
+        "trader_agent",
+        "country",
+        "requisite__currency__bank"
     )
 
     def get_list_filter(self, request):
         group_names = set(request.user.groups.values_list("name", flat=True))
         if UserGroup.Groups.ADMIN in group_names or UserGroup.Groups.SUPPORT in group_names or request.user.is_superuser:
-            return super().get_list_filter(request)
-        elif UserGroup.Groups.MERCHANT in group_names or UserGroup.Groups.MERCHANT in group_names:
+            return self.list_filter
+        elif UserGroup.Groups.MERCHANT in group_names or UserGroup.Groups.PLATFORM in group_names:
             return ("status", "created_at")
         else:
             return ("status", "stock_market", "created_at")
@@ -121,6 +125,7 @@ class OrdersAdmin(admin.ModelAdmin):
         "trader__user_account__username",
         "requisite__card_number",
         "requisite__phone_number",
+        "requisite__fio",
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
