@@ -28,7 +28,8 @@ def send_callback(order: Orders):
             return payload, header
         else:
             payload = {
-                "id": str(order_.invid),
+                "id": str(order_.id),
+                "invid": str(order_.invid),
                 "status": order_.status,
                 "currency": order_.requisite.currency.code,
                 "sum": order_.incoming_amount,
