@@ -13,7 +13,11 @@ from django.http import HttpResponse
 from django.contrib import messages
 from django.utils import timezone
 import datetime
+import redis
+from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 
+# Добавить после logger = logging.getLogger(__name__)
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
 logger = logging.getLogger(__name__)
 
 
@@ -55,7 +59,8 @@ class DashboardCalculator:
             
             # Метрики по статусам
             status_stats = DashboardCalculator._calculate_status_stats(queryset)
-            
+            redis_stats = DashboardCalculator._calculate_redis_stats(queryset)
+
             # Конверсия (общая) - исправленный расчет
             if total_orders > 0:
                 conversion_rate = (completed_orders / total_orders) * 100
@@ -72,7 +77,8 @@ class DashboardCalculator:
                 'completed_orders': completed_orders,
                 'conversion': conversion_decimal,  # Основная метрика конверсии
                 'conversion_rate': conversion_decimal,  # Дублирование для совместимости
-                
+                'redis_stats': redis_stats,
+
                 # Финансовые метрики
                 'turnover_in': financial_stats['turnover_in'],
                 'turnover_out': financial_stats['turnover_out'],
@@ -108,6 +114,101 @@ class DashboardCalculator:
             logger.error(f"Ошибка в calculate_metrics: {e}", exc_info=True)
             return DashboardCalculator._get_empty_dashboard_data()
     
+    @staticmethod
+    def _calculate_redis_stats(queryset):
+        """Рассчитывает статистику из Redis по запросам трейдеров"""
+        try:
+            # Получаем список трейдеров из текущего queryset
+            trader_titles = queryset.values_list('trader__title', flat=True).distinct()
+            
+            total_success = 0
+            total_failure = 0
+            trader_priorities = {}
+            priorities_list = []  # For calculating average priority
+            
+            for trader_title in trader_titles:
+                if not trader_title:
+                    continue
+                    
+                try:
+                    # Очищаем старые события (старше часа)
+                    now = timezone.now().timestamp()
+                    cutoff = now - 3600  # 1 час
+                    
+                    redis_client.zremrangebyscore(f"trader:{trader_title}:success", 0, cutoff)
+                    redis_client.zremrangebyscore(f"trader:{trader_title}:failure", 0, cutoff)
+                    
+                    # Получаем количество успешных и неудачных запросов
+                    success_count = redis_client.zcard(f"trader:{trader_title}:success")
+                    failure_count = redis_client.zcard(f"trader:{trader_title}:failure")
+                    
+                    total_success += success_count
+                    total_failure += failure_count
+                    
+                    # Рассчитываем приоритет трейдера
+                    if success_count + failure_count == 0:
+                        priority = 1.0
+                    elif success_count == 0 and failure_count > 0:
+                        priority = 0.0
+                    else:
+                        priority = (success_count / (success_count + failure_count)) - 0.001
+                    
+                    # Добавляем приоритет в список для расчета среднего (только если есть запросы)
+                    if success_count + failure_count > 0:
+                        priorities_list.append(priority)
+                    
+                    trader_priorities[trader_title] = {
+                        'success': success_count,
+                        'failure': failure_count,
+                        'priority': round(priority, 3),
+                        'total_requests': success_count + failure_count
+                    }
+                    
+                except Exception as e:
+                    logger.error(f"Ошибка получения Redis данных для трейдера {trader_title}: {e}")
+                    continue
+            
+            # Рассчитываем общую конверсию запросов
+            total_requests = total_success + total_failure
+            if total_requests > 0:
+                request_conversion = (total_success / total_requests) * 100
+            else:
+                request_conversion = 0.0
+            
+            # Рассчитываем средний приоритет
+            avg_priority = sum(priorities_list) / len(priorities_list) if priorities_list else 0.0
+            
+            return {
+                'total_requests': total_requests,
+                'total_success': total_success,
+                'total_failure': total_failure,
+                'request_conversion': round(request_conversion, 2),
+                'avg_priority': round(avg_priority, 3),  # New field for average priority
+                'trader_priorities': trader_priorities,
+                'top_traders': sorted(
+                    trader_priorities.items(),
+                    key=lambda x: x[1]['priority'],
+                    reverse=True
+                )[:5]  # Топ 5 трейдеров по приоритету
+            }
+            
+        except Exception as e:
+            logger.error(f"Ошибка расчета Redis статистики: {e}")
+            return DashboardCalculator._get_empty_redis_data()
+        
+    @staticmethod
+    def _get_empty_redis_data():
+        """Возвращает пустые Redis данные"""
+        return {
+            'total_requests': 0,
+            'total_success': 0,
+            'total_failure': 0,
+            'request_conversion': 0.0,
+            'avg_priority': 0.0,  
+            'trader_priorities': {},
+            'top_traders': []
+        }
+
     @staticmethod
     def _calculate_financial_stats(completed_qs):
         """Рассчитывает финансовые метрики с правильной логикой"""
@@ -313,6 +414,7 @@ class DashboardCalculator:
             'avg_daily_profit': Decimal('0'),
             'status_stats': {},
             'success_rate': Decimal('0.00'),
+            'redis_stats': DashboardCalculator._get_empty_redis_data(),
         }
 
 class AlternativeDashboardCalculator:
