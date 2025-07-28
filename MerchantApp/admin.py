@@ -1,7 +1,12 @@
+from typing import Any
 from django.contrib import admin, messages
+from django.db.models.query import QuerySet
+from django.http import HttpRequest
+from django.utils.html import format_html
+from django.utils.timezone import localtime
 
 from custom_admin.sites import custom_admin_site
-from MerchantApp.models import Merchant, MerchantContracts
+from MerchantApp.models import Merchant, MerchantContracts, MerchantBanks
 from UsersApp.models import UserAccounts, UserGroup
 from utils.calculate import CalcCourse
 
@@ -22,7 +27,7 @@ class MerchantAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
 
     fieldsets = (
-        ("Основная информация", {"fields": ("title", "user_account", "is_active")}),
+        ("Основная информация", {"fields": ("title", "user_account", "is_active", "agent")}),
         (
             "Баланс мерчанта",
             {"fields": (("balance", "frozen_balance"),), "classes": ("collapse",)},
@@ -45,6 +50,9 @@ class MerchantAdmin(admin.ModelAdmin):
             except UserAccounts.DoesNotExist:
                 return qs.none()
             return qs.filter(user_account=ua)
+        if request.user.groups.filter(name=UserGroup.Groups.REFERRAL).exists():
+            agent = request.user.agent.last()
+            return qs.filter(agent=agent) if agent else qs.none()
         return qs
 
 
@@ -55,12 +63,11 @@ class MerchantContractsAdmin(admin.ModelAdmin):
         "merchant",
         "stock_market",
         "direction",
-        "min_amount",
-        "max_amount",
-        "sla",
-        "lifetime_order",
-        "created_at",
-        "updated_at",
+        "fee",
+        "min_a",
+        "max_a",
+        "ttl",
+        "timestamps",
     ]
     list_filter = ["merchant", "ways__name"]
     search_fields = [
@@ -103,9 +110,56 @@ class MerchantContractsAdmin(admin.ModelAdmin):
 
     actions = ["calculate_action"]
 
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.groups.filter(name=UserGroup.Groups.REFERRAL).exists():
+            agent = request.user.agent.last()
+            return qs.filter(agent_contract__agent=agent) if agent else qs.none()
+        return qs
+
+    def min_a(self, obj):
+        readable = obj.asset.readable if obj.asset.readable else ""
+        return format_html(f"{obj.min_amount} {readable}")
+
+    min_a.short_description = "Мин 💰"
+    min_a.admin_order_field = "min_amount"
+
+    def max_a(self, obj):
+        readable = obj.asset.readable if obj.asset.readable else ""
+        return format_html(f"{obj.max_amount} {readable}")
+
+    max_a.short_description = "Макс 💰"
+    max_a.admin_order_field = "max_amount"
+
+    def timestamps(self, obj):
+        return format_html(f"{localtime(obj.created_at).strftime('%d.%m.%Y %H:%M')}<br>{localtime(obj.updated_at).strftime('%d.%m.%Y %H:%M')}")
+
+    timestamps.short_description = "Создано / Обновлено"
+    timestamps.admin_order_field = "created_at"
+
+    def ttl(self, obj):
+        return format_html(f"{obj.sla} / {obj.lifetime_order}")
+
+    ttl.short_description = "🕛 Клиента / Заявки"
+    ttl.admin_order_field = "sla"
+
     @admin.action(description="Выполнить расчет (тестовая)")
     def calculate_action(self, request, queryset):
         for сontract in queryset:
             course = CalcCourse().get(contract_merchant=сontract, incoming=100.0)
             break
         self.message_user(request, f"Расчет выполнен {course}", level=messages.SUCCESS)
+
+    @admin.register(MerchantBanks, site=custom_admin_site)
+    class MerchantBanksAdmin(admin.ModelAdmin):
+        list_display = ["id", "merchant", "name", "code", "code_nspk", "bik", "goatx_bank"]
+        list_filter = ["merchant__title"]
+        search_fields = [
+            "merchant__title",
+            "name",
+            "code",
+            "code_nspk",
+            "bik",
+            "goatx_bank__code",
+            "goatx_bank__name",
+        ]

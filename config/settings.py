@@ -187,6 +187,15 @@ PANDAPAY_SECRET = os.getenv("PANDAPAY_SECRET", None)
 
 FIREEX_API_KEY = os.getenv("FIREEX_API_KEY", None)
 
+BNPAY_API_KEY = os.getenv("BNPAY_API_KEY", None)
+BNPAY_SECRET = os.getenv("BNPAY_SECRET", None)
+
+WELLBIT_API_KEY = os.getenv("WELLBIT_API_KEY", None)
+WELLBIT_SECRET = os.getenv("WELLBIT_SECRET", None)
+
+PAYMATRIX_OTP_TOKEN = os.getenv("PAYMATRIX_OTP_TOKEN", None)
+PAYMATRIX_SSO_LOGIN = os.getenv("PAYMATRIX_SSO_LOGIN", None)
+
 STATIC_URL = "/static/"
 
 # 1) Where collectstatic will dump everything for production

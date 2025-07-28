@@ -2,12 +2,13 @@ import asyncio
 import json
 import logging
 import uuid
+import httpx
+import redis
+
 from json import JSONDecodeError
 from typing import Optional, Any
 
-import httpx
-import redis
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.forms.models import model_to_dict
 from django.utils import timezone
 from rest_framework import serializers
@@ -15,6 +16,7 @@ from rest_framework import serializers
 from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
+from TraderApp.integrations.bnpay import BNPay
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
@@ -22,6 +24,7 @@ from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
+from TraderApp.integrations.paymatrix import Paymatrix
 from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails
 from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 from utils.calculate import CalcCourse
@@ -53,7 +56,6 @@ class OrdersSerializer(serializers.Serializer):
         sum_value = validated_data.get("sum")
         merchant = validated_data.get("merchant")
         invid = validated_data.get("invid")
-
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant, merchant__is_active=True)
         match merchant_contracts.count():
@@ -72,51 +74,17 @@ class OrdersSerializer(serializers.Serializer):
         if merchant_contract.min_amount > incoming_amount > merchant_contract.max_amount:
             txn_logger.info("Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Заявка не подзодит под условия контракта")
-        ways_qs = merchant_contract.ways.all()
-        ways_qs = ways_qs if not way_str else ways_qs.filter(code=way_str)
-        ranges = (
-            TraderContractRange.objects.select_related("contract__trader")
-            .prefetch_related("contract__ways")
-            .filter(
-                contract__asset=merchant_contract.asset,
-                min_limit__lte=incoming_amount,
-                max_limit__gte=incoming_amount,
-                contract__trader__is_active=True,
-                contract__trader__stopped=False,
-                contract__ways__in=ways_qs,
-            )
-            .distinct()
-            .order_by("fee")
-        )
+        ranges = find_trader_range(merchant_contract, incoming_amount, way_str)
         if not ranges:
             txn_logger.info("Create order failed: Нет доступных трейдеров по лимитам", extra={"start_time": start, "merchant": merchant})
             raise serializers.ValidationError("Нет доступных трейдеров по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
-        order.invid = invid
-        order.ps_id = order.id if order.ps_id is None else order.ps_id
-        order.save()
-        order.pending()
-        order_deadlines(order)
-        run_check_status(order)
-        order.trader.balance_control()
-        txn_logger.info(f"Creating order: Заявка {invid} создана, присвоен номер {order.id}", extra={"start_time": start, "merchant": merchant})
-        return order
-
-    @staticmethod
-    def _is_valid_contract(contract, currency, bank, operation, start):
-        """
-        Проверяет, соответствует ли контракт заданной валюте и банку в зависимости от операции.
-        """
-        if operation == "Пополнение":
-            valid_currency = contract.direction.give_away.asset.code == currency or contract.direction.receive.asset.code == "USDT"
-            valid_bank = contract.direction.give_away.bank.code == bank
-        elif operation == "Вывод":
-            valid_currency = contract.direction.receive.asset.code == currency or contract.direction.give_away.asset.code == "USDT"
-            valid_bank = contract.direction.receive.bank.code == bank
-        else:
-            txn_logger.info("Create order failed: Неподдерживаемая операция", extra={"start_time": start})
-            raise serializers.ValidationError("Неподдерживаемая операция")
-        return valid_currency and valid_bank
+        created_order = order_create(order, invid)
+        txn_logger.info(
+            f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
+            extra={"start_time": start, "merchant": merchant_contract.merchant.id},
+        )
+        return created_order
 
 
 def _cleanup_old_events(trader: str, window_seconds=3600) -> None:
@@ -346,8 +314,42 @@ def gen_payload(trader: Trader, order: Orders, way):
             return PandaPay().create_order(order, way)
         case "Fireex":
             return {}, Fireex().create_order(order, way)
+        case "BNPay":
+            return BNPay().create_order(order, way)
+        case "Paymatrix":
+            return Paymatrix().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
+
+
+def find_trader_range(merchant_contract: MerchantContracts, incoming_amount: float, way_str: str) -> QuerySet[TraderContractRange]:
+    ways_qs = merchant_contract.ways.all()
+    ways_qs = ways_qs if not way_str else ways_qs.filter(code=way_str)
+    return (
+        TraderContractRange.objects.select_related("contract__trader")
+        .prefetch_related("contract__ways")
+        .filter(
+            contract__asset=merchant_contract.asset,
+            min_limit__lte=incoming_amount,
+            max_limit__gte=incoming_amount,
+            contract__trader__is_active=True,
+            contract__trader__stopped=False,
+            contract__ways__in=ways_qs,
+        )
+        .distinct()
+        .order_by("fee")
+    )
+
+
+def order_create(order: Orders, invid: str):
+    order.invid = invid
+    order.ps_id = order.id if order.ps_id is None else order.ps_id
+    order.save()
+    order.pending()
+    order_deadlines(order)
+    run_check_status(order)
+    order.trader.balance_control()
+    return order
 
 
 class BasicOrdersSerializer(serializers.Serializer):
@@ -367,7 +369,6 @@ class BasicOrdersSerializer(serializers.Serializer):
         incoming_amount = float(validated_data.get("sum"))
         invid = validated_data.get("invid")
         way_str = validated_data.get("way")
-
         txn_logger.info(f"Creating order: Создаем заявку {invid}")
         merchant_contracts = MerchantContracts.objects.filter(id=contract_id, merchant__is_active=True)
         match merchant_contracts.count():
@@ -382,41 +383,23 @@ class BasicOrdersSerializer(serializers.Serializer):
         if merchant_contract.min_amount > incoming_amount > merchant_contract.max_amount:
             txn_logger.info(
                 f"Create order failed: Заявка {invid} не подходит под условия контракта",
-                extra={"start_time": start, "merchant": merchant_contract.merchant.id},
+                extra={"start_time": start, "merchant": merchant_contract.merchant.title},
             )
             raise serializers.ValidationError("Заявка не подходит под условия контракта")
-        ways_qs = merchant_contract.ways.all()
-        ways_qs = ways_qs if not way_str else ways_qs.filter(code=way_str)
-        ranges = (
-            TraderContractRange.objects.select_related("contract__trader")
-            .prefetch_related("contract__ways")
-            .filter(
-                contract__asset=merchant_contract.asset,
-                min_limit__lte=incoming_amount,
-                max_limit__gte=incoming_amount,
-                contract__trader__is_active=True,
-                contract__trader__stopped=False,
-                contract__ways__in=ways_qs,
-            )
-            .distinct()
-            .order_by("fee")
-        )
+        ranges = find_trader_range(merchant_contract, incoming_amount, way_str)
         if not ranges:
-            txn_logger.info("Create order failed: Нет доступных платежек по условию контракта", extra={"start_time": start})
+            txn_logger.info(
+                "Create order failed: Нет доступных платежек по условию контракта",
+                extra={"start_time": start, "merchant": merchant_contract.merchant.title},
+            )
             raise serializers.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, incoming_amount, ranges, start, way_in=way_str)
-        order.invid = invid
-        order.ps_id = order.id if order.ps_id is None else order.ps_id
-        order.save()
-        order.pending()
-        order_deadlines(order)
-        run_check_status(order)
-        order.trader.balance_control()
+        created_order = order_create(order, invid)
         txn_logger.info(
             f"Creating order: Заявка {invid} создана, присвоен номер {order.id}",
             extra={"start_time": start, "merchant": merchant_contract.merchant.id},
         )
-        return order
+        return created_order
 
     def to_representation(self, instance: Orders):
         """

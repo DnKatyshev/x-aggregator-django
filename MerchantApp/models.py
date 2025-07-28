@@ -1,10 +1,11 @@
+from typing import Iterable
 import uuid
 
 from django.db import models
 
-from MainApp.models import Assets, Directions, StockMarkets, Way
+from MainApp.models import Assets, Directions, StockMarkets, Way, Banks
 from UsersApp.models import UserAccounts
-from agents.models import AgentContract
+from agents.models import AgentContract, Agent
 
 
 class Merchant(models.Model):
@@ -25,6 +26,13 @@ class Merchant(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата обновления")
     return_url = models.URLField("Ссылка для возврата клиента", blank=True, null=True)
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.CASCADE,
+        verbose_name="Агент",
+        blank=True,
+        null=True,
+    )
 
     def __str__(self):
         return f"{self.title}"
@@ -68,5 +76,27 @@ class MerchantContracts(models.Model):
         verbose_name = "Контракт мерчанта"
         verbose_name_plural = "Контракты мерчантов"
 
+    def save(self, *args, **kwargs):
+        if not self.agent_contract and self.merchant.agent:
+            if agent_contract := self.merchant.agent.get_default_contract:
+                self.agent_contract = agent_contract
+        return super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.merchant} {self.direction}"
+
+
+class MerchantBanks(models.Model):
+    merchant = models.ForeignKey(Merchant, on_delete=models.CASCADE, verbose_name="мерчант")
+    name = models.CharField(max_length=64, blank=True, null=True, verbose_name="Название")
+    code = models.CharField(max_length=64, verbose_name="Код банка")
+    code_nspk = models.CharField(max_length=12, verbose_name="Код НСПК", blank=True, null=True)
+    bik = models.CharField(max_length=12, verbose_name="БИК", blank=True, null=True)
+    goatx_bank = models.ForeignKey(Banks, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Банк GOATX")
+
+    class Meta:
+        verbose_name = "Банк мерчанта"
+        verbose_name_plural = "Банки мерчантов"
+
+    def __str__(self):
+        return f"{self.merchant.title} - {self.name}"

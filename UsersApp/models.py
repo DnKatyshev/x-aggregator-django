@@ -125,5 +125,4 @@ class UserTwoFactorAuthData(models.Model):
 
     def rotate_session_identifier(self):
         self.session_identifier = uuid.uuid4()
-
         self.save(update_fields=["session_identifier"])

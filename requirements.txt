@@ -63,3 +63,4 @@ django-unfold==1.0.0
 django-vite>=2.4.0
 whitenoise==6.4.0
 pytest>=7.0.0
+phonenumbers==9.0.10

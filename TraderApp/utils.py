@@ -3,6 +3,7 @@ import logging
 from django.db import transaction
 
 from MainApp.models import Banks
+from TraderApp.integrations.bnpay import BNPay
 from TraderApp.integrations.cryptopoly import Cryptopoly
 from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
@@ -10,6 +11,7 @@ from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
+from TraderApp.integrations.paymatrix import Paymatrix
 from TraderApp.models import Trader, TraderBanks
 
 logger = logging.getLogger(__name__)
@@ -25,6 +27,8 @@ class MappingBanks:
             "GoldenPay": GoldenPay().get_banks(),
             "PandaPay": PandaPay().get_banks(),
             "Fireex": Fireex().get_banks(),
+            "BNPay": BNPay().get_banks(),
+            "Paymatrix": Paymatrix().get_banks(),
         }
 
     def mapping(self):
@@ -80,3 +84,9 @@ class MappingBanks:
 
     def _fireex_mapping(self, data):
         return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))
+
+    def _bnpay_mapping(self, data):
+        return (data[0], data[1], None, None)
+
+    def _paymatrix_mapping(self, data):
+        return (data[0], data[1], None, None)

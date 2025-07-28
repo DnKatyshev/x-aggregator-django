@@ -448,16 +448,16 @@ class CheckOrderView(APIView):
     def post(self, request):
         data = request.data
         try:
-            contract = MerchantContracts.objects.get(id=data["contract"])
+            contract = MerchantContracts.objects.get(id=data.get("contract"))
         except MerchantContracts.DoesNotExist:
             return Response({"merchant": "Контракт не найден"}, status=status.HTTP_404_NOT_FOUND)
 
         signature_calculated = hashlib.sha256(
-            f"{contract.merchant.user_account.username}:{data['invid']}:{contract.merchant.user_account.api_key}".encode()
+            f"{contract.merchant.user_account.username}:{data.get('invid')}:{contract.merchant.user_account.api_key}".encode()
         ).hexdigest()
-        if signature_calculated != data["signature"]:
+        if signature_calculated != data.get("signature"):
             return Response({"signature": "Неверная сигнатура"}, status=status.HTTP_400_BAD_REQUEST)
-        order = Orders.objects.filter(invid=data["invid"]).first()
+        order = Orders.objects.filter(invid=data.get("invid")).first()
         if not order:
             return Response({"order": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
         order_ser = model_to_dict(
@@ -523,7 +523,8 @@ class Webhook(APIView):
         if not order_handler:
             return Response({"error": "Не известная платежка"}, status=status.HTTP_404_NOT_FOUND)
         request_data = request.data
-        if request.headers.get("X-Signature"):
+        request_data["headers"] = request.headers
+        if request.headers.get("X-Signature"):  # Эту часть можно убрать, как поправим в интеграциях
             request_data["signature"] = request.headers.get("X-Signature")
         order_data = order_handler(request_data, new=False)
         if not order_data.validate_signature():

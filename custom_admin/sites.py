@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.http import HttpResponseRedirect
 from UsersApp.models import UserTwoFactorAuthData
-from UsersApp.views import AdminConfirmTwoFactorAuthView, AdminSetupTwoFactorAuthView
+from UsersApp.views import AdminConfirmTwoFactorAuthView, AdminSetupTwoFactorAuthView, AdminRegistrationView, AgentUrlGenerationsView
 from FinanceApp.models import Orders
 from django.db.models import Sum
 
@@ -38,6 +38,8 @@ class CustomAdminSite(admin.AdminSite):
         extra_urlpatterns = [
             path("setup-2fa/", self.admin_view(AdminSetupTwoFactorAuthView.as_view()), name="setup-2fa"),
             path("confirm-2fa/", self.admin_view(AdminConfirmTwoFactorAuthView.as_view()), name="confirm-2fa"),
+            path("register/", self.admin_view(AdminRegistrationView.as_view()), name="register"),
+            path("agent-url-generate/", AgentUrlGenerationsView.as_view(), name="agent-url-generate"),
         ]
 
         return extra_urlpatterns + base_urlpatterns
