@@ -103,7 +103,7 @@ class OrdersAdmin(admin.ModelAdmin):
         "merchant_agent",
         "trader_agent",
         "country",
-        "requisite__currency__bank"
+        "requisite__currency__bank",
     )
 
     def get_list_filter(self, request):

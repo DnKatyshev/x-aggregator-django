@@ -7,6 +7,7 @@ from TraderApp.integrations.payup import PayupDataMap
 from TraderApp.integrations.sweets import SweetsDataMap
 from TraderApp.integrations.xpayments import XPayments, XPaymentsDataMap
 from TraderApp.integrations.paymatrix import PaymatrixDataMap
+from TraderApp.integrations.aispay import AisPayDataMap
 
 
 ORDER_DATA = {
@@ -19,6 +20,7 @@ ORDER_DATA = {
     "Fireex": FireexDataMap,
     "BNPay": BNPayDataMap,
     "Paymatrix": PaymatrixDataMap,
+    "AisPay": AisPayDataMap,
 }
 
 REQUEST_DATA = {

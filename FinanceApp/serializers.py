@@ -25,6 +25,7 @@ from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
 from TraderApp.integrations.paymatrix import Paymatrix
+from TraderApp.integrations.aispay import AisPay
 from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails
 from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 from utils.calculate import CalcCourse
@@ -318,6 +319,8 @@ def gen_payload(trader: Trader, order: Orders, way):
             return BNPay().create_order(order, way)
         case "Paymatrix":
             return Paymatrix().create_order(order, way)
+        case "AisPay":
+            return AisPay().create_order(order, way)
         case _:
             return {}, {"currency": order.direction.give_away.code}
 
