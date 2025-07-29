@@ -280,14 +280,10 @@ class AisPayDataMap(DataMap):
         return bank.goatx_bank.code
 
     def requisite_card(self) -> str:
-        if "card_number" in self.raw:
-            return self.raw.get("bank_account", "")
-        return ""
+        return self.raw.get("card_number", "")
 
     def requisite_phone(self) -> str:
-        if "phone_number" in self.raw:
-            return self.raw.get("bank_account", "")
-        return ""
+        return self.raw.get("phone_number", "")
 
     def requisite_bank_account(self) -> str:
         return self.raw.get("bank_account", None) or self.raw.get("bic_number", None) or ""
