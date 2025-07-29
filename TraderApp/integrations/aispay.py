@@ -294,6 +294,8 @@ class AisPayDataMap(DataMap):
 
     def validate_signature(self):
         if not self.new:
+            if 'sign' not in self.raw:
+                return False
             sign = self.raw.pop("sign")
             msg = json.dumps(self.raw, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
             generated_signature = hmac.new(key=AISPAY_SECRET.encode("utf-8"), msg=msg, digestmod=hashlib.sha256).hexdigest()
