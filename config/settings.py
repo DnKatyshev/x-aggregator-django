@@ -193,6 +193,9 @@ BNPAY_SECRET = os.getenv("BNPAY_SECRET", None)
 WELLBIT_API_KEY = os.getenv("WELLBIT_API_KEY", None)
 WELLBIT_SECRET = os.getenv("WELLBIT_SECRET", None)
 
+HM_AUTH_TOKEN = os.getenv("HM_AUTH_TOKEN", None)
+HM_SIGN_TOKEN = os.getenv("HM_SIGN_TOKEN", None)
+
 STATIC_URL = "/static/"
 
 # 1) Where collectstatic will dump everything for production

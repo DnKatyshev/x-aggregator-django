@@ -1,9 +1,14 @@
+import json
 import logging
+from urllib.parse import urlparse
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from MerchantApp.integrations.wellbit import WellbitDataMap, HeaderTokenAuthentication, Wellbit
+from MerchantApp.integrations.honeymoney import HoneyMoneyDataMap, HoneyMoney
+from MerchantApp.integrations.honeymoney import HeaderTokenAuthentication as HTAHoneyMoney
+from MerchantApp.integrations.wellbit import WellbitDataMap, Wellbit
+from MerchantApp.integrations.wellbit import HeaderTokenAuthentication as HTAWellbit
 from MerchantApp.models import Merchant
 
 from .models import Deposit, Orders
@@ -23,8 +28,20 @@ def send_callback(order: Orders):
                 "payment_id": order_.invid,
                 "payment_status": status_reverse.get(order_.status),
             }
-            signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, payload)
+            signature = HTAWellbit()._generate_hmac_signature_with_sorting(Wellbit().secret_key, payload)
             header = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
+            return payload, header
+        elif merchant.title == "HoneyMoney":
+            clean_data = HoneyMoneyDataMap({})
+            status_reverse = {v: k for k, v in clean_data.STATUS_MAPPING.items()}
+            print(status_reverse)
+            payload = {
+                "hmId": order_.invid,
+                "amount": order_.incoming_amount,
+                "status": status_reverse.get(order_.status),
+            }
+            signature = HTAHoneyMoney()._generate_hmac_signature(json.dumps(payload), HoneyMoney().secret_key, urlparse(merchant.callback_order).path)
+            header = {"Authorization": f"Bearer {HoneyMoney().api_key}", "X-Signature": signature, "Content-Type": "application/json"}
             return payload, header
         else:
             payload = {
@@ -40,6 +57,7 @@ def send_callback(order: Orders):
 
     if order.merchant.callback_order:
         data, headers = gen_data(order, order.merchant)
+        print(f"!!!!! {data} {headers}")
         send_order_task.delay(order.merchant.callback_order, data, headers=headers)
         logger.info(f"Уведомление отправлено {order.merchant.title}, Order ID: {order.id}")
     else:
