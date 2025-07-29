@@ -240,7 +240,7 @@ class AisPay:
 
 
 class AisPayDataMap(DataMap):
-    STATUS_MAPPING = {"FAILED": Orders.Status.COMPLETED, "PROCESSING": Orders.Status.PENDING, "SUCCESS": Orders.Status.COMPLETED}
+    STATUS_MAPPING = {"FAILED": Orders.Status.CANCELED, "PROCESSING": Orders.Status.PENDING, "SUCCESS": Orders.Status.COMPLETED}
     operation_type = {}
     PAYMENT_METHOD_MAPPING = {
         2: "card",
