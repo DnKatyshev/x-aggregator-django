@@ -25,6 +25,8 @@ class Wellbit:
         self.api_key = api_key
         self.secret_key = secret_key
 
+
+
     def get_banks(self):
         return [
             {"bank_name": "Т-Банк (Тинькоф)", "bank_code": "TCSBRUB"},
@@ -102,9 +104,31 @@ class Wellbit:
             {"bank_name": "Центр-инвест Банк", "bank_code": "CIBRUB"},
             {"bank_name": "Банк Хлынов", "bank_code": "HLNVBRUB"},
             {"bank_name": "Долинск Банк", "bank_code": "DLNSKRUB"},
+            {"bank_name": "Банк Мир Привелегий", "bank_code": "mpbankrub"},
+            {"bank_name": "Тимер Банк", "bank_code": "TIMRUB"},
+            {"bank_name": "Банк Итуруп", "bank_code": "ITURRUB"},
+            {"bank_name": "Северный Народный Банк", "bank_code": "SEVERRUB"},
+            {"bank_name": "Реалист Банк", "bank_code": "REALISTRUB"},
+            {"bank_name": "Миллионбанк", "bank_code": "MILLRUB"},
+            {"bank_name": "АКБ Приморье", "bank_code": "AKBPRUB"},
+            {"bank_name": "АТБ", "bank_code": "ATBRUB"},
+            {"bank_name": "Алмазэргиэнбанк", "bank_code": "ALMZRUB"},
+            {"bank_name": "Энергобанк", "bank_code": "ENRGRUB"},
+            {"bank_name": "БЖФ Банк", "bank_code": "BGFRUB"},
+            {"bank_name": "Ренессанс банк", "bank_code": "RENSRUB"},
+            {"bank_name": "КТБ", "bank_code": "KTBRUB"},
+            {"bank_name": "ЦУПИС", "bank_code": "CUPRUB"},
+            {"bank_name": "Контур банк", "bank_code": "KONTRUB"},
+            {"bank_name": "Евроальянс банк", "bank_code": "EURALRUB"},
+            {"bank_name": "Примсоцбанк", "bank_code": "PRSOCRUB"},
+            {"bank_name": "Авито", "bank_code": "AVITORUB"},
+            {"bank_name": "АКБ Ланта-Банк", "bank_code": "AKBLARUB"},
+            {"bank_name": "Нокссбанк", "bank_code": "NOXRUB"},
+            {"bank_name": "ЦБР", "bank_code": "CBRRUB"},
+            {"bank_name": "Интеза банк", "bank_code": "INTZARUB"},
+            {"bank_name": "Лучи", "bank_code": "LUCHIRUB"},
+            {"bank_name": "ТКБ Банк", "bank_code": "TKBBRUB"},
         ]
-
-
 class HeaderTokenAuthentication(BaseAuthentication):
     def authenticate(self, request):
         api_key = request.headers.get("x-api-key")
