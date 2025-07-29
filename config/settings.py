@@ -197,6 +197,7 @@ PAYMATRIX_OTP_TOKEN = os.getenv("PAYMATRIX_OTP_TOKEN", None)
 PAYMATRIX_SSO_LOGIN = os.getenv("PAYMATRIX_SSO_LOGIN", None)
 
 AISPAY_API_KEY = os.getenv("AISPAY_API_KEY", None)
+AISPAY_SECRET = os.getenv("AISPAY_SECRET", None)
 
 STATIC_URL = "/static/"
 
