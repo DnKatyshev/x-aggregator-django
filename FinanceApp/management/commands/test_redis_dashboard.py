@@ -147,7 +147,7 @@ class Command(BaseCommand):
         
         try:
             # Get a sample queryset
-            queryset = Orders.objects.all()[:100]  # First 100 orders
+            queryset = Orders.objects.all()
             user_groups = {'Admin'}  # Mock admin user
             
             # Calculate dashboard metrics
