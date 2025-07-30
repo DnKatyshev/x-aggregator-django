@@ -10,7 +10,8 @@ from django.utils import timezone
 from FinanceApp.models import Orders
 from TraderApp.integrations.basic import DataMap
 from TraderApp.models import TraderBanks
-from config.settings import AISPAY_API_KEY
+from config.settings import AISPAY_API_KEY, AISPAY_SECRET
+import hmac
 
 logger = logging.getLogger(__name__)
 
@@ -292,7 +293,13 @@ class AisPayDataMap(DataMap):
         return self.raw.get("name", "")
 
     def validate_signature(self):
-        # нечего валидировать, у них нет сигнатуры
+        if not self.new:
+            if 'sign' not in self.raw:
+                return False
+            sign = self.raw.pop("sign")
+            msg = json.dumps(self.raw, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            generated_signature = hmac.new(key=AISPAY_SECRET.encode("utf-8"), msg=msg, digestmod=hashlib.sha256).hexdigest()
+            return generated_signature == sign
         return True
 
     def __str__(self) -> str:

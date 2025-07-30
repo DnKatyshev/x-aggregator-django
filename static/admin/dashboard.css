@@ -7,16 +7,16 @@
     --dashboard-bg-card: rgba(255, 255, 255, 0.15);
     --dashboard-bg-card-hover: rgba(255, 255, 255, 0.25);
     --dashboard-border: rgba(255, 255, 255, 0.2);
-    --dashboard-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-    --dashboard-shadow-hover: 0 8px 30px rgba(0, 0, 0, 0.15);
-    --dashboard-radius: 12px;
-    --dashboard-radius-small: 8px;
-    --dashboard-spacing: 20px;
-    --dashboard-spacing-small: 15px;
-    --dashboard-spacing-xs: 10px;
+    --dashboard-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    --dashboard-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.15);
+    --dashboard-radius: 8px;
+    --dashboard-radius-small: 6px;
+    --dashboard-spacing: 12px;
+    --dashboard-spacing-small: 8px;
+    --dashboard-spacing-xs: 6px;
 }
 
-/* Dashboard Container */
+/* Dashboard Container - More Compact */
 .dashboard-container {
     background: linear-gradient(135deg, var(--dashboard-primary) 0%, var(--dashboard-secondary) 100%);
     border-radius: var(--dashboard-radius);
@@ -24,12 +24,12 @@
     margin-bottom: var(--dashboard-spacing);
     box-shadow: var(--dashboard-shadow);
     color: var(--dashboard-text);
-    animation: fadeInUp 0.6s ease-out;
+    animation: fadeInUp 0.4s ease-out;
     position: relative;
     overflow: hidden;
 }
 
-/* Add subtle pattern overlay */
+/* Subtle pattern overlay - lighter */
 .dashboard-container::before {
     content: '';
     position: absolute;
@@ -37,8 +37,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-image: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
-                      radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+    background-image: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.05) 0%, transparent 50%);
     pointer-events: none;
     z-index: 1;
 }
@@ -48,157 +47,120 @@
     z-index: 2;
 }
 
-/* Dashboard Header */
+/* Dashboard Header - Compact */
 .dashboard-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: var(--dashboard-spacing);
+    margin-bottom: var(--dashboard-spacing-small);
     flex-wrap: wrap;
     gap: var(--dashboard-spacing-xs);
 }
 
 .dashboard-header h3 {
     margin: 0;
-    font-size: clamp(18px, 4vw, 24px);
+    font-size: 18px;
     font-weight: 600;
-    background: linear-gradient(135deg, #fff 0%, rgba(255, 255, 255, 0.8) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
 }
 
 .date-range, 
 .total-orders {
     background: var(--dashboard-bg-card);
-    padding: 8px 16px;
-    border-radius: 25px;
-    font-size: clamp(12px, 2.5vw, 14px);
+    padding: 4px 10px;
+    border-radius: 15px;
+    font-size: 12px;
     font-weight: 500;
     border: 1px solid var(--dashboard-border);
-    backdrop-filter: blur(10px);
-    transition: all 0.3s ease;
+    transition: all 0.2s ease;
 }
 
-.date-range:hover,
-.total-orders:hover {
-    background: var(--dashboard-bg-card-hover);
-    transform: translateY(-1px);
-}
-
-/* Dashboard Metrics Grid */
+/* Compact Dashboard Metrics Grid */
 .dashboard-metrics {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: var(--dashboard-spacing-small);
     align-items: stretch;
 }
 
-/* Metric Cards */
+/* Compact Metric Cards */
 .metric-card {
     background: var(--dashboard-bg-card);
-    backdrop-filter: blur(15px);
+    backdrop-filter: blur(10px);
     border: 1px solid var(--dashboard-border);
     border-radius: var(--dashboard-radius-small);
-    padding: var(--dashboard-spacing);
+    padding: 10px 12px;
     display: flex;
     align-items: center;
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.3s ease;
     cursor: help;
     position: relative;
     overflow: hidden;
-    min-height: 100px;
-}
-
-.metric-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
-    transition: left 0.6s ease;
-}
-
-.metric-card:hover::before {
-    left: 100%;
+    min-height: 60px;
 }
 
 .metric-card:hover {
     background: var(--dashboard-bg-card-hover);
-    transform: translateY(-4px) scale(1.02);
+    transform: translateY(-2px);
     box-shadow: var(--dashboard-shadow-hover);
     border-color: rgba(255, 255, 255, 0.3);
 }
 
-.metric-card:active {
-    transform: translateY(-2px) scale(1.01);
-}
-
 .metric-icon {
-    font-size: clamp(28px, 6vw, 36px);
-    margin-right: var(--dashboard-spacing-small);
+    font-size: 24px;
+    margin-right: 10px;
     opacity: 0.9;
-    transition: all 0.3s ease;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+    transition: all 0.2s ease;
+    flex-shrink: 0;
 }
 
 .metric-card:hover .metric-icon {
     opacity: 1;
-    transform: scale(1.1) rotate(5deg);
+    transform: scale(1.1);
 }
 
 .metric-content {
     flex: 1;
-    min-width: 0; /* Prevents overflow issues */
+    min-width: 0;
 }
 
 .metric-label {
-    font-size: clamp(13px, 3vw, 15px);
+    font-size: 11px;
     opacity: 0.9;
-    margin-bottom: 5px;
+    margin-bottom: 2px;
     font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
 }
 
 .metric-value {
-    font-size: clamp(20px, 5vw, 28px);
+    font-size: 20px;
     font-weight: 700;
     line-height: 1.1;
     word-break: break-word;
-    background: linear-gradient(135deg, #fff 0%, rgba(255, 255, 255, 0.9) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
 }
 
-/* Enhanced Tooltips */
-.metric-card {
-    position: relative;
-}
-
+/* Compact Tooltips */
 .metric-card::after {
     content: attr(data-tooltip);
     position: absolute;
-    bottom: calc(100% + 10px);
+    bottom: calc(100% + 8px);
     left: 50%;
-    transform: translateX(-50%) translateY(10px);
+    transform: translateX(-50%) translateY(5px);
     background: rgba(0, 0, 0, 0.9);
     color: white;
-    padding: 12px 16px;
+    padding: 8px 10px;
     border-radius: var(--dashboard-radius-small);
-    font-size: 13px;
-    line-height: 1.4;
+    font-size: 11px;
+    line-height: 1.3;
     white-space: normal;
-    max-width: 250px;
+    max-width: 200px;
     text-align: center;
     opacity: 0;
     pointer-events: none;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.2s ease;
     z-index: 1000;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .metric-card:hover::after {
@@ -206,79 +168,255 @@
     transform: translateX(-50%) translateY(0);
 }
 
-/* Tooltip arrow */
-.metric-card:hover::before {
-    content: '';
-    position: absolute;
-    bottom: calc(100% + 5px);
-    left: 50%;
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-top-color: rgba(0, 0, 0, 0.9);
-    z-index: 1001;
+/* Redis Data Reset Notice */
+.redis-notice {
+    background: rgba(255, 193, 7, 0.2);
+    border: 1px solid rgba(255, 193, 7, 0.4);
+    color: #fff3cd;
+    padding: 6px 10px;
+    border-radius: var(--dashboard-radius-small);
+    font-size: 11px;
+    text-align: center;
+    margin-bottom: var(--dashboard-spacing-small);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
 }
 
-/* Empty State */
+/* Trader Priorities Section - Keep Structure, Make Compact */
+.trader-priorities-section {
+    margin-top: 20px;
+}
+
+.trader-priorities-section h3 {
+    color: white;
+    margin-bottom: 15px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.priorities-legend {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 12px;
+    font-size: 11px;
+}
+
+.trader-priorities-chart {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 12px;
+    height: 200px;
+    padding: 12px;
+    background: rgba(255,255,255,0.1);
+    border-radius: var(--dashboard-radius);
+    overflow-x: auto;
+}
+
+.trader-priority-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 60px;
+}
+
+.trader-priority-column > div:first-child {
+    writing-mode: vertical-lr;
+    text-orientation: mixed;
+    font-weight: 600;
+    font-size: 10px;
+    color: #333;
+    background: #f0f0f0;
+    padding: 5px 2px;
+    border-radius: 4px 4px 0 0;
+    text-align: center;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.priority-bar {
+    width: 45px;
+    border: 2px solid #333;
+    border-radius: 0 0 6px 6px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 40px;
+}
+
+.priority-bar:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+/* Priority percentage label */
+.priority-bar > div:first-child {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.8);
+    color: white;
+    padding: 1px 5px;
+    border-radius: 8px;
+    font-size: 9px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+/* Trader statistics summary - Compact */
+.trader-priorities-section > div:last-child {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.trader-priorities-section > div:last-child > div {
+    background: rgba(255,255,255,0.1);
+    padding: 8px;
+    border-radius: var(--dashboard-radius-small);
+    text-align: center;
+}
+
+.trader-priorities-section > div:last-child > div > div:first-child {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.trader-priorities-section > div:last-child > div > div:last-child {
+    font-size: 10px;
+    opacity: 0.9;
+}
+
+/* Empty State - Compact */
 .dashboard-empty {
     text-align: center;
-    padding: 40px var(--dashboard-spacing);
+    padding: 20px;
     background: var(--dashboard-bg-card);
     border-radius: var(--dashboard-radius-small);
     margin-top: var(--dashboard-spacing);
-    border: 2px dashed var(--dashboard-border);
+    border: 1px dashed var(--dashboard-border);
 }
 
 .dashboard-empty p {
     margin: 0;
-    font-size: clamp(14px, 3.5vw, 18px);
+    font-size: 14px;
     opacity: 0.8;
     font-style: italic;
 }
 
-/* Error State */
+/* Error State - Compact */
 .dashboard-error {
     background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
     border: 1px solid rgba(255, 255, 255, 0.3);
     color: white;
-    padding: var(--dashboard-spacing-small);
+    padding: 10px;
     border-radius: var(--dashboard-radius-small);
     margin-bottom: var(--dashboard-spacing);
     box-shadow: var(--dashboard-shadow);
-    animation: shake 0.5s ease-in-out;
 }
 
 .dashboard-error p {
     margin: 0;
     font-weight: 600;
-    font-size: clamp(14px, 3vw, 16px);
+    font-size: 13px;
 }
 
-/* Loading State */
-.dashboard-loading {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 40px;
-    background: var(--dashboard-bg-card);
+/* Enhanced metric cards with specific tooltips */
+.metric-card {
+    position: relative;
+    transition: transform 0.2s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+}
+
+.metric-card::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.9);
+    color: white;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 1000;
+    margin-bottom: 5px;
+    max-width: 180px;
+    white-space: normal;
+}
+
+.metric-card:hover::after {
+    opacity: 1;
+}
+
+/* Стили для детального отображения Redis статистики */
+.redis-details {
+    margin-top: 15px;
+    padding: 10px;
+    background: rgba(255,255,255,0.1);
     border-radius: var(--dashboard-radius-small);
-    margin: var(--dashboard-spacing) 0;
+    border: 1px solid rgba(255,255,255,0.2);
 }
 
-.dashboard-loading::after {
-    content: '';
-    width: 40px;
-    height: 40px;
-    border: 4px solid rgba(255, 255, 255, 0.3);
-    border-top: 4px solid white;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
+.redis-details h4 {
+    color: white;
+    margin-bottom: 8px;
+    font-size: 14px;
 }
 
+.trader-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
 
+.trader-item {
+    background: rgba(255,255,255,0.05);
+    padding: 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.1);
+}
+
+.trader-name {
+    font-weight: bold;
+    color: #4CAF50;
+    margin-bottom: 4px;
+    font-size: 12px;
+}
+
+.trader-stats {
+    font-size: 10px;
+    color: rgba(255,255,255,0.8);
+}
+
+.priority-high { color: #4CAF50; }
+.priority-medium { color: #FF9800; }
+.priority-low { color: #F44336; }
+
+/* Animations */
 @keyframes fadeInUp {
     from {
         opacity: 0;
-        transform: translateY(30px);
+        transform: translateY(20px);
     }
     to {
         opacity: 1;
@@ -286,49 +424,34 @@
     }
 }
 
-@keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    75% { transform: translateX(5px); }
-}
-
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-
-@keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.7; }
-}
-
 /* ==========================================================================
-   Responsive Design
+   Responsive Design - Compact
    ========================================================================== */
 
 /* Large Desktop */
 @media (min-width: 1400px) {
     .dashboard-metrics {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
     }
 }
 
 /* Desktop */
 @media (min-width: 1200px) and (max-width: 1399px) {
     .dashboard-metrics {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, 1fr);
     }
 }
 
 /* Tablet Large */
 @media (min-width: 992px) and (max-width: 1199px) {
     .dashboard-metrics {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: var(--dashboard-spacing-small);
     }
     
     .metric-card {
-        padding: 18px;
-        min-height: 90px;
+        padding: 8px 10px;
+        min-height: 55px;
     }
 }
 
@@ -344,154 +467,93 @@
     }
     
     .metric-card {
-        padding: 16px;
-        min-height: 85px;
+        padding: 8px;
+        min-height: 50px;
     }
     
     .metric-icon {
-        margin-right: 12px;
+        margin-right: 8px;
+        font-size: 20px;
+    }
+
+    .metric-value {
+        font-size: 16px;
     }
 }
 
 /* Mobile Large */
 @media (min-width: 576px) and (max-width: 767px) {
-    .dashboard-container {
-        padding: var(--dashboard-spacing-small);
-        margin-bottom: var(--dashboard-spacing-small);
-        border-radius: var(--dashboard-radius-small);
-    }
-    
-    .dashboard-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--dashboard-spacing-xs);
-        margin-bottom: var(--dashboard-spacing-small);
-    }
-    
     .dashboard-metrics {
-        grid-template-columns: 1fr;
-        gap: 12px;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
     }
     
     .metric-card {
-        padding: 16px;
-        min-height: 80px;
-        border-radius: 10px;
+        padding: 6px 8px;
+        min-height: 45px;
     }
     
     .metric-icon {
-        margin-right: 12px;
+        margin-right: 6px;
+        font-size: 18px;
     }
-    
-    .date-range, 
-    .total-orders {
-        padding: 6px 12px;
-        border-radius: 20px;
+
+    .metric-value {
+        font-size: 14px;
+    }
+
+    .metric-label {
+        font-size: 9px;
     }
 }
 
 /* Mobile */
 @media (max-width: 575px) {
-    :root {
-        --dashboard-spacing: 15px;
-        --dashboard-spacing-small: 12px;
-        --dashboard-spacing-xs: 8px;
-    }
-    
     .dashboard-container {
-        padding: var(--dashboard-spacing);
-        margin-bottom: var(--dashboard-spacing);
-        border-radius: var(--dashboard-radius-small);
-    }
-    
-    .dashboard-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--dashboard-spacing-xs);
-        margin-bottom: var(--dashboard-spacing-small);
+        padding: 8px;
     }
     
     .dashboard-metrics {
         grid-template-columns: 1fr;
-        gap: var(--dashboard-spacing-xs);
+        gap: 6px;
     }
     
     .metric-card {
-        padding: 14px;
-        border-radius: var(--dashboard-radius-small);
-        min-height: 75px;
-        flex-direction: row;
-        align-items: center;
+        padding: 6px 8px;
+        min-height: 40px;
     }
     
     .metric-icon {
-        margin-right: var(--dashboard-spacing-xs);
-        flex-shrink: 0;
+        margin-right: 6px;
+        font-size: 16px;
     }
-    
-    .metric-content {
-        flex: 1;
-        min-width: 0;
+
+    .metric-value {
+        font-size: 14px;
     }
-    
-    .date-range, 
-    .total-orders {
-        padding: 4px 10px;
-        border-radius: 15px;
-        width: 100%;
-        text-align: center;
-        margin-bottom: 5px;
+
+    .metric-label {
+        font-size: 9px;
     }
-    
-    /* Disable hover effects on mobile */
-    .metric-card:hover {
-        transform: none;
-        background: var(--dashboard-bg-card);
+
+    .trader-priorities-chart {
+        height: 150px;
+        padding: 8px;
+        gap: 8px;
     }
-    
-    /* Mobile-specific tooltip positioning */
-    .metric-card::after {
-        bottom: auto;
-        top: calc(100% + 10px);
-        max-width: 200px;
-        font-size: 12px;
-        padding: 8px 12px;
+
+    .trader-priority-column {
+        min-width: 50px;
     }
-    
-    .dashboard-empty {
-        padding: 30px var(--dashboard-spacing-small);
+
+    .priority-bar {
+        width: 35px;
     }
 }
 
-/* Mobile Small */
-@media (max-width: 400px) {
-    .dashboard-container {
-        padding: 12px;
-        border-radius: 8px;
-    }
-    
-    .metric-card {
-        padding: 12px;
-        min-height: 70px;
-    }
-    
-    .metric-icon {
-        margin-right: 8px;
-    }
-    
-    .dashboard-empty {
-        padding: 25px 15px;
-    }
-}
-
-/* ==========================================================================
-   Touch and Interaction Improvements
-   ========================================================================== */
-
-/* Better touch targets for mobile */
+/* Touch device optimizations */
 @media (hover: none) and (pointer: coarse) {
     .metric-card {
-        min-height: 80px;
         cursor: default;
     }
     
@@ -501,88 +563,30 @@
         transition: all 0.1s ease;
     }
     
-    /* Hide tooltips on touch devices */
     .metric-card::after {
         display: none;
     }
 }
 
-/* ==========================================================================
-   Accessibility Improvements
-   ========================================================================== */
-
-/* Focus styles for keyboard navigation */
-.metric-card:focus {
-    outline: 2px solid rgba(255, 255, 255, 0.8);
-    outline-offset: 2px;
-}
-
-/* Reduced motion for users who prefer it */
-@media (prefers-reduced-motion: reduce) {
-    * {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
-    
-    .metric-card:hover {
-        transform: none;
-    }
-}
-
-/* High contrast mode */
-@media (prefers-contrast: high) {
-    :root {
-        --dashboard-bg-card: rgba(255, 255, 255, 0.3);
-        --dashboard-bg-card-hover: rgba(255, 255, 255, 0.4);
-        --dashboard-border: rgba(255, 255, 255, 0.6);
-    }
-    
-    .dashboard-container {
-        border: 2px solid #fff;
-    }
-    
-    .metric-card {
-        border: 2px solid rgba(255, 255, 255, 0.6);
-    }
-}
-
-/* Dark theme support */
-@media (prefers-color-scheme: dark) {
-    :root {
-        --dashboard-primary: #2d3748;
-        --dashboard-secondary: #4a5568;
-    }
-    
-    .dashboard-error {
-        background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
-    }
-}
-
-/* ==========================================================================
-   Print Styles
-   ========================================================================== */
-
+/* Print styles */
 @media print {
     .dashboard-container {
         background: #f8f9fa !important;
         color: #000 !important;
         box-shadow: none !important;
         border: 1px solid #dee2e6 !important;
-        break-inside: avoid;
-        page-break-inside: avoid;
     }
     
     .dashboard-metrics {
-        grid-template-columns: repeat(2, 1fr) !important;
-        gap: 15px !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 10px !important;
     }
     
     .metric-card {
         background: #fff !important;
         border: 1px solid #dee2e6 !important;
-        break-inside: avoid;
-        page-break-inside: avoid;
+        min-height: 40px !important;
+        padding: 6px 8px !important;
     }
     
     .metric-icon {
@@ -592,27 +596,5 @@
     .metric-value,
     .metric-label {
         color: #000 !important;
-        -webkit-text-fill-color: #000 !important;
     }
-    
-    .dashboard-container::before {
-        display: none;
-    }
-}
-
-/* ==========================================================================
-   Performance Optimizations
-   ========================================================================== */
-
-/* Use hardware acceleration for smooth animations */
-.metric-card,
-.dashboard-container {
-    will-change: transform;
-    transform: translateZ(0);
-}
-
-/* Optimize for rendering performance */
-.metric-card::before,
-.dashboard-container::before {
-    will-change: transform, opacity;
 }
