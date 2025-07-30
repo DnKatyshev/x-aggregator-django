@@ -3,6 +3,7 @@ import logging
 from django.db import transaction
 
 from MainApp.models import Banks
+from MerchantApp.integrations.honeymoney import HoneyMoney
 from MerchantApp.integrations.wellbit import Wellbit
 from MerchantApp.models import Merchant, MerchantBanks
 
@@ -13,6 +14,7 @@ class MerchantMappingBanks:
     def __init__(self):
         self.partner_data = {
             "Wellbit": Wellbit().get_banks(),
+            "HoneyMoney": HoneyMoney().get_banks(),
         }
 
     def mapping(self):
@@ -49,3 +51,6 @@ class MerchantMappingBanks:
 
     def _wellbit_mapping(self, data):
         return (data["bank_code"], data["bank_name"], None, None)
+
+    def _honeymoney_mapping(self, data):
+        return (data, data, None, None)
