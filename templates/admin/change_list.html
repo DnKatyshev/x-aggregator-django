@@ -5,14 +5,31 @@
 {{ block.super }}
 <link rel="stylesheet" type="text/css" href="{% static 'admin/dashboard.css' %}">
 <style>
-/* Enhanced metric cards */
+/* Компактные карточки метрик */
+.dashboard-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin: 15px 0;
+}
+
 .metric-card {
+    background: rgba(71, 85, 105, 0.8);
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
     position: relative;
-    transition: transform 0.2s ease;
+    transition: all 0.2s ease;
+    min-height: 50px;
 }
 
 .metric-card:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(148, 163, 184, 0.3);
 }
 
 .metric-card::after {
@@ -23,9 +40,9 @@
     transform: translateX(-50%);
     background: rgba(0,0,0,0.9);
     color: white;
-    padding: 8px 12px;
+    padding: 6px 10px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 11px;
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
@@ -38,21 +55,47 @@
     opacity: 1;
 }
 
+.metric-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.metric-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.metric-label {
+    font-size: 11px;
+    color: #94a3b8;
+    font-weight: 500;
+    margin-bottom: 2px;
+    line-height: 1.2;
+}
+
+.metric-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: #e2e8f0;
+    line-height: 1.2;
+}
+
 .dashboard-empty {
     text-align: center;
-    padding: 40px;
+    padding: 30px;
     color: white;
     font-style: italic;
-    font-size: 16px;
+    font-size: 14px;
 }
 
 .dashboard-error {
     background: rgba(231, 76, 60, 0.8);
     color: white;
-    padding: 15px;
-    border-radius: 8px;
-    margin: 15px 0;
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin: 10px 0;
     border: 1px solid rgba(255,255,255,0.3);
+    font-size: 14px;
 }
 
 .dashboard-error p {
@@ -60,49 +103,249 @@
     font-weight: 600;
 }
 
-/* Стили для детального отображения Redis статистики */
-.redis-details {
-    margin-top: 20px;
-    padding: 15px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.2);
+/* Компактная секция трейдеров */
+.traders-compact-section {
+    margin: 15px 0;
+    background: rgba(71, 85, 105, 0.6);
+    border-radius: 10px;
+    padding: 14px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
-.redis-details h4 {
-    color: white;
-    margin-bottom: 10px;
-    font-size: 16px;
-}
-
-.trader-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 10px;
-    margin-top: 10px;
-}
-
-.trader-item {
-    background: rgba(255,255,255,0.05);
+.traders-compact-chart {
+    display: flex;
+    align-items: end;
+    gap: 6px;
     padding: 10px;
+    background: rgba(30, 41, 59, 0.4);
     border-radius: 6px;
-    border: 1px solid rgba(255,255,255,0.1);
+    min-height: 100px;
+    overflow-x: auto;
 }
 
-.trader-name {
-    font-weight: bold;
-    color: #4CAF50;
-    margin-bottom: 5px;
+.trader-compact-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 40px;
 }
 
-.trader-stats {
+.priority-bar-compact {
+    width: 32px;
+    border-radius: 3px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: rgba(71, 85, 105, 0.3);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.priority-bar-compact:hover {
+    transform: scale(1.05);
+    box-shadow: 0 3px 10px rgba(148, 163, 184, 0.4);
+    border-color: rgba(226, 232, 240, 0.6);
+}
+
+.trader-compact-column:hover .trader-name-compact {
+    color: #e2e8f0;
+    transform: scale(1.03);
+}
+
+.priority-percentage-compact {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(30, 41, 59, 0.9);
+    color: #e2e8f0;
+    padding: 1px 3px;
+    border-radius: 4px;
+    font-size: 8px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.failure-section-compact {
+    background: linear-gradient(180deg, #f59e0b, #d97706);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 9px;
+    color: white;
+    min-height: 12px;
+}
+
+.success-section-compact {
+    background: linear-gradient(180deg, #22c55e, #16a34a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 9px;
+    color: white;
+    min-height: 12px;
+}
+
+.trader-name-compact {
+    font-size: 9px;
+    color: #94a3b8;
+    text-align: center;
+    margin-top: 3px;
+    max-width: 40px;
+    line-height: 1.1;
+    font-weight: 500;
+}
+
+/* Debug section styling */
+.debug-section {
+    background: rgba(255, 0, 0, 0.1);
+    padding: 8px 12px;
+    margin: 8px 0;
+    border-radius: 6px;
+    font-size: 11px;
+    color: white;
+    border: 1px solid rgba(255, 0, 0, 0.3);
+}
+
+.debug-section.success {
+    background: rgba(0, 255, 0, 0.1);
+    border-color: rgba(0, 255, 0, 0.3);
+}
+
+/* Компактный тултип */
+#trader-tooltip {
+    position: absolute;
+    background: rgba(30, 41, 59, 0.95);
+    color: #e2e8f0;
+    padding: 8px 12px;
+    border-radius: 6px;
     font-size: 12px;
-    color: rgba(255,255,255,0.8);
+    z-index: 1000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    max-width: 200px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    backdrop-filter: blur(8px);
 }
 
-.priority-high { color: #4CAF50; }
-.priority-medium { color: #FF9800; }
-.priority-low { color: #F44336; }
+.tooltip-title {
+    font-weight: 600;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #06b6d4;
+}
+
+.tooltip-row {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+}
+
+.tooltip-time {
+    margin-top: 6px;
+    font-size: 10px;
+    opacity: 0.7;
+    font-style: italic;
+    text-align: center;
+    color: #94a3b8;
+}
+
+/* Анимация для компактных баров */
+@keyframes compactPulse {
+    0%, 100% { opacity: 0.9; }
+    50% { opacity: 1; }
+}
+
+.priority-bar-compact {
+    animation: compactPulse 3s ease-in-out infinite;
+}
+
+/* Redis уведомление */
+.redis-notice {
+    background: rgba(33, 150, 243, 0.2);
+    border: 1px solid rgba(33, 150, 243, 0.3);
+    color: white;
+    padding: 10px 16px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    text-align: center;
+    font-size: 13px;
+}
+
+/* Сообщение об отсутствии данных */
+.no-data-message {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-style: italic;
+    text-align: center;
+    background: rgba(30, 41, 59, 0.2);
+    border-radius: 6px;
+    border: 1px dashed rgba(148, 163, 184, 0.3);
+}
+
+/* Адаптивный дизайн */
+@media (max-width: 768px) {
+    .dashboard-metrics {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+    }
+    
+    .metric-card {
+        padding: 10px 12px;
+        min-height: 45px;
+    }
+    
+    .metric-icon {
+        font-size: 16px;
+    }
+    
+    .metric-value {
+        font-size: 14px;
+    }
+    
+    .traders-compact-chart {
+        gap: 4px;
+        padding: 8px;
+        min-height: 90px;
+    }
+    
+    .trader-compact-column {
+        min-width: 35px;
+    }
+    
+    .priority-bar-compact {
+        width: 28px;
+    }
+    
+    .trader-name-compact {
+        font-size: 8px;
+        max-width: 35px;
+    }
+    
+    .priority-percentage-compact {
+        font-size: 7px;
+        padding: 1px 2px;
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-metrics {
+        grid-template-columns: 1fr 1fr;
+    }
+}
 </style>
 {% endblock %}
 
@@ -112,15 +355,33 @@
 <!-- Dashboard for admins -->
 {% if show_dashboard and dashboard_data %}
 <div class="dashboard-container">
+
     <!-- Redis Data Reset Notice -->
-    {% if dashboard_data.redis_stats %}
+    {% if dashboard_data.redis_stats and dashboard_data.redis_stats.total_requests > 0 %}
     <div class="redis-notice">
         <span>⏰</span>
         <span>Данные Redis обновляются каждый час и накапливаются заново</span>
     </div>
     {% endif %}
 
-    <!-- Основные метрики -->
+    <!-- 🔧 DEBUG INFO (remove in production)
+    <div class="debug-section {% if dashboard_data.redis_stats and dashboard_data.redis_stats.trader_priorities %}success{% endif %}">
+        <strong>🔍 REDIS DEBUG INFO:</strong><br>
+        Dashboard data exists: {{ dashboard_data|yesno:"✅ YES,❌ NO" }}<br>
+        Redis stats exists: {{ dashboard_data.redis_stats|yesno:"✅ YES,❌ NO" }}<br>
+        
+        {% if dashboard_data.redis_stats %}
+        Redis total requests: {{ dashboard_data.redis_stats.total_requests|default:"0" }}<br>
+        Redis trader count: {{ dashboard_data.redis_stats.trader_priorities|length }}<br>
+        Redis traders: {% for name in dashboard_data.redis_stats.trader_priorities.keys %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}<br>
+        {% else %}
+        <span style="color: #ff6b6b;">❌ Redis stats is None/Empty</span><br>
+        {% endif %}
+        
+        <small style="opacity: 0.7;">🎯 Conversion: {{ dashboard_data.conversion|default:"N/A" }}%</small>
+    </div> -->
+
+    <!-- Основные метрики (убраны дубликаты) -->
     <div class="dashboard-metrics">
         <div class="metric-card" 
              data-tooltip="Общая сумма входящих платежей от клиентов по завершенным заявкам">
@@ -141,7 +402,7 @@
         </div>
 
         <div class="metric-card" 
-        data-tooltip="Средняя прибыль за день от общих комиссий системы по завершенным заявкам ({{ dashboard_data.completed_orders }} заявок)">
+             data-tooltip="Средняя прибыль за день от общих комиссий системы по завершенным заявкам ({{ dashboard_data.completed_orders }} заявок)">
             <div class="metric-icon">💸</div>
             <div class="metric-content">
                 <div class="metric-label">Профит</div>
@@ -149,121 +410,105 @@
             </div>
         </div>
 
-        <!-- New Redis Metrics Cards -->
+        <!-- Только общее количество запросов, остальное показано в графике трейдеров -->
         {% if dashboard_data.redis_stats %}
-        <div class="metric-card" 
-             data-tooltip="Средний приоритет трейдеров за последний час (обновляется каждый час)">
-            <div class="metric-icon">🎯</div>
-            <div class="metric-content">
-                <div class="metric-label">Приоритет</div>
-                <div class="metric-value">{{ dashboard_data.redis_stats.avg_priority|default_if_none:"0.00" }}</div>
-            </div>
-        </div>
-
         <div class="metric-card" 
              data-tooltip="Общее количество запросов к трейдерам за последний час (сбрасывается каждый час)">
             <div class="metric-icon">📊</div>
             <div class="metric-content">
-                <div class="metric-label">Количество запросов</div>
+                <div class="metric-label">Запросы</div>
                 <div class="metric-value">{{ dashboard_data.redis_stats.total_requests|default_if_none:"0" }}</div>
-            </div>
-        </div>
-
-        <div class="metric-card" 
-             data-tooltip="Количество успешных запросов, создавших заявки за последний час">
-            <div class="metric-icon">✅</div>
-            <div class="metric-content">
-                <div class="metric-label">Создано заявок</div>
-                <div class="metric-value">{{ dashboard_data.redis_stats.total_success|default_if_none:"0" }}</div>
-            </div>
-        </div>
-
-        <div class="metric-card" 
-             data-tooltip="Количество неуспешных запросов, не создавших заявки за последний час">
-            <div class="metric-icon">❌</div>
-            <div class="metric-content">
-                <div class="metric-label">Не создано заявок</div>
-                <div class="metric-value">{{ dashboard_data.redis_stats.total_failure|default_if_none:"0" }}</div>
             </div>
         </div>
         {% endif %}
     </div>
 
-    <!-- Диаграмма приоритетов трейдеров (отдельный блок) -->
-    {% if dashboard_data.redis_stats and dashboard_data.redis_stats.trader_priorities %}
-    <div class="trader-priorities-section" style="margin-top: 30px;">
-        <h3 style="color: white; margin-bottom: 20px; text-align: center;">
-            🎯 Приоритеты трейдеров за последний час
-        </h3>
+    <!-- Приоритеты трейдеров (здесь уже показаны детали: успешные, неуспешные, конверсия) -->
+    {% if dashboard_data.redis_stats %}
+    <div class="traders-compact-section">
         
-        <div class="priorities-legend" style="display: flex; justify-content: center; gap: 20px; margin-bottom: 15px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 16px; height: 16px; background: #4CAF50; border: 1px solid #333; border-radius: 3px;"></div>
-                <span style="color: white; font-size: 12px;">Успешные (внизу)</span>
+        <!-- Заголовок с статистикой -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 15px; font-weight: 600; color: #e2e8f0;">🎯 Приоритеты трейдеров</span>
+                <span style="font-size: 10px; color: #94a3b8; background: rgba(148, 163, 184, 0.1); padding: 2px 5px; border-radius: 6px;">за час</span>
             </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 16px; height: 16px; background: #ffeb3b; border: 1px solid #333; border-radius: 3px;"></div>
-                <span style="color: white; font-size: 12px;">Неуспешные (вверху)</span>
+            <div style="display: flex; gap: 10px; font-size: 11px;">
+                <span style="color: #22c55e;">✅ {{ dashboard_data.redis_stats.total_success }}</span>
+                <span style="color: #f59e0b;">❌ {{ dashboard_data.redis_stats.total_failure }}</span>
+                <span style="color: #06b6d4;">📊 {{ dashboard_data.redis_stats.request_conversion|floatformat:1 }}%</span>
             </div>
         </div>
-        
-        <div class="trader-priorities-chart" style="display: flex; align-items: end; justify-content: center; gap: 15px; height: 240px; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 8px; overflow-x: auto;">
-            {% for trader_name, trader_data in dashboard_data.redis_stats.trader_priorities.items %}
-            <div class="trader-priority-column" style="display: flex; flex-direction: column; align-items: center; min-width: 70px;">
-                
-                <!-- Имя трейдера (сбоку, вертикально) -->
-                <div style="writing-mode: vertical-lr; text-orientation: mixed; font-weight: 600; font-size: 11px; color: #333; background: #f0f0f0; padding: 6px 3px; border-radius: 4px 4px 0 0; text-align: center; min-height: 60px; display: flex; align-items: center; justify-content: center;">
-                    {{ trader_name }}
+
+        <!-- График -->
+        <div class="traders-compact-chart">
+            {% if dashboard_data.redis_stats.trader_priorities %}
+                {% for trader_name, trader_data in dashboard_data.redis_stats.trader_priorities.items %}
+                <div class="trader-compact-column">
+                    
+                    <!-- Бар приоритета -->
+                    <div class="priority-bar-compact" 
+                         style="height: {% if trader_data.priority > 0 %}{% widthratio trader_data.priority 100 70 %}{% else %}18{% endif %}px; min-height: 25px;"
+                         data-trader="{{ trader_name }}"
+                         data-priority="{{ trader_data.priority|floatformat:1 }}"
+                         data-success="{{ trader_data.success }}"
+                         data-failure="{{ trader_data.failure }}"
+                         data-total="{{ trader_data.total_requests }}">
+                        
+                        <!-- Процент приоритета -->
+                        <div class="priority-percentage-compact">
+                            {{ trader_data.priority|floatformat:0 }}%
+                        </div>
+                        
+                        {% if trader_data.failure > 0 %}
+                        <!-- Секция неуспешных -->
+                        <div class="failure-section-compact" style="flex: {{ trader_data.failure }};">
+                            {{ trader_data.failure }}
+                        </div>
+                        {% endif %}
+                        
+                        {% if trader_data.success > 0 %}
+                        <!-- Секция успешных -->
+                        <div class="success-section-compact" style="flex: {{ trader_data.success }};">
+                            {{ trader_data.success }}
+                        </div>
+                        {% endif %}
+                        
+                        {% if trader_data.total_requests == 0 %}
+                        <!-- Секция отсутствия данных -->
+                        <div style="background: rgba(71, 85, 105, 0.5); flex: 1; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 7px;">
+                            —
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Имя трейдера -->
+                    <div class="trader-name-compact">
+                        {{ trader_name|truncatechars:8 }}
+                    </div>
                 </div>
-                
-                <!-- Столбец приоритета -->
-                <div class="priority-bar" style="width: 50px; border: 2px solid #333; border-radius: 0 0 6px 6px; overflow: hidden; cursor: pointer; transition: all 0.3s ease; position: relative; display: flex; flex-direction: column; height: {% widthratio trader_data.priority 1 150 %}px; min-height: 50px;"
-                     data-trader="{{ trader_name }}"
-                     data-priority="{{ trader_data.priority }}"
-                     data-success="{{ trader_data.success }}"
-                     data-failure="{{ trader_data.failure }}"
-                     data-total="{{ trader_data.total_requests }}">
-                    
-                    <!-- Приоритет в процентах -->
-                    <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px; font-weight: bold; white-space: nowrap;">
-                        {{ trader_data.priority|floatformat:1 }}%
-                    </div>
-                    
-                    {% if trader_data.failure > 0 %}
-                    <!-- Неуспешные запросы (верхняя часть, желтая) -->
-                    <div style="background: #ffeb3b; border-bottom: 1px solid #333; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; color: #333; flex: {{ trader_data.failure }}; min-height: 25px;">
-                        {{ trader_data.failure }}
-                    </div>
-                    {% endif %}
-                    
-                    {% if trader_data.success > 0 %}
-                    <!-- Успешные запросы (нижняя часть, зеленая) -->
-                    <div style="background: #4CAF50; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; color: white; flex: {{ trader_data.success }}; min-height: 25px;">
-                        {{ trader_data.success }}
-                    </div>
-                    {% endif %} 
+                {% endfor %}
+            {% else %}
+                <!-- Сообщение об отсутствии трейдеров -->
+                <div class="no-data-message">
+                    📊 Нет данных о трейдерах в Redis
                 </div>
-            </div>
-            {% endfor %}
+            {% endif %}
         </div>
-        
-        <!-- Общая статистика -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 15px;">
-            <div style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; text-align: center;">
-                <div style="color: #4CAF50; font-size: 18px; font-weight: bold;">{{ dashboard_data.redis_stats.total_success }}</div>
-                <div style="color: white; font-size: 11px;">Успешных</div>
+
+        <!-- Легенда -->
+        <div style="display: flex; justify-content: center; gap: 12px; margin-top: 6px; font-size: 10px; color: #94a3b8;">
+            <div style="display: flex; align-items: center; gap: 3px;">
+                <div style="width: 6px; height: 6px; background: #22c55e; border-radius: 2px;"></div>
+                <span>Успешные</span>
             </div>
-            <div style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; text-align: center;">
-                <div style="color: #ffeb3b; font-size: 18px; font-weight: bold;">{{ dashboard_data.redis_stats.total_failure }}</div>
-                <div style="color: white; font-size: 11px;">Неуспешных</div>
+            <div style="display: flex; align-items: center; gap: 3px;">
+                <div style="width: 6px; height: 6px; background: #f59e0b; border-radius: 2px;"></div>
+                <span>Неуспешные</span>
             </div>
-            <div style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; text-align: center;">
-                <div style="color: #FF9800; font-size: 18px; font-weight: bold;">{{ dashboard_data.redis_stats.request_conversion|floatformat:1 }}%</div>
-                <div style="color: white; font-size: 11px;">Конверсия</div>
-            </div>
-            <div style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; text-align: center;">
-                <div style="color: #9C27B0; font-size: 18px; font-weight: bold;">{{ dashboard_data.redis_stats.avg_priority|floatformat:1 }}%</div>
-                <div style="color: white; font-size: 11px;">Средний приоритет</div>
+            <div style="display: flex; align-items: center; gap: 3px;">
+                <div style="width: 6px; height: 6px; background: #6b7280; border-radius: 2px;"></div>
+                <span>Нет данных</span>
             </div>
         </div>
     </div>
@@ -283,65 +528,146 @@
 </div>
 {% endif %}
 
-<!-- Tooltip для детальной информации -->
-<div id="trader-tooltip" style="position: absolute; background: rgba(0,0,0,0.9); color: white; padding: 10px 12px; border-radius: 6px; font-size: 12px; z-index: 1000; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; max-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);"></div>
+<!-- Тултип для детальной информации -->
+<div id="trader-tooltip"></div>
 
 <script>
-// Добавить интерактивность для тултипов
+// Unified dashboard JavaScript
 document.addEventListener('DOMContentLoaded', function() {
-    const priorityBars = document.querySelectorAll('.priority-bar');
+    const priorityBars = document.querySelectorAll('.priority-bar-compact');
     const tooltip = document.getElementById('trader-tooltip');
     
-    priorityBars.forEach(bar => {
-        bar.addEventListener('mouseenter', function(e) {
-            const traderName = this.dataset.trader;
-            const priority = parseFloat(this.dataset.priority);
-            const success = parseInt(this.dataset.success);
-            const failure = parseInt(this.dataset.failure);
-            const total = parseInt(this.dataset.total);
-            const conversion = total > 0 ? (success / total * 100).toFixed(1) : 0;
+    if (priorityBars.length > 0 && tooltip) {
+        priorityBars.forEach(bar => {
+            bar.addEventListener('mouseenter', function(e) {
+                const traderName = this.dataset.trader;
+                const priority = parseFloat(this.dataset.priority);
+                const success = parseInt(this.dataset.success);
+                const failure = parseInt(this.dataset.failure);
+                const total = parseInt(this.dataset.total);
+                const conversion = total > 0 ? (success / total * 100).toFixed(1) : 0;
+                
+                tooltip.innerHTML = `
+                    <div class="tooltip-title">${traderName}</div>
+                    <div class="tooltip-row">
+                        <span>🎯 Приоритет:</span>
+                        <span style="color: #06b6d4; font-weight: 600;">${priority}%</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span>✅ Успешных:</span>
+                        <span style="color: #22c55e; font-weight: 600;">${success}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span>❌ Неуспешных:</span>
+                        <span style="color: #f59e0b; font-weight: 600;">${failure}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span>📊 Всего:</span>
+                        <span style="color: #94a3b8; font-weight: 600;">${total}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span>📊 Конверсия:</span>
+                        <span style="color: #06b6d4; font-weight: 600;">${conversion}%</span>
+                    </div>
+                    <div class="tooltip-time">⏰ Данные за текущий час</div>
+                `;
+                
+                updateTooltipPosition(e);
+                tooltip.style.opacity = '1';
+            });
             
-            tooltip.innerHTML = `
-                <div style="font-size: 13px; font-weight: bold; margin-bottom: 6px;">${traderName}</div>
-                <div style="margin-bottom: 3px;">📈 Приоритет: <strong>${(priority * 100).toFixed(1)}%</strong></div>
-                <div style="margin-bottom: 3px;">✅ Успешных: <strong>${success}</strong></div>
-                <div style="margin-bottom: 3px;">❌ Неуспешных: <strong>${failure}</strong></div>
-                <div style="margin-bottom: 3px;">📊 Всего: <strong>${total}</strong></div>
-                <div>🎯 Конверсия: <strong>${conversion}%</strong></div>
-                <div style="margin-top: 6px; font-size: 10px; opacity: 0.8; font-style: italic;">⏰ Данные за текущий час</div>
-            `;
+            bar.addEventListener('mouseleave', function() {
+                tooltip.style.opacity = '0';
+            });
             
-            updateTooltipPosition(e);
-            tooltip.style.opacity = '1';
+            bar.addEventListener('mousemove', updateTooltipPosition);
+            
+            // Поддержка касаний на мобильных устройствах
+            bar.addEventListener('click', function(e) {
+                e.preventDefault();
+                if (tooltip.style.opacity === '1') {
+                    tooltip.style.opacity = '0';
+                } else {
+                    this.dispatchEvent(new MouseEvent('mouseenter', {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: e.clientX,
+                        clientY: e.clientY,
+                        pageX: e.pageX,
+                        pageY: e.pageY
+                    }));
+                }
+            });
         });
-        
-        bar.addEventListener('mouseleave', function() {
-            tooltip.style.opacity = '0';
-        });
-        
-        bar.addEventListener('mousemove', updateTooltipPosition);
-        
-        // Эффект hover
-        bar.addEventListener('mouseenter', function() {
-            this.style.transform = 'scale(1.05)';
-            this.style.boxShadow = '0 6px 20px rgba(0,0,0,0.3)';
-        });
-        
-        bar.addEventListener('mouseleave', function() {
-            this.style.transform = 'scale(1)';
-            this.style.boxShadow = 'none';
-        });
-    });
+    }
     
     function updateTooltipPosition(e) {
-        tooltip.style.left = (e.pageX + 10) + 'px';
-        tooltip.style.top = (e.pageY - 10) + 'px';
+        if (!tooltip) return;
+        
+        const tooltipRect = tooltip.getBoundingClientRect();
+        const viewportWidth = window.innerWidth;
+        
+        let left = e.pageX + 10;
+        let top = e.pageY - 10;
+        
+        // Предотвращение выхода тултипа за пределы экрана
+        if (left + tooltipRect.width > viewportWidth) {
+            left = e.pageX - tooltipRect.width - 10;
+        }
+        
+        if (top - tooltipRect.height < 0) {
+            top = e.pageY + 10;
+        }
+        
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
     }
+
+    // Логирование данных дашборда для отладки
+    console.log('🔍 Dashboard loaded:', {
+        hasRedisStats: {{ dashboard_data.redis_stats|yesno:"true,false" }},
+        traderCount: {{ dashboard_data.redis_stats.trader_priorities|length|default:"0" }},
+        totalRequests: {{ dashboard_data.redis_stats.total_requests|default:"0" }}
+    });
 });
 
-// Автообновление данных каждые 30 секунд
+// Улучшенное автообновление с минимальной визуальной обратной связью
+let refreshCount = 0;
 setInterval(function() {
-    // Перезагрузка только секции с дашбордом
+    refreshCount++;
+    console.log(`📊 Обновление данных дашборда #${refreshCount}`);
+    
+    // Минимальный индикатор обновления
+    const indicator = document.createElement('div');
+    indicator.style.cssText = `
+        position: fixed;
+        top: 8px;
+        right: 8px;
+        background: rgba(34, 197, 94, 0.9);
+        color: white;
+        padding: 3px 6px;
+        border-radius: 10px;
+        font-size: 10px;
+        font-weight: 600;
+        z-index: 10000;
+        transition: all 0.3s ease;
+    `;
+    indicator.textContent = '🔄';
+    document.body.appendChild(indicator);
+    
+    setTimeout(() => {
+        indicator.textContent = '✅';
+        setTimeout(() => {
+            indicator.style.opacity = '0';
+            setTimeout(() => {
+                if (indicator.parentNode) {
+                    indicator.parentNode.removeChild(indicator);
+                }
+            }, 300);
+        }, 1000);
+    }, 500);
+    
+    // Логика обновления для продакшена
     fetch(window.location.href)
         .then(response => response.text())
         .then(html => {
@@ -354,12 +680,18 @@ setInterval(function() {
                 currentDashboard.innerHTML = newDashboard.innerHTML;
                 console.log('📊 Данные дашборда обновлены');
                 
-                // Перезапуск обработчиков событий после обновления
+                // Переинициализация обработчиков событий после обновления
                 const event = new Event('DOMContentLoaded');
                 document.dispatchEvent(event);
+                
+                indicator.textContent = '✅';
             }
         })
-        .catch(error => console.error('❌ Ошибка обновления данных:', error));
+        .catch(error => {
+            console.error('❌ Ошибка обновления данных:', error);
+            indicator.style.background = 'rgba(239, 68, 68, 0.9)';
+            indicator.textContent = '❌';
+        });
 }, 30000);
 </script>
 {% endblock %}
