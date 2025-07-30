@@ -2,7 +2,7 @@
 Утилиты для админских методов дашборда
 Все тяжелые методы вынесены сюда для чистоты кода
 """
-
+import time
 import logging
 from decimal import Decimal
 from django.db import models
@@ -13,20 +13,11 @@ from django.http import HttpResponse
 from django.contrib import messages
 from django.utils import timezone
 import datetime
+import redis
+from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 
-logger = logging.getLogger(__name__)
-
-
-"""
-Исправленная логика расчета метрик дашборда
-"""
-
-import logging
-from decimal import Decimal
-from django.db import models
-from django.utils import timezone
-from datetime import datetime, timedelta
-
+# Добавить после logger = logging.getLogger(__name__)
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
 logger = logging.getLogger(__name__)
 
 
@@ -57,6 +48,9 @@ class DashboardCalculator:
             # Метрики по статусам
             status_stats = DashboardCalculator._calculate_status_stats(queryset)
 
+            # 🆕 ОБЯЗАТЕЛЬНО: Рассчитываем Redis статистику
+            redis_stats = DashboardCalculator._calculate_redis_stats(queryset)
+
             # Конверсия (общая) - исправленный расчет
             if total_orders > 0:
                 conversion_rate = (completed_orders / total_orders) * 100
@@ -66,6 +60,7 @@ class DashboardCalculator:
 
             # Отладочная информация
             logger.info(f"Dashboard metrics: total={total_orders}, completed={completed_orders}, conversion={conversion_decimal}")
+            logger.info(f"Redis stats calculated: {len(redis_stats.get('trader_priorities', {})) if redis_stats else 0} traders")
 
             dashboard_data = {
                 # Общие метрики
@@ -84,6 +79,8 @@ class DashboardCalculator:
                 "avg_daily_profit": financial_stats["total_commission"],
                 # Статистика по статусам
                 "status_stats": status_stats,
+                # 🆕 КРИТИЧЕСКИ ВАЖНО: Добавляем Redis статистику
+                "redis_stats": redis_stats,
                 # Дополнительные метрики
                 "success_rate": conversion_decimal,
             }
@@ -99,6 +96,7 @@ class DashboardCalculator:
 
             # Дополнительная отладка
             logger.debug(f"Dashboard data keys: {list(dashboard_data.keys())}")
+            logger.debug(f"Redis stats in data: {dashboard_data.get('redis_stats', 'NOT_FOUND')}")
             logger.debug(f"Conversion value in data: {dashboard_data.get('conversion', 'NOT_FOUND')}")
 
             return dashboard_data
@@ -106,6 +104,140 @@ class DashboardCalculator:
         except Exception as e:
             logger.error(f"Ошибка в calculate_metrics: {e}", exc_info=True)
             return DashboardCalculator._get_empty_dashboard_data()
+
+    @staticmethod
+    def _calculate_redis_stats(queryset):
+        """Рассчитывает статистику из Redis по запросам трейдеров"""
+        try:
+            # Получаем список трейдеров из текущего queryset
+            trader_titles = queryset.values_list('trader__title', flat=True).distinct()
+            
+            # Отладочная информация
+            logger.info(f"Calculating Redis stats for {len(trader_titles)} traders: {list(trader_titles)}")
+            
+            total_success = 0
+            total_failure = 0
+            trader_priorities = {}
+            priorities_list = []  # For calculating average priority
+            
+            for trader_title in trader_titles:
+                if not trader_title:
+                    continue
+                    
+                try:
+                    # Очищаем старые события (старше часа)
+                    now = timezone.now().timestamp()
+                    cutoff = now - 3600  # 1 час
+                    
+                    success_key = f"trader:{trader_title}:success"
+                    failure_key = f"trader:{trader_title}:failure"
+                    
+                    # Проверяем существование ключей
+                    if not redis_client.exists(success_key) and not redis_client.exists(failure_key):
+                        logger.debug(f"No Redis keys found for trader {trader_title}")
+                        # Создаем пустую запись для трейдера
+                        trader_priorities[trader_title] = {
+                            'success': 0,
+                            'failure': 0,
+                            'priority': 1.0,  # Дефолтный приоритет
+                            'total_requests': 0
+                        }
+                        continue
+                    
+                    redis_client.zremrangebyscore(success_key, 0, cutoff)
+                    redis_client.zremrangebyscore(failure_key, 0, cutoff)
+                    
+                    # Получаем количество успешных и неудачных запросов
+                    success_count = redis_client.zcard(success_key)
+                    failure_count = redis_client.zcard(failure_key)
+                    
+                    total_success += success_count
+                    total_failure += failure_count
+                    
+                    # Рассчитываем приоритет трейдера
+                    if success_count + failure_count == 0:
+                        priority = 1.0
+                    elif success_count == 0 and failure_count > 0:
+                        priority = 0.0
+                    else:
+                        # Формула приоритета: (успешные / общие) * 100 - 0.1
+                        priority = ((success_count / (success_count + failure_count)) * 100) - 0.1
+                        priority = max(0.0, priority)  # Не меньше 0
+                    
+                    # Добавляем приоритет в список для расчета среднего (только если есть запросы)
+                    if success_count + failure_count > 0:
+                        priorities_list.append(priority)
+                    
+                    trader_priorities[trader_title] = {
+                        'success': success_count,
+                        'failure': failure_count,
+                        'priority': round(priority, 3),
+                        'total_requests': success_count + failure_count
+                    }
+                    
+                    logger.debug(f"Trader {trader_title}: success={success_count}, failure={failure_count}, priority={priority:.3f}")
+                    
+                except Exception as e:
+                    logger.error(f"Ошибка получения Redis данных для трейдера {trader_title}: {e}")
+                    # Создаем запись с дефолтными значениями
+                    trader_priorities[trader_title] = {
+                        'success': 0,
+                        'failure': 0,
+                        'priority': 1.0,
+                        'total_requests': 0
+                    }
+                    continue
+            
+            # Рассчитываем общую конверсию запросов
+            total_requests = total_success + total_failure
+            if total_requests > 0:
+                request_conversion = (total_success / total_requests) * 100
+            else:
+                request_conversion = 0.0
+            
+            # Рассчитываем средний приоритет
+            avg_priority = sum(priorities_list) / len(priorities_list) if priorities_list else 0.0
+            
+            # Сортируем трейдеров по приоритету для топ-списка
+            top_traders = sorted(
+                trader_priorities.items(),
+                key=lambda x: x[1]['priority'],
+                reverse=True
+            )[:5]  # Топ 5 трейдеров по приоритету
+            
+            redis_result = {
+                'total_requests': total_requests,
+                'total_success': total_success,
+                'total_failure': total_failure,
+                'request_conversion': round(request_conversion, 2),
+                'avg_priority': round(avg_priority, 3),
+                'trader_priorities': trader_priorities,
+                'top_traders': top_traders
+            }
+            
+            logger.info(f"Redis stats calculated: {total_requests} total requests, {len(trader_priorities)} traders, avg priority: {avg_priority:.3f}")
+            
+            return redis_result
+            
+        except redis.ConnectionError as e:
+            logger.error(f"Ошибка подключения к Redis: {e}")
+            return DashboardCalculator._get_empty_redis_data()
+        except Exception as e:
+            logger.error(f"Ошибка расчета Redis статистики: {e}", exc_info=True)
+            return DashboardCalculator._get_empty_redis_data()
+        
+    @staticmethod
+    def _get_empty_redis_data():
+        """Возвращает пустые Redis данные"""
+        return {
+            'total_requests': 0,
+            'total_success': 0,
+            'total_failure': 0,
+            'request_conversion': 0.0,
+            'avg_priority': 0.0,  
+            'trader_priorities': {},
+            'top_traders': []
+        }
 
     @staticmethod
     def _calculate_financial_stats(completed_qs):
@@ -211,8 +343,8 @@ class DashboardCalculator:
 
             while current_date <= end_date:
                 # Все заявки за этот день
-                day_start = timezone.make_aware(datetime.combine(current_date, datetime.min.time()))
-                day_end = timezone.make_aware(datetime.combine(current_date, datetime.max.time()))
+                day_start = timezone.make_aware(datetime.datetime.combine(current_date, datetime.datetime.min.time()))
+                day_end = timezone.make_aware(datetime.datetime.combine(current_date, datetime.datetime.max.time()))
 
                 total_orders_day = Orders.objects.filter(created_at__gte=day_start, created_at__lte=day_end).count()
 
@@ -224,7 +356,7 @@ class DashboardCalculator:
                     day_conversion = (completed_orders_day / total_orders_day) * 100
                     daily_conversions.append(day_conversion)
 
-                current_date += timedelta(days=1)
+                current_date += datetime.timedelta(days=1)
 
             # Среднее значение конверсии за день
             if daily_conversions:
@@ -297,6 +429,8 @@ class DashboardCalculator:
             "avg_daily_profit": Decimal("0"),
             "status_stats": {},
             "success_rate": Decimal("0.00"),
+            # 🆕 КРИТИЧЕСКИ ВАЖНО: Добавляем пустые Redis данные
+            "redis_stats": DashboardCalculator._get_empty_redis_data(),
         }
 
 
@@ -444,8 +578,8 @@ def setup_dashboard_context(request, admin_instance, extra_context):
 
                 # Отладочная информация для проверки передаваемых данных
                 logger.info(f"Передача в шаблон - conversion: {dashboard_data.get('conversion', 'MISSING')}")
-                logger.info(f"Передача в шаблон - conversion_rate: {dashboard_data.get('conversion_rate', 'MISSING')}")
-                logger.debug(f"Полный dashboard_data: {dashboard_data}")
+                logger.info(f"Передача в шаблон - redis_stats: {dashboard_data.get('redis_stats', 'MISSING')}")
+                logger.debug(f"Redis trader count: {len(dashboard_data.get('redis_stats', {}).get('trader_priorities', {}))}")
 
                 extra_context["dashboard_data"] = dashboard_data
                 extra_context["show_dashboard"] = True
@@ -461,3 +595,192 @@ def setup_dashboard_context(request, admin_instance, extra_context):
     except Exception as e:
         logger.error(f"Критическая ошибка в setup_dashboard_context: {e}", exc_info=True)
         return extra_context
+    
+
+def test_redis_connection():
+    """
+    Тестирует подключение к Redis и показывает доступные данные
+    Вызовите эту функцию для отладки Redis проблем
+    """
+    try:
+        # Тест базового подключения
+        redis_client.ping()
+        logger.info("✅ Redis connection successful")
+        
+        # Получаем все ключи трейдеров
+        trader_keys = redis_client.keys("trader:*")
+        logger.info(f"📊 Found {len(trader_keys)} trader keys in Redis")
+        
+        # Показываем несколько примеров ключей
+        for key in trader_keys[:5]:  # Первые 5 ключей
+            key_str = key.decode('utf-8') if isinstance(key, bytes) else str(key)
+            if ':success' in key_str or ':failure' in key_str:
+                count = redis_client.zcard(key)
+                logger.info(f"📈 Key: {key_str} -> Count: {count}")
+        
+        # Проверяем структуру данных для одного трейдера
+        sample_traders = list(set([
+            key.decode('utf-8').split(':')[1] 
+            for key in trader_keys 
+            if isinstance(key, bytes)
+        ]))[:3]
+        
+        for trader_name in sample_traders:
+            success_count = redis_client.zcard(f"trader:{trader_name}:success")
+            failure_count = redis_client.zcard(f"trader:{trader_name}:failure")
+            logger.info(f"🎯 Trader {trader_name}: success={success_count}, failure={failure_count}")
+        
+        return True
+        
+    except redis.ConnectionError as e:
+        logger.error(f"❌ Redis connection failed: {e}")
+        logger.error(f"📍 Redis config: host={REDIS_HOST}, port={REDIS_PORT}, db={REDIS_CASCADE_DB}")
+        return False
+    except Exception as e:
+        logger.error(f"❌ Redis test error: {e}")
+        return False
+
+
+def create_sample_redis_data():
+    """
+    Создает тестовые данные в Redis для отладки
+    ТОЛЬКО ДЛЯ РАЗРАБОТКИ!
+    """
+    try:
+        import time
+        
+        sample_traders = ['TraderTest1', 'TraderTest2', 'TraderTest3']
+        current_time = time.time()
+        
+        for i, trader in enumerate(sample_traders):
+            # Добавляем успешные запросы
+            success_count = 10 + i * 5
+            for j in range(success_count):
+                redis_client.zadd(f"trader:{trader}:success", {f"req_{j}": current_time - j * 60})
+            
+            # Добавляем неуспешные запросы
+            failure_count = 3 + i * 2
+            for j in range(failure_count):
+                redis_client.zadd(f"trader:{trader}:failure", {f"req_{j}": current_time - j * 60})
+            
+            logger.info(f"📊 Created sample data for {trader}: {success_count} success, {failure_count} failure")
+        
+        logger.info("✅ Sample Redis data created successfully")
+        return True
+        
+    except Exception as e:
+        logger.error(f"❌ Error creating sample data: {e}")
+        return False
+
+
+class RedisHealthChecker:
+    """
+    Класс для проверки здоровья Redis соединения
+    """
+    
+    @staticmethod
+    def get_redis_health():
+        """
+        Возвращает статус здоровья Redis
+        """
+        try:
+            start_time = time.time()
+            redis_client.ping()
+            response_time = (time.time() - start_time) * 1000  # в миллисекундах
+            
+            # Получаем информацию о Redis
+            info = redis_client.info()
+            
+            return {
+                'status': 'healthy',
+                'response_time_ms': round(response_time, 2),
+                'redis_version': info.get('redis_version', 'unknown'),
+                'used_memory_human': info.get('used_memory_human', 'unknown'),
+                'connected_clients': info.get('connected_clients', 0),
+                'total_keys': len(redis_client.keys('*')),
+                'trader_keys': len(redis_client.keys('trader:*'))
+            }
+            
+        except redis.ConnectionError:
+            return {
+                'status': 'connection_error',
+                'message': f'Cannot connect to Redis at {REDIS_HOST}:{REDIS_PORT}'
+            }
+        except Exception as e:
+            return {
+                'status': 'error',
+                'message': str(e)
+            }
+
+# Добавьте эту функцию в ваш DashboardCalculator класс:
+    
+    @staticmethod
+    def get_redis_diagnostics():
+        """
+        Получает диагностическую информацию о Redis для отладки
+        """
+        try:
+            health = RedisHealthChecker.get_redis_health()
+            
+            if health['status'] == 'healthy':
+                # Получаем список всех трейдеров в системе
+                all_keys = redis_client.keys('trader:*')
+                trader_names = set()
+                
+                for key in all_keys:
+                    key_str = key.decode('utf-8') if isinstance(key, bytes) else str(key)
+                    parts = key_str.split(':')
+                    if len(parts) >= 2:
+                        trader_names.add(parts[1])
+                
+                diagnostics = {
+                    'redis_health': health,
+                    'trader_names': list(trader_names),
+                    'raw_keys_sample': [
+                        key.decode('utf-8') if isinstance(key, bytes) else str(key) 
+                        for key in all_keys[:10]
+                    ]
+                }
+                
+                logger.info(f"📊 Redis diagnostics: {len(trader_names)} unique traders found")
+                return diagnostics
+                
+            else:
+                logger.error(f"❌ Redis health check failed: {health}")
+                return {'redis_health': health, 'trader_names': [], 'raw_keys_sample': []}
+                
+        except Exception as e:
+            logger.error(f"❌ Redis diagnostics error: {e}")
+            return {'error': str(e)}
+
+
+# Использование в Django Management Command (создайте файл management/commands/test_redis.py):
+"""
+from django.core.management.base import BaseCommand
+from utils.dashboard_admin_utils import test_redis_connection, create_sample_redis_data, RedisHealthChecker
+
+class Command(BaseCommand):
+    help = 'Test Redis connection and data'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--create-sample', action='store_true', help='Create sample data')
+        parser.add_argument('--health', action='store_true', help='Show Redis health')
+
+    def handle(self, *args, **options):
+        if options['health']:
+            health = RedisHealthChecker.get_redis_health()
+            self.stdout.write(f"Redis Health: {health}")
+        
+        if options['create_sample']:
+            success = create_sample_redis_data()
+            if success:
+                self.stdout.write(self.style.SUCCESS('Sample data created'))
+            else:
+                self.stdout.write(self.style.ERROR('Failed to create sample data'))
+        
+        # Always test connection
+        if test_redis_connection():
+            self.stdout.write(self.style.SUCCESS('Redis connection test passed'))
+        else:
+            self.stdout.write(self.style.ERROR('Redis connection test failed'))
+"""
