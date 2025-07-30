@@ -259,12 +259,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
     best_range, best_td, check_status_url, way = results[0]
 
-    agent_merch_fee_percent = getattr(m_contract.agent_contract, "fee", 0)
-    trader_contract = TraderContract.objects.filter(trader=best_td.trader).select_related("agent_contract").first()
-    if trader_contract and trader_contract.agent_contract:
-        agent_trader_fee_percent = getattr(trader_contract.agent_contract, "fee", 0)
-    else:
-        agent_trader_fee_percent = 0
+    agent_merch_fee_percent = m_contract.agent_contract.fee if m_contract.agent_contract else 0
+    agent_trader_fee_percent = best_range.contract.agent_contract.fee if best_range.contract.agent_contract else 0
 
     calc_data_fee = CalcCourse().get_all_fee(
         m_contract.direction,
