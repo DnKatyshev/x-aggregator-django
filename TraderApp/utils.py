@@ -11,6 +11,8 @@ from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
+from TraderApp.integrations.paymatrix import Paymatrix
+from TraderApp.integrations.aispay import AisPay
 from TraderApp.models import Trader, TraderBanks
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,8 @@ class MappingBanks:
             "PandaPay": PandaPay().get_banks(),
             "Fireex": Fireex().get_banks(),
             "BNPay": BNPay().get_banks(),
+            "Paymatrix": Paymatrix().get_banks(),
+            "AisPay": AisPay().get_banks(),
         }
 
     def mapping(self):
@@ -84,4 +88,10 @@ class MappingBanks:
         return (data["code"], data["name"], data.get("code_nspk"), data.get("bik"))
 
     def _bnpay_mapping(self, data):
+        return (data[0], data[1], None, None)
+
+    def _paymatrix_mapping(self, data):
+        return (data[0], data[1], None, None)
+
+    def _aispay_mapping(self, data):
         return (data[0], data[1], None, None)
