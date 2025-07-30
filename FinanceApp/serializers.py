@@ -285,7 +285,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.commission_merchant_agent = calc_data_fee["agent_merch_fee"]
     fake_order.commission_trader_agent = calc_data_fee["agent_trader_fee"]
     fake_order.merchant_agent = getattr(m_contract.agent_contract, "agent", None)
-    fake_order.trader_agent = trader_contract.agent_contract.agent if trader_contract and trader_contract.agent_contract else None
+    fake_order.trader_agent = best_range.contract.agent_contract.agent if best_range.contract and best_range.contract.agent_contract else None
     fake_order.commission_owner = calc_data_fee["owner_fee"]
     fake_order.merchant_deadline = m_contract.sla
     fake_order.trader_deadline = m_contract.lifetime_order
