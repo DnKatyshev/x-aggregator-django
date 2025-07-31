@@ -363,25 +363,8 @@
         <span>Данные Redis обновляются каждый час и накапливаются заново</span>
     </div>
     {% endif %}
-
-    <!-- 🔧 DEBUG INFO (remove in production)
-    <div class="debug-section {% if dashboard_data.redis_stats and dashboard_data.redis_stats.trader_priorities %}success{% endif %}">
-        <strong>🔍 REDIS DEBUG INFO:</strong><br>
-        Dashboard data exists: {{ dashboard_data|yesno:"✅ YES,❌ NO" }}<br>
-        Redis stats exists: {{ dashboard_data.redis_stats|yesno:"✅ YES,❌ NO" }}<br>
-        
-        {% if dashboard_data.redis_stats %}
-        Redis total requests: {{ dashboard_data.redis_stats.total_requests|default:"0" }}<br>
-        Redis trader count: {{ dashboard_data.redis_stats.trader_priorities|length }}<br>
-        Redis traders: {% for name in dashboard_data.redis_stats.trader_priorities.keys %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}<br>
-        {% else %}
-        <span style="color: #ff6b6b;">❌ Redis stats is None/Empty</span><br>
-        {% endif %}
-        
-        <small style="opacity: 0.7;">🎯 Conversion: {{ dashboard_data.conversion|default:"N/A" }}%</small>
-    </div> -->
-
-    <!-- Основные метрики (убраны дубликаты) -->
+    
+    <!-- Основные метрики -->
     <div class="dashboard-metrics">
         <div class="metric-card" 
              data-tooltip="Общая сумма входящих платежей от клиентов по завершенным заявкам">
@@ -410,7 +393,6 @@
             </div>
         </div>
 
-        <!-- Только общее количество запросов, остальное показано в графике трейдеров -->
         {% if dashboard_data.redis_stats %}
         <div class="metric-card" 
              data-tooltip="Общее количество запросов к трейдерам за последний час (сбрасывается каждый час)">
@@ -423,8 +405,8 @@
         {% endif %}
     </div>
 
-    <!-- Приоритеты трейдеров (здесь уже показаны детали: успешные, неуспешные, конверсия) -->
-    {% if dashboard_data.redis_stats %}
+    <!-- Приоритеты трейдеров -->
+    {% if dashboard_data.redis_stats and dashboard_data.redis_stats.trader_priorities %}
     <div class="traders-compact-section">
         
         <!-- Заголовок с статистикой -->
@@ -442,58 +424,59 @@
 
         <!-- График -->
         <div class="traders-compact-chart">
-            {% if dashboard_data.redis_stats.trader_priorities %}
-                {% for trader_name, trader_data in dashboard_data.redis_stats.trader_priorities.items %}
-                <div class="trader-compact-column">
+            {% for trader_name, trader_data in dashboard_data.redis_stats.trader_priorities.items %}
+            <div class="trader-compact-column">
+                
+                <!-- Бар приоритета -->
+                <div class="priority-bar-compact" 
+                     style="height: {% if trader_data.priority > 10 %}{{ trader_data.priority|floatformat:0 }}px{% else %}25{% endif %}px; min-height: 25px; max-height: 80px;"
+                     data-trader="{{ trader_name }}"
+                     data-priority="{{ trader_data.priority|floatformat:1 }}"
+                     data-success="{{ trader_data.success }}"
+                     data-failure="{{ trader_data.failure }}"
+                     data-total="{{ trader_data.total_requests }}"
+                     data-rank="{{ trader_data.rank|default:1 }}">
                     
-                    <!-- Бар приоритета -->
-                    <div class="priority-bar-compact" 
-                         style="height: {% if trader_data.priority > 0 %}{% widthratio trader_data.priority 100 70 %}{% else %}18{% endif %}px; min-height: 25px;"
-                         data-trader="{{ trader_name }}"
-                         data-priority="{{ trader_data.priority|floatformat:1 }}"
-                         data-success="{{ trader_data.success }}"
-                         data-failure="{{ trader_data.failure }}"
-                         data-total="{{ trader_data.total_requests }}">
-                        
-                        <!-- Процент приоритета -->
-                        <div class="priority-percentage-compact">
-                            {{ trader_data.priority|floatformat:0 }}%
-                        </div>
-                        
+                    <!-- Процент приоритета -->
+                    <div class="priority-percentage-compact">
+                        {{ trader_data.priority|floatformat:0 }}%
+                    </div>
+                    
+                    <!-- Rank indicator -->
+                    <div style="position: absolute; top: -8px; right: -8px; background: rgba(6, 182, 212, 0.9); color: white; border-radius: 50%; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; font-size: 7px; font-weight: 700;">
+                        {{ trader_data.rank|default:1 }}
+                    </div>
+                    
+                    <!-- Секции данных -->
+                    {% if trader_data.total_requests > 0 %}
                         {% if trader_data.failure > 0 %}
-                        <!-- Секция неуспешных -->
                         <div class="failure-section-compact" style="flex: {{ trader_data.failure }};">
                             {{ trader_data.failure }}
                         </div>
                         {% endif %}
                         
                         {% if trader_data.success > 0 %}
-                        <!-- Секция успешных -->
                         <div class="success-section-compact" style="flex: {{ trader_data.success }};">
                             {{ trader_data.success }}
                         </div>
                         {% endif %}
-                        
-                        {% if trader_data.total_requests == 0 %}
-                        <!-- Секция отсутствия данных -->
+                    {% else %}
                         <div style="background: rgba(71, 85, 105, 0.5); flex: 1; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 7px;">
                             —
                         </div>
-                        {% endif %}
-                    </div>
-                    
-                    <!-- Имя трейдера -->
-                    <div class="trader-name-compact">
-                        {{ trader_name|truncatechars:8 }}
-                    </div>
+                    {% endif %}
                 </div>
-                {% endfor %}
-            {% else %}
-                <!-- Сообщение об отсутствии трейдеров -->
-                <div class="no-data-message">
-                    📊 Нет данных о трейдерах в Redis
+                
+                <!-- Имя трейдера -->
+                <div class="trader-name-compact">
+                    {{ trader_name|truncatechars:8 }}
                 </div>
-            {% endif %}
+            </div>
+            {% empty %}
+            <div class="no-data-message">
+                📊 Нет активных трейдеров за последний час
+            </div>
+            {% endfor %}
         </div>
 
         <!-- Легенда -->
@@ -622,13 +605,6 @@ document.addEventListener('DOMContentLoaded', function() {
         tooltip.style.left = left + 'px';
         tooltip.style.top = top + 'px';
     }
-
-    // Логирование данных дашборда для отладки
-    console.log('🔍 Dashboard loaded:', {
-        hasRedisStats: {{ dashboard_data.redis_stats|yesno:"true,false" }},
-        traderCount: {{ dashboard_data.redis_stats.trader_priorities|length|default:"0" }},
-        totalRequests: {{ dashboard_data.redis_stats.total_requests|default:"0" }}
-    });
 });
 
 // Улучшенное автообновление с минимальной визуальной обратной связью
