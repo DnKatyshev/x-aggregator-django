@@ -2,6 +2,7 @@
 Утилиты для админских методов дашборда
 Все тяжелые методы вынесены сюда для чистоты кода
 """
+
 import time
 import logging
 from decimal import Decimal
@@ -109,72 +110,75 @@ class DashboardCalculator:
     def _calculate_redis_stats(queryset):
         """Рассчитывает статистику из Redis по запросам трейдеров"""
         try:
-            trader_titles_raw = queryset.values_list('trader__title', flat=True).distinct()
+            trader_titles_raw = queryset.values_list("trader__title", flat=True).distinct()
             # Получаем список трейдеров из текущего queryset
             trader_titles = list(set(trader_titles_raw))
-            trader_titles = [name for name in trader_titles if name] 
-            
+            trader_titles = [name for name in trader_titles if name]
+
             # Группируем уникальные трейдеры и считаем количество каждого
             from collections import Counter
-            trader_counts = Counter(queryset.values_list('trader__title', flat=True))
+
+            trader_counts = Counter(queryset.values_list("trader__title", flat=True))
             unique_traders = list(trader_counts.keys())
-            
+
             # Отладочная информация - показываем уникальные трейдеры с их количеством
             logger.info(f"Calculating Redis stats for {len(unique_traders)} unique traders from {sum(trader_counts.values())} total orders")
-            
+
             # Логируем уникальные трейдеры с их количеством
             trader_summary = []
             for trader, count in trader_counts.most_common():
                 if trader:  # Пропускаем None значения
                     trader_summary.append(f"{trader}({count})")
-            
+
             if trader_summary:
                 logger.info(f"Trader distribution: {', '.join(trader_summary)}")
-            
+
             total_success = 0
             total_failure = 0
             trader_priorities = {}
             priorities_list = []  # For calculating average priority
-            
+
             for trader_title in trader_titles:
                 if not trader_title:
                     continue
-                    
+
                 try:
                     # Очищаем старые события (старше часа)
                     now = timezone.now().timestamp()
                     cutoff = now - 3600  # 1 час
-                    
+
                     success_key = f"trader:{trader_title}:success"
                     failure_key = f"trader:{trader_title}:failure"
-                    
+
                     # Проверяем существование ключей
                     if not redis_client.exists(success_key) and not redis_client.exists(failure_key):
                         # Создаем пустую запись для трейдера
                         trader_priorities[trader_title] = {
-                            'success': 0,
-                            'failure': 0,
-                            'priority': 1.0,  # Дефолтный приоритет
-                            'total_requests': 0
+                            "success": 0,
+                            "failure": 0,
+                            "priority": 1.0,  # Дефолтный приоритет
+                            "total_requests": 0,
                         }
                         # Логируем количество запросов за час для этого трейдера
                         continue
-                    
+
                     redis_client.zremrangebyscore(success_key, 0, cutoff)
                     redis_client.zremrangebyscore(failure_key, 0, cutoff)
-                    
+
                     # Получаем количество успешных и неудачных запросов
                     success_count = redis_client.zcard(success_key)
                     failure_count = redis_client.zcard(failure_key)
-                    
+
                     # Логируем количество запросов за час для этого трейдера
                     total_requests_for_trader = success_count + failure_count
                     priority_preview = success_count / (success_count + failure_count) if total_requests_for_trader > 0 else 1.0
-                    logger.info(f"📊 Trader '{trader_title}': Запросы за час = {total_requests_for_trader} (success={success_count}, failure={failure_count}, приоритет={priority_preview:.3f})")
-                    
+                    logger.info(
+                        f"📊 Trader '{trader_title}': Запросы за час = {total_requests_for_trader} (success={success_count}, failure={failure_count}, приоритет={priority_preview:.3f})"
+                    )
+
                     total_success += success_count
                     total_failure += failure_count
-                    
+
                     # Рассчитываем приоритет трейдера (от 0 до 1)
                     if success_count + failure_count == 0:
                         priority = 1.0  # Дефолтный приоритет для новых трейдеров
@@ -184,82 +188,73 @@ class DashboardCalculator:
                         # Формула приоритета: успешные / общие (от 0 до 1)
                         priority = success_count / (success_count + failure_count)
                         priority = max(0.0, min(1.0, priority))  # Гарантируем диапазон 0-1
-                    
+
                     # Добавляем приоритет в список для расчета среднего (только если есть запросы)
                     if success_count + failure_count > 0:
                         priorities_list.append(priority)
-                    
+
                     trader_priorities[trader_title] = {
-                        'success': success_count,
-                        'failure': failure_count,
-                        'priority': round(priority, 3),
-                        'total_requests': success_count + failure_count
+                        "success": success_count,
+                        "failure": failure_count,
+                        "priority": round(priority, 3),
+                        "total_requests": success_count + failure_count,
                     }
-                    
+
                     logger.debug(f"Trader {trader_title}: success={success_count}, failure={failure_count}, priority={priority:.3f}")
-                    
+
                 except Exception as e:
                     logger.error(f"Ошибка получения Redis данных для трейдера {trader_title}: {e}")
                     # Создаем запись с дефолтными значениями
-                    trader_priorities[trader_title] = {
-                        'success': 0,
-                        'failure': 0,
-                        'priority': 1.0,
-                        'total_requests': 0
-                    }
+                    trader_priorities[trader_title] = {"success": 0, "failure": 0, "priority": 1.0, "total_requests": 0}
                     continue
-            
+
             # Рассчитываем общую конверсию запросов
             total_requests = total_success + total_failure
             if total_requests > 0:
                 request_conversion = (total_success / total_requests) * 100
             else:
                 request_conversion = 0.0
-            
+
             # Рассчитываем средний приоритет
             avg_priority = sum(priorities_list) / len(priorities_list) if priorities_list else 0.0
-            
+
             # Создаем рейтинг трейдеров по приоритету
-            traders_with_requests = {k: v for k, v in trader_priorities.items() if v['total_requests'] > 0}
-            traders_without_requests = {k: v for k, v in trader_priorities.items() if v['total_requests'] == 0}
-            
+            traders_with_requests = {k: v for k, v in trader_priorities.items() if v["total_requests"] > 0}
+            traders_without_requests = {k: v for k, v in trader_priorities.items() if v["total_requests"] == 0}
+
             # Сортируем по приоритету для определения рангов
-            sorted_traders = sorted(
-                traders_with_requests.items(),
-                key=lambda x: x[1]['priority'],
-                reverse=True
-            )
-            
+            sorted_traders = sorted(traders_with_requests.items(), key=lambda x: x[1]["priority"], reverse=True)
+
             # Присваиваем ранги трейдерам с запросами
             for rank, (trader_name, trader_data) in enumerate(sorted_traders, 1):
-                trader_priorities[trader_name]['rank'] = rank
-                
+                trader_priorities[trader_name]["rank"] = rank
+
             # Трейдерам без запросов присваиваем ранг после всех активных
             next_rank = len(sorted_traders) + 1
             for trader_name in traders_without_requests:
-                trader_priorities[trader_name]['rank'] = next_rank
-                
+                trader_priorities[trader_name]["rank"] = next_rank
+
             # Логируем ранги трейдеров
             if sorted_traders:
                 logger.info(f"🏆 Рейтинг трейдеров по приоритету:")
                 for rank, (trader_name, trader_data) in enumerate(sorted_traders[:10], 1):  # Топ 10
-                    priority = trader_data['priority']
+                    priority = trader_data["priority"]
                     success_rate = f"{priority * 100:.1f}%" if priority > 0 else "0%"
                     logger.info(f"   {rank}. {trader_name}: приоритет {priority:.3f} ({success_rate})")
-            
+
             # Сортируем трейдеров по приоритету для топ-списка
             top_traders = sorted_traders[:5]  # Топ 5 трейдеров по приоритету
-            
+
             redis_result = {
-                'total_requests': total_requests,
-                'total_success': total_success,
-                'total_failure': total_failure,
-                'request_conversion': round(request_conversion, 2),
-                'avg_priority': round(avg_priority, 3),
-                'trader_priorities': trader_priorities,
-                'top_traders': top_traders
+                "total_requests": total_requests,
+                "total_success": total_success,
+                "total_failure": total_failure,
+                "request_conversion": round(request_conversion, 2),
+                "avg_priority": round(avg_priority, 3),
+                "trader_priorities": trader_priorities,
+                "top_traders": top_traders,
             }
-            
+
             # Итоговая сводка
             logger.info(f"📈 ИТОГ Redis статистики:")
             logger.info(f"   • Всего уникальных трейдеров: {len(trader_priorities)}")
@@ -267,32 +262,32 @@ class DashboardCalculator:
             logger.info(f"   • Общие запросы за час: {total_requests} (success={total_success}, failure={total_failure})")
             logger.info(f"   • Средний приоритет: {avg_priority:.3f}")
             logger.info(f"   • Конверсия запросов: {request_conversion:.2f}%")
-            
+
             if sorted_traders:
                 top_3 = sorted_traders[:3]
                 top_names = [f"{name} (#{data['rank']})" for name, data in top_3]
                 logger.info(f"   • Топ-3 трейдера: {', '.join(top_names)}")
-            
+
             return redis_result
-            
+
         except redis.ConnectionError as e:
             logger.error(f"Ошибка подключения к Redis: {e}")
             return DashboardCalculator._get_empty_redis_data()
         except Exception as e:
             logger.error(f"Ошибка расчета Redis статистики: {e}", exc_info=True)
             return DashboardCalculator._get_empty_redis_data()
-        
+
     @staticmethod
     def _get_empty_redis_data():
         """Возвращает пустые Redis данные"""
         return {
-            'total_requests': 0,
-            'total_success': 0,
-            'total_failure': 0,
-            'request_conversion': 0.0,
-            'avg_priority': 0.0,  
-            'trader_priorities': {},
-            'top_traders': []
+            "total_requests": 0,
+            "total_success": 0,
+            "total_failure": 0,
+            "request_conversion": 0.0,
+            "avg_priority": 0.0,
+            "trader_priorities": {},
+            "top_traders": [],
         }
 
     @staticmethod
@@ -651,7 +646,7 @@ def setup_dashboard_context(request, admin_instance, extra_context):
     except Exception as e:
         logger.error(f"Критическая ошибка в setup_dashboard_context: {e}", exc_info=True)
         return extra_context
-    
+
 
 def test_redis_connection():
     """
@@ -662,32 +657,28 @@ def test_redis_connection():
         # Тест базового подключения
         redis_client.ping()
         logger.info("✅ Redis connection successful")
-        
+
         # Получаем все ключи трейдеров
         trader_keys = redis_client.keys("trader:*")
         logger.info(f"📊 Found {len(trader_keys)} trader keys in Redis")
-        
+
         # Показываем несколько примеров ключей
         for key in trader_keys[:5]:  # Первые 5 ключей
-            key_str = key.decode('utf-8') if isinstance(key, bytes) else str(key)
-            if ':success' in key_str or ':failure' in key_str:
+            key_str = key.decode("utf-8") if isinstance(key, bytes) else str(key)
+            if ":success" in key_str or ":failure" in key_str:
                 count = redis_client.zcard(key)
                 logger.info(f"📈 Key: {key_str} -> Count: {count}")
-        
+
         # Проверяем структуру данных для одного трейдера
-        sample_traders = list(set([
-            key.decode('utf-8').split(':')[1] 
-            for key in trader_keys 
-            if isinstance(key, bytes)
-        ]))[:3]
-        
+        sample_traders = list(set([key.decode("utf-8").split(":")[1] for key in trader_keys if isinstance(key, bytes)]))[:3]
+
         for trader_name in sample_traders:
             success_count = redis_client.zcard(f"trader:{trader_name}:success")
             failure_count = redis_client.zcard(f"trader:{trader_name}:failure")
             logger.info(f"🎯 Trader {trader_name}: success={success_count}, failure={failure_count}")
-        
+
         return True
-        
+
     except redis.ConnectionError as e:
         logger.error(f"❌ Redis connection failed: {e}")
         logger.error(f"📍 Redis config: host={REDIS_HOST}, port={REDIS_PORT}, db={REDIS_CASCADE_DB}")
@@ -704,26 +695,26 @@ def create_sample_redis_data():
     """
     try:
         import time
-        
-        sample_traders = ['TraderTest1', 'TraderTest2', 'TraderTest3']
+
+        sample_traders = ["TraderTest1", "TraderTest2", "TraderTest3"]
         current_time = time.time()
-        
+
         for i, trader in enumerate(sample_traders):
             # Добавляем успешные запросы
             success_count = 10 + i * 5
             for j in range(success_count):
                 redis_client.zadd(f"trader:{trader}:success", {f"req_{j}": current_time - j * 60})
-            
+
             # Добавляем неуспешные запросы
             failure_count = 3 + i * 2
             for j in range(failure_count):
                 redis_client.zadd(f"trader:{trader}:failure", {f"req_{j}": current_time - j * 60})
-            
+
             logger.info(f"📊 Created sample data for {trader}: {success_count} success, {failure_count} failure")
-        
+
         logger.info("✅ Sample Redis data created successfully")
         return True
-        
+
     except Exception as e:
         logger.error(f"❌ Error creating sample data: {e}")
         return False
@@ -733,7 +724,7 @@ class RedisHealthChecker:
     """
     Класс для проверки здоровья Redis соединения
     """
-    
+
     @staticmethod
     def get_redis_health():
         """
@@ -743,33 +734,27 @@ class RedisHealthChecker:
             start_time = time.time()
             redis_client.ping()
             response_time = (time.time() - start_time) * 1000  # в миллисекундах
-            
+
             # Получаем информацию о Redis
             info = redis_client.info()
-            
+
             return {
-                'status': 'healthy',
-                'response_time_ms': round(response_time, 2),
-                'redis_version': info.get('redis_version', 'unknown'),
-                'used_memory_human': info.get('used_memory_human', 'unknown'),
-                'connected_clients': info.get('connected_clients', 0),
-                'total_keys': len(redis_client.keys('*')),
-                'trader_keys': len(redis_client.keys('trader:*'))
-            }
-            
-        except redis.ConnectionError:
-            return {
-                'status': 'connection_error',
-                'message': f'Cannot connect to Redis at {REDIS_HOST}:{REDIS_PORT}'
-            }
-        except Exception as e:
-            return {
-                'status': 'error',
-                'message': str(e)
+                "status": "healthy",
+                "response_time_ms": round(response_time, 2),
+                "redis_version": info.get("redis_version", "unknown"),
+                "used_memory_human": info.get("used_memory_human", "unknown"),
+                "connected_clients": info.get("connected_clients", 0),
+                "total_keys": len(redis_client.keys("*")),
+                "trader_keys": len(redis_client.keys("trader:*")),
             }
 
-# Добавьте эту функцию в ваш DashboardCalculator класс:
-    
+        except redis.ConnectionError:
+            return {"status": "connection_error", "message": f"Cannot connect to Redis at {REDIS_HOST}:{REDIS_PORT}"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    # Добавьте эту функцию в ваш DashboardCalculator класс:
+
     @staticmethod
     def get_redis_diagnostics():
         """
@@ -777,37 +762,34 @@ class RedisHealthChecker:
         """
         try:
             health = RedisHealthChecker.get_redis_health()
-            
-            if health['status'] == 'healthy':
+
+            if health["status"] == "healthy":
                 # Получаем список всех трейдеров в системе
-                all_keys = redis_client.keys('trader:*')
+                all_keys = redis_client.keys("trader:*")
                 trader_names = set()
-                
+
                 for key in all_keys:
-                    key_str = key.decode('utf-8') if isinstance(key, bytes) else str(key)
-                    parts = key_str.split(':')
+                    key_str = key.decode("utf-8") if isinstance(key, bytes) else str(key)
+                    parts = key_str.split(":")
                     if len(parts) >= 2:
                         trader_names.add(parts[1])
-                
+
                 diagnostics = {
-                    'redis_health': health,
-                    'trader_names': list(trader_names),
-                    'raw_keys_sample': [
-                        key.decode('utf-8') if isinstance(key, bytes) else str(key) 
-                        for key in all_keys[:10]
-                    ]
+                    "redis_health": health,
+                    "trader_names": list(trader_names),
+                    "raw_keys_sample": [key.decode("utf-8") if isinstance(key, bytes) else str(key) for key in all_keys[:10]],
                 }
-                
+
                 logger.info(f"📊 Redis diagnostics: {len(trader_names)} unique traders found")
                 return diagnostics
-                
+
             else:
                 logger.error(f"❌ Redis health check failed: {health}")
-                return {'redis_health': health, 'trader_names': [], 'raw_keys_sample': []}
-                
+                return {"redis_health": health, "trader_names": [], "raw_keys_sample": []}
+
         except Exception as e:
             logger.error(f"❌ Redis diagnostics error: {e}")
-            return {'error': str(e)}
+            return {"error": str(e)}
 
 
 # Использование в Django Management Command (создайте файл management/commands/test_redis.py):
