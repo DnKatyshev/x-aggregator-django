@@ -25,8 +25,6 @@ class Wellbit:
         self.api_key = api_key
         self.secret_key = secret_key
 
-
-
     def get_banks(self):
         return [
             {"bank_name": "Т-Банк (Тинькоф)", "bank_code": "TCSBRUB"},
@@ -129,6 +127,8 @@ class Wellbit:
             {"bank_name": "Лучи", "bank_code": "LUCHIRUB"},
             {"bank_name": "ТКБ Банк", "bank_code": "TKBBRUB"},
         ]
+
+
 class HeaderTokenAuthentication(BaseAuthentication):
     def authenticate(self, request):
         api_key = request.headers.get("x-api-key")
