@@ -241,6 +241,6 @@ class PayupDataMap(DataMap):
         requisite = order.get("requisite", {})
         return requisite.get("holder", "")
 
-    def status_url(self) -> str:
+    def webhook_url(self) -> str:
         order = self.raw.get("order", {})
         return order.get("webhook_url", "")
