@@ -104,7 +104,7 @@ class DashboardCalculator:
         except Exception as e:
             logger.error(f"Ошибка в calculate_metrics: {e}", exc_info=True)
             return DashboardCalculator._get_empty_dashboard_data()
-
+        
     @staticmethod
     def _calculate_redis_stats(queryset):
         """Рассчитывает статистику из Redis по запросам трейдеров"""
@@ -150,14 +150,8 @@ class DashboardCalculator:
                     
                     # Проверяем существование ключей
                     if not redis_client.exists(success_key) and not redis_client.exists(failure_key):
-                        # Создаем пустую запись для трейдера
-                        trader_priorities[trader_title] = {
-                            'success': 0,
-                            'failure': 0,
-                            'priority': 1.0,  # Дефолтный приоритет
-                            'total_requests': 0
-                        }
-                        # Логируем количество запросов за час для этого трейдера
+                        # 🔧 FIX: Skip traders with no Redis data completely
+                        logger.info(f"⚠️ No Redis data for trader: {trader_title}, skipping")
                         continue
                     
                     redis_client.zremrangebyscore(success_key, 0, cutoff)
@@ -169,45 +163,48 @@ class DashboardCalculator:
                     
                     # Логируем количество запросов за час для этого трейдера
                     total_requests_for_trader = success_count + failure_count
-                    priority_preview = success_count / (success_count + failure_count) if total_requests_for_trader > 0 else 1.0
+                    
+                    # 🔧 FIX: Only include traders with actual requests
+                    if total_requests_for_trader == 0:
+                        logger.info(f"⚠️ Trader {trader_title} has no requests in the last hour, skipping")
+                        continue
+                    
+                    priority_preview = success_count / total_requests_for_trader
                     logger.info(f"📊 Trader '{trader_title}': Запросы за час = {total_requests_for_trader} (success={success_count}, failure={failure_count}, приоритет={priority_preview:.3f})")
                     
                     total_success += success_count
                     total_failure += failure_count
                     
                     # Рассчитываем приоритет трейдера (от 0 до 1)
-                    if success_count + failure_count == 0:
-                        priority = 1.0  # Дефолтный приоритет для новых трейдеров
-                    elif success_count == 0 and failure_count > 0:
+                    if success_count == 0 and failure_count > 0:
                         priority = 0.0  # Нулевой приоритет при только неудачах
                     else:
                         # Формула приоритета: успешные / общие (от 0 до 1)
-                        priority = success_count / (success_count + failure_count)
+                        priority = success_count / total_requests_for_trader
                         priority = max(0.0, min(1.0, priority))  # Гарантируем диапазон 0-1
                     
-                    # Добавляем приоритет в список для расчета среднего (только если есть запросы)
-                    if success_count + failure_count > 0:
-                        priorities_list.append(priority)
+                    # Добавляем приоритет в список для расчета среднего
+                    priorities_list.append(priority)
                     
+                    # 🔧 FIX: Store priority as decimal (0-1) for template compatibility
                     trader_priorities[trader_title] = {
                         'success': success_count,
                         'failure': failure_count,
-                        'priority': round(priority, 3),
-                        'total_requests': success_count + failure_count
+                        'priority': round(priority * 100, 1),  # Convert to percentage for display
+                        'priority_decimal': round(priority, 3),  # Keep decimal version
+                        'total_requests': total_requests_for_trader
                     }
                     
                     logger.debug(f"Trader {trader_title}: success={success_count}, failure={failure_count}, priority={priority:.3f}")
                     
                 except Exception as e:
                     logger.error(f"Ошибка получения Redis данных для трейдера {trader_title}: {e}")
-                    # Создаем запись с дефолтными значениями
-                    trader_priorities[trader_title] = {
-                        'success': 0,
-                        'failure': 0,
-                        'priority': 1.0,
-                        'total_requests': 0
-                    }
                     continue
+            
+            # 🔧 FIX: Only proceed if we have active traders
+            if not trader_priorities:
+                logger.warning("⚠️ No active traders found with Redis data")
+                return DashboardCalculator._get_empty_redis_data()
             
             # Рассчитываем общую конверсию запросов
             total_requests = total_success + total_failure
@@ -219,33 +216,24 @@ class DashboardCalculator:
             # Рассчитываем средний приоритет
             avg_priority = sum(priorities_list) / len(priorities_list) if priorities_list else 0.0
             
-            # Создаем рейтинг трейдеров по приоритету
-            traders_with_requests = {k: v for k, v in trader_priorities.items() if v['total_requests'] > 0}
-            traders_without_requests = {k: v for k, v in trader_priorities.items() if v['total_requests'] == 0}
-            
+            # 🔧 FIX: All traders already have requests, so no need to separate
             # Сортируем по приоритету для определения рангов
             sorted_traders = sorted(
-                traders_with_requests.items(),
-                key=lambda x: x[1]['priority'],
+                trader_priorities.items(),
+                key=lambda x: x[1]['priority'],  # Sort by percentage priority
                 reverse=True
             )
             
-            # Присваиваем ранги трейдерам с запросами
+            # Присваиваем ранги трейдерам
             for rank, (trader_name, trader_data) in enumerate(sorted_traders, 1):
                 trader_priorities[trader_name]['rank'] = rank
-                
-            # Трейдерам без запросов присваиваем ранг после всех активных
-            next_rank = len(sorted_traders) + 1
-            for trader_name in traders_without_requests:
-                trader_priorities[trader_name]['rank'] = next_rank
                 
             # Логируем ранги трейдеров
             if sorted_traders:
                 logger.info(f"🏆 Рейтинг трейдеров по приоритету:")
                 for rank, (trader_name, trader_data) in enumerate(sorted_traders[:10], 1):  # Топ 10
                     priority = trader_data['priority']
-                    success_rate = f"{priority * 100:.1f}%" if priority > 0 else "0%"
-                    logger.info(f"   {rank}. {trader_name}: приоритет {priority:.3f} ({success_rate})")
+                    logger.info(f"   {rank}. {trader_name}: приоритет {priority}% ({trader_data['success']}/{trader_data['total_requests']})")
             
             # Сортируем трейдеров по приоритету для топ-списка
             top_traders = sorted_traders[:5]  # Топ 5 трейдеров по приоритету
@@ -255,23 +243,25 @@ class DashboardCalculator:
                 'total_success': total_success,
                 'total_failure': total_failure,
                 'request_conversion': round(request_conversion, 2),
-                'avg_priority': round(avg_priority, 3),
+                'avg_priority': round(avg_priority * 100, 2),  # Convert to percentage
                 'trader_priorities': trader_priorities,
                 'top_traders': top_traders
             }
             
             # Итоговая сводка
             logger.info(f"📈 ИТОГ Redis статистики:")
-            logger.info(f"   • Всего уникальных трейдеров: {len(trader_priorities)}")
-            logger.info(f"   • Трейдеров с запросами за час: {len(traders_with_requests)}")
+            logger.info(f"   • Активных трейдеров (с запросами): {len(trader_priorities)}")
             logger.info(f"   • Общие запросы за час: {total_requests} (success={total_success}, failure={total_failure})")
-            logger.info(f"   • Средний приоритет: {avg_priority:.3f}")
+            logger.info(f"   • Средний приоритет: {avg_priority * 100:.2f}%")
             logger.info(f"   • Конверсия запросов: {request_conversion:.2f}%")
             
             if sorted_traders:
                 top_3 = sorted_traders[:3]
-                top_names = [f"{name} (#{data['rank']})" for name, data in top_3]
+                top_names = [f"{name} ({data['priority']}%)" for name, data in top_3]
                 logger.info(f"   • Топ-3 трейдера: {', '.join(top_names)}")
+            
+            # 🔧 DEBUG: Log final structure
+            logger.info(f"✅ Returning {len(trader_priorities)} active traders with Redis data")
             
             return redis_result
             
