@@ -187,7 +187,7 @@ class WellbitCreateView(APIView):
         merchant_contract = MerchantContracts.objects.filter(
             merchant=merchant,
             merchant__is_active=True,
-            asset__code=clean_data.asset,
+            # asset__code=clean_data.asset,
             ways__code=clean_data.payment_method,
             min_amount__lte=clean_data.incoming_amount,
             max_amount__gte=clean_data.incoming_amount,
