@@ -130,7 +130,7 @@ def send_order_task(url, data, headers=None):
         logger.error(f"Callback to {url} request: {data} - {headers}")
         logger.error(f"Callback to {url} returned an error: {e.response.status_code} - {e.response.text}")
     else:
-        logger.info(f"Callback successfully sent to {url}")
+        logger.info(f"Callback successfully sent to {url} - body: {response.text} ")
 
 
 def run_check_status(order: Orders):
