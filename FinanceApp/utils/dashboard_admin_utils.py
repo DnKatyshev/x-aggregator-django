@@ -109,8 +109,10 @@ class DashboardCalculator:
     def _calculate_redis_stats(queryset):
         """Рассчитывает статистику из Redis по запросам трейдеров"""
         try:
+            trader_titles_raw = queryset.values_list('trader__title', flat=True).distinct()
             # Получаем список трейдеров из текущего queryset
-            trader_titles = queryset.values_list('trader__title', flat=True).distinct()
+            trader_titles = list(set(trader_titles_raw))
+            trader_titles = [name for name in trader_titles if name] 
             
             # Группируем уникальные трейдеры и считаем количество каждого
             from collections import Counter
@@ -148,7 +150,6 @@ class DashboardCalculator:
                     
                     # Проверяем существование ключей
                     if not redis_client.exists(success_key) and not redis_client.exists(failure_key):
-                        logger.debug(f"No Redis keys found for trader {trader_title}")
                         # Создаем пустую запись для трейдера
                         trader_priorities[trader_title] = {
                             'success': 0,
@@ -157,7 +158,6 @@ class DashboardCalculator:
                             'total_requests': 0
                         }
                         # Логируем количество запросов за час для этого трейдера
-                        logger.info(f"📊 Trader '{trader_title}': Запросы за час = 0 (success=0, failure=0)")
                         continue
                     
                     redis_client.zremrangebyscore(success_key, 0, cutoff)
@@ -207,8 +207,6 @@ class DashboardCalculator:
                         'priority': 1.0,
                         'total_requests': 0
                     }
-                    # Логируем ошибку для этого трейдера
-                    logger.info(f"📊 Trader '{trader_title}': Запросы за час = 0 (ERROR)")
                     continue
             
             # Рассчитываем общую конверсию запросов
