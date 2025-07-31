@@ -239,14 +239,14 @@ class DashboardCalculator:
             top_traders = sorted_traders[:5]  # Топ 5 трейдеров по приоритету
             
             redis_result = {
-                'total_requests': total_requests,
-                'total_success': total_success,
-                'total_failure': total_failure,
-                'request_conversion': round(request_conversion, 2),
-                'avg_priority': round(avg_priority * 100, 2),  # Convert to percentage
-                'trader_priorities': trader_priorities,
-                'top_traders': top_traders
-            }
+                    'total_requests': total_requests,
+                    'total_success': total_success,
+                    'total_failure': total_failure,
+                    'request_conversion': round(request_conversion, 2),
+                    'avg_priority': round(avg_priority * 100, 2),  
+                    'trader_priorities': dict(sorted(trader_priorities.items(), key=lambda x: x[1]['priority'], reverse=True)),  # SORTED!
+                    'top_traders': sorted_traders[:5]
+                }
             
             # Итоговая сводка
             logger.info(f"📈 ИТОГ Redis статистики:")
