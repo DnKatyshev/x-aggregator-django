@@ -168,22 +168,33 @@ class WellbitCreateView(APIView):
         clean_data = WellbitDataMap(request.data)
         merchant: Merchant = request.user  # user здесь заменен мерчантом в authentication_classes
         txn_logger.info(f"Creating order: Создаем заявку {clean_data.invid}")
-        merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant, merchant__is_active=True)
-        match merchant_contracts.count():
-            case 0:
-                txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
-                raise exceptions.ValidationError("Контракт мерчанта не найден")
-            case 1:
-                merchant_contract = merchant_contracts.first()
-            case _:
-                way_obj = Way.objects.filter(code=clean_data.payment_method).first()
-                merchant_contract = merchant_contracts.filter(Q(asset__code="RUB") & Q(ways__in=[way_obj])).first()
-                if not merchant_contract:
-                    txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
-                    raise exceptions.ValidationError("Контракт мерчанта не найден")
-        if merchant_contract.min_amount > clean_data.incoming_amount > merchant_contract.max_amount:
-            txn_logger.info("Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start, "merchant": merchant})
-            raise exceptions.ValidationError("Заявка не подзодит под условия контракта")
+        # merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant, merchant__is_active=True)
+        # match merchant_contracts.count():
+        #     case 0:
+        #         txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
+        #         raise exceptions.ValidationError("Контракт мерчанта не найден")
+        #     case 1:
+        #         merchant_contract = merchant_contracts.first()
+        #     case _:
+        #         way_obj = Way.objects.filter(code=clean_data.payment_method).first()
+        #         merchant_contract = merchant_contracts.filter(Q(asset__code="RUB") & Q(ways__in=[way_obj])).first()
+        #         if not merchant_contract:
+        #             txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
+        #             raise exceptions.ValidationError("Контракт мерчанта не найден")
+        # if merchant_contract.min_amount > clean_data.incoming_amount > merchant_contract.max_amount:
+        #     txn_logger.info("Create order failed: Заявка не подзодит под условия контракта", extra={"start_time": start, "merchant": merchant})
+        #     raise exceptions.ValidationError("Заявка не подзодит под условия контракта")
+        merchant_contract = MerchantContracts.objects.filter(
+            merchant=merchant,
+            merchant__is_active=True,
+            asset__code=clean_data.asset,
+            ways__code=clean_data.payment_method,
+            min_amount__lte=clean_data.incoming_amount,
+            max_amount__gte=clean_data.incoming_amount,
+        ).first()
+        if not merchant_contract:
+            txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
+            raise exceptions.ValidationError("Контракт мерчанта не найден")
         if clean_data.incoming_fee != merchant_contract.fee:
             txn_logger.info("Create order failed: Комиссия заявки не соответствует контракту", extra={"start_time": start, "merchant": merchant})
             raise exceptions.ValidationError("Комиссия заявки не соответствует контракту")
