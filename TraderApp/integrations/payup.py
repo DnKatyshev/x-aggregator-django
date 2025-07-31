@@ -204,9 +204,27 @@ class PayupDataMap(DataMap):
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
         bank = requisite.get("bank", {})
-        trader_bank = TraderBanks.objects.filter(trader__title="PayUp", code=bank.get("name")).first() if bank.get("bank") else []
+        trader_bank = TraderBanks.objects.filter(trader__title="PayUp", code=bank.get("name")).first() if bank else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
+
+    # {'order': {
+    #   'amount': {'fiat_value': 6305, 'usdt_exchange_rate': 81.82, 'usdt_value': 77.059398},
+    #   'created_at': '2025-07-30T18:34:11.299154246Z', 'custom_order_id': None, 'disputes': [],
+    #   'expires_at': '2025-07-30T18:44:11.35420967Z',
+    #   'fee': {'amount': {'fiat_value': 598.97, 'usdt_exchange_rate': 81.82, 'usdt_value': 7.320642},
+    #   'tariff': {'value': 0.095, 'percentage': 9}},
+    #   'id': '72209dfa-9ab3-45cd-8629-4b517479df9f',
+    #   'requisite': {
+    #       'value': '2201040100880417',
+    #       'payment_method': 'CARD',
+    #       'holder': 'МАМАКАЕВ И',
+    #       'bank': {'currency': 'RUB', 'name': 'unistream_bank'}
+    #   },
+    #   'status': 'PENDING', 'updated_at': '2025-07-30T18:34:11.394592866Z',
+    #   'webhook_url': 'https://goatx.me/api/order/order_webhook/931fe874-a091-4b69-8aee-385c66aa13b8/'
+    #   }
+    # }
 
     def requisite_card(self) -> str:
         order = self.raw.get("order", {})

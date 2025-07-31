@@ -214,7 +214,6 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         update_status_url = trader_order_data.status_url()
         method_requisite = trader_order_data.payment_method()
         bank_requisite = trader_order_data.bank()
-        record_success(trader_obj.title, str(fake_order.id))
         if not bank_requisite:
             txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}", extra={"start_time": start})
             record_failure(trader_obj.title, str(fake_order.id))
@@ -248,6 +247,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 is_details_active=True,
             )
         results.append((current_range, td, update_status_url, method_requisite))
+        record_success(trader_obj.title, str(fake_order.id))
         break
     if not results:
         if og_amount == 0 and m_contract.amount_up:
