@@ -301,18 +301,18 @@ class HeaderTokenAuthentication(BaseAuthentication):
             raise exceptions.AuthenticationFailed("Merchant not found")
 
         raw_body = request.body.decode("utf-8") if request.body else ""
-        expected_signature = self._generate_hmac_signature(raw_body, HoneyMoney().secret_key, request.path + request.META.get('QUERY_STRING', ''))
+        expected_signature = self._generate_hmac_signature(raw_body, HoneyMoney().secret_key, request.path + request.META.get("QUERY_STRING", ""))
 
         if expected_signature != signature:
             logger.info(f"Invalid signature: {expected_signature}, {raw_body} - {signature}")
             raise exceptions.AuthenticationFailed("Invalid signature")
         return merchant, None
 
-    def _generate_hmac_signature(self, request_body: str, secret: str, path_and_query: str=None) -> str:
+    def _generate_hmac_signature(self, request_body: str, secret: str, path_and_query: str = None) -> str:
         request_json = json.dumps(request_body)
         signature_string = request_json if not path_and_query else request_json + path_and_query
         print(signature_string)
-        return hmac.new(secret.encode('utf-8'), signature_string.encode('utf-8'), hashlib.sha256).hexdigest()
+        return hmac.new(secret.encode("utf-8"), signature_string.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 class HoneyMoneyView(APIView):
@@ -331,43 +331,73 @@ class HoneyMoneyView(APIView):
             asset__code=clean_data.asset,
             ways__code=clean_data.payment_method,
             min_amount__lte=clean_data.incoming_amount,
-            max_amount__gte=clean_data.incoming_amount
+            max_amount__gte=clean_data.incoming_amount,
         ).first()
         if not merchant_contract:
             txn_logger.info("Create order failed: Контракт мерчанта не найден", extra={"start_time": start, "merchant": merchant})
             raise exceptions.ValidationError("Контракт мерчанта не найден")
         ranges = find_trader_range(merchant_contract, clean_data.incoming_amount, clean_data.payment_method)
         if not ranges:
-            txn_logger.info("Create order failed: Нет доступных платежек по условию контракта",
-                            extra={"start_time": start, "merchant": merchant_contract.merchant.title},)
+            txn_logger.info(
+                "Create order failed: Нет доступных платежек по условию контракта",
+                extra={"start_time": start, "merchant": merchant_contract.merchant.title},
+            )
             raise exceptions.ValidationError("Нет доступных платежек по лимитам")
         order = get_best_requisite(merchant_contract, clean_data.incoming_amount, ranges, start, way_in=clean_data.payment_method)
         try:
             merchant_bank = MerchantBanks.objects.get(merchant=merchant, goatx_bank=order.requisite.currency.bank)
         except MerchantBanks.DoesNotExist:
-            txn_logger.info("Create order failed: Банк не найден",
-                            extra={"start_time": start, "merchant": merchant_contract.merchant.title},)
+            txn_logger.info(
+                "Create order failed: Банк не найден",
+                extra={"start_time": start, "merchant": merchant_contract.merchant.title},
+            )
             raise exceptions.ValidationError("Банк не найден")
         if clean_data.raw.get("bankName", None):
             if clean_data.bank:
                 if merchant_bank.code != clean_data.bank:
-                    txn_logger.info(f"Create order failed: Реквизит получен с другим банком {order.requisite.currency.bank.code}, но запрошенный банк {clean_data.bank}",
-                                    extra={"start_time": start, "merchant": merchant_contract.merchant.title},)
+                    txn_logger.info(
+                        f"Create order failed: Реквизит получен с другим банком {order.requisite.currency.bank.code}, но запрошенный банк {clean_data.bank}",
+                        extra={"start_time": start, "merchant": merchant_contract.merchant.title},
+                    )
                     raise exceptions.ValidationError("Нет доступных реквизитов по лимитам")
         created_order = order_create(order, clean_data.invid)
-        txn_logger.info(f"Creating order: Заявка {clean_data.invid} создана, присвоен номер {order.id}",
-                        extra={"start_time": start, "merchant": merchant_contract.merchant.id},)
+        txn_logger.info(
+            f"Creating order: Заявка {clean_data.invid} создана, присвоен номер {order.id}",
+            extra={"start_time": start, "merchant": merchant_contract.merchant.id},
+        )
         match clean_data.payment_method:
             case "card":
-                payload = {"id": str(created_order.id), "cardNumber": created_order.requisite.card_number, "owner": created_order.requisite.fio, "bankName": merchant_bank.code}
+                payload = {
+                    "id": str(created_order.id),
+                    "cardNumber": created_order.requisite.card_number,
+                    "owner": created_order.requisite.fio,
+                    "bankName": merchant_bank.code,
+                }
             case "sbp":
-                payload = {"id": str(created_order.id), "phoneNumber": created_order.requisite.phone_number, "owner": created_order.requisite.fio, "bankName": merchant_bank.code}
+                payload = {
+                    "id": str(created_order.id),
+                    "phoneNumber": created_order.requisite.phone_number,
+                    "owner": created_order.requisite.fio,
+                    "bankName": merchant_bank.code,
+                }
             case "bank_account":
-                payload = {"id": str(created_order.id), "accountNumber": created_order.requisite.phone_number, "owner": created_order.requisite.fio, "bankName": merchant_bank.code}
+                payload = {
+                    "id": str(created_order.id),
+                    "accountNumber": created_order.requisite.phone_number,
+                    "owner": created_order.requisite.fio,
+                    "bankName": merchant_bank.code,
+                }
             case "nspk":
                 payload = {"id": str(created_order.id), "paymentLink": "", "amount": 0}
             case "cross-border":
-                payload = {"id": str(created_order.id), "phoneNumber": created_order.requisite.phone_number, "owner": created_order.requisite.fio, "bankName": merchant_bank.code, "amount": 1003, "countryName": "Таджикистан"}
+                payload = {
+                    "id": str(created_order.id),
+                    "phoneNumber": created_order.requisite.phone_number,
+                    "owner": created_order.requisite.fio,
+                    "bankName": merchant_bank.code,
+                    "amount": 1003,
+                    "countryName": "Таджикистан",
+                }
             case _:
                 return Response({"error": "Invalid payment method"}, status=status.HTTP_400_BAD_REQUEST)
         sign = HeaderTokenAuthentication()._generate_hmac_signature(json.dumps(payload), HoneyMoney().secret_key)
@@ -380,9 +410,7 @@ class HoneyMoneyView(APIView):
             raise exceptions.ValidationError(f"Order with id={key} not found")
         hm = HoneyMoney()
         status_reverse = {v: k for k, v in HoneyMoneyDataMap({}).STATUS_MAPPING.items()}
-        payload = {
-            "id": str(order.id), "amount": order.incoming_amount, "status": status_reverse.get(order.status)
-        }
+        payload = {"id": str(order.id), "amount": order.incoming_amount, "status": status_reverse.get(order.status)}
         sign = HeaderTokenAuthentication()._generate_hmac_signature(json.dumps(payload), hm.secret_key)
         return Response(payload, status=status.HTTP_200_OK, headers={"Authorization": "Bearer " + hm.api_key, "X-Signature": sign})
 

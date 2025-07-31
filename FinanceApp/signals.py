@@ -18,6 +18,7 @@ from .tasks import check_deposit_payment_for_deposit, send_order_task
 logger = logging.getLogger(__name__)
 txn_logger = logging.getLogger("transactions")
 
+
 def send_callback(order: Orders):
     def gen_data(order_: Orders, merchant: Merchant):
         if merchant.title == "Wellbit":
@@ -63,6 +64,7 @@ def send_callback(order: Orders):
     else:
         logger.warning(f"Не удалось отправить уведомление, у {order.merchant.title} нет URL, Order ID: {order.id}")
     return
+
 
 @receiver(post_save, sender=Orders)
 def order_created_handler(sender, instance, created, **kwargs):

@@ -503,7 +503,7 @@ class OrderWebhook(APIView):
         handler_class = WEBHOOK_HANDLERS.get(order.trader.title)
         if handler_class is None:
             return Response({"error": f"Invalid or unsupported trader - {order.trader}"}, status=status.HTTP_400_BAD_REQUEST)
-
+        logger.info(f"!!!!! {request.data}")
         handler = handler_class(request.data)
         if not handler.verify(request, order):
             logger.warning(f"Error not verified {order}")

@@ -62,7 +62,7 @@ class PayupWebhookHandler(BaseWebhookHandler):
         order_id = data.get("id")
         if order_id is None:
             return False, "Missing order ID"
-        if len(data.get("disputes")) >= 1:
+        if data.get("disputes"):
             is_valid, error = self.validate()
             if is_valid is None:
                 return False, error

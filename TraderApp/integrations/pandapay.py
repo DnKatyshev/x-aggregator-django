@@ -30,11 +30,11 @@ class PandaPay:
 
     def _request(self, full_uri: str, payload=None, http_method: str = "POST", body_schema: str = "application/json"):
         headers, content = self._gen_header_and_payload(payload, body_schema)
-        print(headers, content)
+        # print(headers, content)
         response = httpx.request(http_method, self.base_endpoint + full_uri, headers=headers, content=json.dumps(content).encode("utf-8"))
-        print(response.status_code)
-        print(response.text)
-        print(response.headers)
+        # print(response.status_code)
+        # print(response.text)
+        # print(response.headers)
         return response.json()
 
     def _gen_header_and_payload(self, payload=None, body_schema: str = "application/json"):
@@ -86,10 +86,7 @@ class PandaPay:
     def check_order(self, order: Orders):
         url = order.check_status_url
         headers, _ = self._gen_header_and_payload()
-        print(headers)
-        logger.info(f"Checking: {headers}")
         response = httpx.get(url, headers=headers)
-        logger.warning(response.text)
         return response
 
     def get_banks(self):

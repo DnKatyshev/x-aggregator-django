@@ -214,7 +214,6 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         update_status_url = trader_order_data.status_url()
         method_requisite = trader_order_data.payment_method()
         bank_requisite = trader_order_data.bank()
-        record_success(trader_obj.title, str(fake_order.id))
         if not bank_requisite:
             txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}", extra={"start_time": start})
             record_failure(trader_obj.title, str(fake_order.id))
@@ -248,6 +247,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 is_details_active=True,
             )
         results.append((current_range, td, update_status_url, method_requisite))
+        record_success(trader_obj.title, str(fake_order.id))
         break
     if not results:
         if og_amount == 0 and m_contract.amount_up:
@@ -261,12 +261,8 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
     best_range, best_td, check_status_url, way = results[0]
 
-    agent_merch_fee_percent = getattr(m_contract.agent_contract, "fee", 0)
-    trader_contract = TraderContract.objects.filter(trader=best_td.trader).select_related("agent_contract").first()
-    if trader_contract and trader_contract.agent_contract:
-        agent_trader_fee_percent = getattr(trader_contract.agent_contract, "fee", 0)
-    else:
-        agent_trader_fee_percent = 0
+    agent_merch_fee_percent = m_contract.agent_contract.fee if m_contract.agent_contract else 0
+    agent_trader_fee_percent = best_range.contract.agent_contract.fee if best_range.contract.agent_contract else 0
 
     calc_data_fee = CalcCourse().get_all_fee(
         m_contract.direction,
@@ -291,7 +287,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.commission_merchant_agent = calc_data_fee["agent_merch_fee"]
     fake_order.commission_trader_agent = calc_data_fee["agent_trader_fee"]
     fake_order.merchant_agent = getattr(m_contract.agent_contract, "agent", None)
-    fake_order.trader_agent = trader_contract.agent_contract.agent if trader_contract and trader_contract.agent_contract else None
+    fake_order.trader_agent = best_range.contract.agent_contract.agent if best_range.contract and best_range.contract.agent_contract else None
     fake_order.commission_owner = calc_data_fee["owner_fee"]
     fake_order.merchant_deadline = m_contract.sla
     fake_order.trader_deadline = m_contract.lifetime_order
