@@ -59,10 +59,6 @@ class DashboardCalculator:
             else:
                 conversion_decimal = Decimal("0.00")
 
-            # Отладочная информация
-            logger.info(f"Dashboard metrics: total={total_orders}, completed={completed_orders}, conversion={conversion_decimal}")
-            logger.info(f"Redis stats calculated: {len(redis_stats.get('trader_priorities', {})) if redis_stats else 0} traders")
-
             dashboard_data = {
                 # Общие метрики
                 "total_orders": total_orders,
@@ -95,11 +91,6 @@ class DashboardCalculator:
                     }
                 )
 
-            # Дополнительная отладка
-            logger.debug(f"Dashboard data keys: {list(dashboard_data.keys())}")
-            logger.debug(f"Redis stats in data: {dashboard_data.get('redis_stats', 'NOT_FOUND')}")
-            logger.debug(f"Conversion value in data: {dashboard_data.get('conversion', 'NOT_FOUND')}")
-
             return dashboard_data
 
         except Exception as e:
@@ -119,7 +110,6 @@ class DashboardCalculator:
 
             trader_counts = Counter(queryset.values_list("trader__title", flat=True))
             unique_traders = list(trader_counts.keys())
-            logger.info(f"Calculating Redis stats for {len(unique_traders)} unique traders from {sum(trader_counts.values())} total orders")
 
             # Инициализация счётчиков
             total_success = 0
@@ -137,7 +127,6 @@ class DashboardCalculator:
                     failure_key = f"trader:{trader_title}:failure"
 
                     if not (redis_client.exists(success_key) or redis_client.exists(failure_key)):
-                        logger.info(f"⚠️ No Redis data for trader: {trader_title}, skipping")
                         continue
 
 
@@ -155,15 +144,7 @@ class DashboardCalculator:
                     redis_client.delete(union_key)
 
                     if unique_requests == 0:
-                        logger.info(f"⚠️ Trader {trader_title} has no requests in the last hour, skipping")
                         continue
-
-                    # Логируем результаты для трейдера
-                    priority_preview = success_count / unique_requests
-                    logger.info(
-                        f"📊 Trader '{trader_title}': Запросы за час = {unique_requests} "
-                        f"(success={success_count}, failure={failure_count}, приоритет={priority_preview:.3f})"
-                    )
 
                     total_success += success_count
                     total_failure += failure_count
@@ -217,13 +198,6 @@ class DashboardCalculator:
                 'trader_priorities': dict(sorted(trader_priorities.items(), key=lambda x: x[1]['priority'], reverse=True)),
                 'top_traders': top_traders
             }
-
-            logger.info("📈 ИТОГ Redis статистики:")
-            logger.info(
-                f"• Активных трейдеров: {len(trader_priorities)}, "
-                f"Общие запросы: {total_requests} (success={total_success}, failure={total_failure}), "
-                f"Конверсия: {request_conversion:.2f}%, Средний приоритет: {avg_priority:.2f}%"
-            )
 
             return redis_result
 
