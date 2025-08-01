@@ -181,3 +181,93 @@ class Command(BaseCommand):
 # python manage.py test_redis_dashboard --test-dashboard
 # python manage.py test_redis_dashboard --clear-test-data
 # python manage.py test_redis_dashboard --health --test-connection --create-sample --test-dashboard
+File: management/commands/test_redis_dashboard.py
+
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+from FinanceApp.utils.dashboard_admin_utils import (
+    test_redis_connection,
+    create_sample_redis_data,
+    RedisHealthChecker,
+    DashboardCalculator,
+    redis_client,
+)
+from FinanceApp.models import Orders
+import time
+import json
+
+
+class Command(BaseCommand):
+    help = "Test Redis connection and dashboard functionality"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--test-connection", action="store_true", help="Test Redis connection")
+        parser.add_argument("--create-sample", action="store_true", help="Create sample Redis data for testing")
+        parser.add_argument("--health", action="store_true", help="Show Redis health information")
+        parser.add_argument("--test-dashboard", action="store_true", help="Test dashboard calculation with current data")
+        parser.add_argument("--clear-test-data", action="store_true", help="Clear test data from Redis")
+        parser.add_argument("--show-traders", action="store_true", help="Show all traders from database")
+        parser.add_argument("--create-duplicates", action="store_true", help="Create duplicate Redis entries with the same ID for testing")
+        parser.add_argument(
+            "--duplicate-count",
+            type=int,
+            default=10,
+            help="How many duplicate entries to create per trader (default: 10)"
+        )
+
+    def handle(self, *args, **options):
+        self.stdout.write(self.style.SUCCESS("🚀 Starting Redis Dashboard Tests"))
+
+        if options["health"]:
+            self._show_redis_health()
+
+        if options["test_connection"]:
+            self._test_connection()
+
+        if options["show_traders"]:
+            self._show_database_traders()
+
+        if options["create_sample"]:
+            self._create_sample_data()
+
+        if options["create_duplicates"]:
+            self._create_duplicate_data(options["duplicate_count"])
+
+        if options["test_dashboard"]:
+            self._test_dashboard_calculation()
+
+        if options["clear_test_data"]:
+            self._clear_test_data()
+
+        self.stdout.write(self.style.SUCCESS("✅ All tests completed"))
+
+    # ... остальные методы (_show_redis_health, _test_connection, и т.д.) без изменений ...
+
+    def _create_duplicate_data(self, duplicate_count=10):
+        """
+        Создаёт повторяющиеся события (одно и то же member_id) в Redis
+        для каждого трейдера, чтобы протестировать логику подсчёта.
+        """
+        self.stdout.write(self.style.WARNING("📋 Creating duplicate Redis entries"))
+
+        try:
+            # Берём до 5 реальных трейдеров или используем тестовые имена
+            traders = list(Orders.objects.values_list("trader__title", flat=True).distinct())
+            traders = [t for t in traders if t][:5]
+            if not traders:
+                traders = ["TestTrader1", "TestTrader2", "TestTrader3"]
+
+            for trader in traders:
+                member_id = "duplicate_event_1"
+                for i in range(duplicate_count):
+                    ts = time.time() - (i * 30)  # смещаем время на 30 секунд
+                    redis_client.zadd(f"trader:{trader}:success", {member_id: ts})
+                self.stdout.write(
+                    f"✅ Пушнул {duplicate_count} копий '{member_id}' в trader:{trader}:success"
+                )
+
+            self.stdout.write(self.style.SUCCESS(
+                f"Done: {duplicate_count} duplicates for {len(traders)} traders"
+            ))
+        except Exception as e:
+            self.stdout.write(self.style.ERROR(f"Error creating duplicates: {e}"))
