@@ -245,7 +245,7 @@ class Orders(models.Model):
         Заморозка средств платежки при споре
         :return:
         """
-        appeal = self.appeals.filter(status="pending").last()
+        appeal = self.appeals.filter().last()
         if appeal is None:
             return
 
