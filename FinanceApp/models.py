@@ -137,7 +137,7 @@ class Orders(models.Model):
     def _validate_transition(self, new_status):
         if new_status == self.status and new_status != Orders.Status.PENDING and (timezone.now() - self.updated_at).total_seconds() > 1:
             print(new_status, self.status)
-            logger.info("ничего не должно произойти")
+            logger.info(f"Транзакция не разрешана из {self.status} в {new_status}")
             # ничего не должно произойти
             return False
         allowed = self.ALLOWED_TRANSITIONS.get(self.status, [])
