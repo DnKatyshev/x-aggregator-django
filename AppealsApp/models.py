@@ -111,10 +111,14 @@ class Appeal(models.Model):
                 self.order.dispute()
             elif not is_new and self.status == Appeal.Status.PENDING and old_status != Appeal.Status.PENDING:
                 self.order.dispute()
-            elif self.status == Appeal.Status.APPROVED:
+
+            if self.status == Appeal.Status.APPROVED:
+                self.order.dispute()
                 self.order.recount_amounts(self.sum)
                 self.order.completed()
+
             elif self.status == Appeal.Status.CANCELLED:
+                self.order.dispute()
                 self.order.canceled()
             logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
         except Exception:
