@@ -57,7 +57,7 @@ class OrdersSerializer(serializers.Serializer):
         sum_value = validated_data.get("sum")
         merchant = validated_data.get("merchant")
         invid = validated_data.get("invid")
-        txn_logger.info(f"Creating order: Создаем заявку {invid}")
+        txn_logger.info(f"Creating order: Создаем заявку {invid}", extra={"start_time": start, "merchant": merchant})
         merchant_contracts = MerchantContracts.objects.filter(merchant_id=merchant, merchant__is_active=True)
         match merchant_contracts.count():
             case 0:
@@ -98,18 +98,15 @@ def _cleanup_old_events(trader: str, window_seconds=3600) -> None:
     redis_client.zremrangebyscore(f"trader:{trader}:failure", 0, cutoff)
 
 
-def record_success(trader: str, member: str) -> None:
-    """
-    Записываем событие успеха для трейдера в Redis
-    """
-    redis_client.zadd(f"trader:{trader}:success", {member: timezone.now().timestamp()})
-
-
-def record_failure(trader: str, member: str) -> None:
-    """
-    Записываем событие неуспеха для трейдера в Redis
-    """
-    redis_client.zadd(f"trader:{trader}:failure", {member: timezone.now().timestamp()})
+def record_redis(trader: str, id: str, amount: float, received_time: float = 0.0, reason: str = "", success=False) -> None:
+    data = {"id": id, "amount": amount}
+    if success:
+        data.update({"received_time": received_time})
+        key = "success"
+    else:
+        data.update({"reason": reason})
+        key = "failure"
+    redis_client.zadd(f"trader:{trader}:{key}", {json.dumps(data): timezone.now().timestamp()})
 
 
 def get_priority(trader: str) -> float:
@@ -196,15 +193,20 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     tasks.sort(key=lambda t: priority_map.get(t[1].title, 0), reverse=True)
     results = []
     for range_id, trader_obj, headers, payload in tasks:
+        start_request = timezone.now()
         success, data, error = fetch(trader_obj.address_received, payload, trader_obj.title, headers)
+        time_requisite = timezone.now() - start_request
         if not success:
-            record_failure(trader_obj.title, str(fake_order.id))
+            txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены, ошибка сетевого запроса", extra={"start_time": start})
+            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount, reason="Ошибка сетевого запроса", success=False)
             continue
         trader_handler = ORDER_DATA.get(trader_obj.title)
         trader_order_data = trader_handler(data)
         if not trader_order_data.is_valid():
             txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены: {trader_order_data.raw}", extra={"start_time": start})
-            record_failure(trader_obj.title, str(fake_order.id))
+            record_redis(
+                trader_obj.title, str(fake_order.id), fake_order.incoming_amount, reason="Реквизиты не получены или некорректные", success=False
+            )
             continue
         card = trader_order_data.requisite_card()
         phone = trader_order_data.requisite_phone()
@@ -216,14 +218,14 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         bank_requisite = trader_order_data.bank()
         if not bank_requisite:
             txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}", extra={"start_time": start})
-            record_failure(trader_obj.title, str(fake_order.id))
+            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount, reason="Не удалось получить банк", success=False)
             continue
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
         currency = Currencies.objects.filter(asset=tc.direction.give_away.asset, bank__code=bank_requisite).first()
         if not currency:
             txn_logger.warning(f"Currencies not found: asset {tc.direction.give_away.asset}, bank {bank_requisite}", extra={"start_time": start})
-            record_failure(trader_obj.title, str(fake_order.id))
+            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount, reason="Не удалось получить валюту", success=False)
             continue
         conditions = Q()
         if card:
@@ -234,7 +236,7 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         if existing:
             if not existing.is_details_active:
                 txn_logger.warning(f"Реквизиты {existing.id} отключены, ищем следующие", extra={"start_time": start})
-                record_failure(trader_obj.title, str(fake_order.id))
+                record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount, reason="Реквизиты отключены", success=False)
                 continue
             td = existing
         else:
@@ -247,7 +249,9 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
                 is_details_active=True,
             )
         results.append((current_range, td, update_status_url, method_requisite))
-        record_success(trader_obj.title, str(fake_order.id))
+        record_redis(
+            trader_obj.title, str(fake_order.id), fake_order.incoming_amount, received_time=time_requisite.microseconds / 1000000, success=True
+        )
         break
     if not results:
         if og_amount == 0 and m_contract.amount_up:

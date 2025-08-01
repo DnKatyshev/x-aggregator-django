@@ -181,7 +181,7 @@ class Command(BaseCommand):
 # python manage.py test_redis_dashboard --test-dashboard
 # python manage.py test_redis_dashboard --clear-test-data
 # python manage.py test_redis_dashboard --health --test-connection --create-sample --test-dashboard
-File: management/commands/test_redis_dashboard.py
+File: management / commands / test_redis_dashboard.py
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -208,12 +208,7 @@ class Command(BaseCommand):
         parser.add_argument("--clear-test-data", action="store_true", help="Clear test data from Redis")
         parser.add_argument("--show-traders", action="store_true", help="Show all traders from database")
         parser.add_argument("--create-duplicates", action="store_true", help="Create duplicate Redis entries with the same ID for testing")
-        parser.add_argument(
-            "--duplicate-count",
-            type=int,
-            default=10,
-            help="How many duplicate entries to create per trader (default: 10)"
-        )
+        parser.add_argument("--duplicate-count", type=int, default=10, help="How many duplicate entries to create per trader (default: 10)")
 
     def handle(self, *args, **options):
         self.stdout.write(self.style.SUCCESS("🚀 Starting Redis Dashboard Tests"))
@@ -262,12 +257,8 @@ class Command(BaseCommand):
                 for i in range(duplicate_count):
                     ts = time.time() - (i * 30)  # смещаем время на 30 секунд
                     redis_client.zadd(f"trader:{trader}:success", {member_id: ts})
-                self.stdout.write(
-                    f"✅ Пушнул {duplicate_count} копий '{member_id}' в trader:{trader}:success"
-                )
+                self.stdout.write(f"✅ Пушнул {duplicate_count} копий '{member_id}' в trader:{trader}:success")
 
-            self.stdout.write(self.style.SUCCESS(
-                f"Done: {duplicate_count} duplicates for {len(traders)} traders"
-            ))
+            self.stdout.write(self.style.SUCCESS(f"Done: {duplicate_count} duplicates for {len(traders)} traders"))
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"Error creating duplicates: {e}"))
