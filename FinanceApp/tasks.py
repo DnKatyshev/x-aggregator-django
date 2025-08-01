@@ -125,11 +125,13 @@ def send_order_task(url, data, headers=None):
             )
             response.raise_for_status()
     except httpx.RequestError as e:
+        logger.error(f"Callback to {url} request: {data} - {headers}")
         logger.error(f"Callback to {url} failed: {e}")
     except httpx.HTTPStatusError as e:
         logger.error(f"Callback to {url} request: {data} - {headers}")
         logger.error(f"Callback to {url} returned an error: {e.response.status_code} - {e.response.text}")
     else:
+        logger.error(f"Callback to {url} request: {data} - {headers}")
         logger.info(f"Callback successfully sent to {url} - body: {response.text} - status: {response.status_code} ")
 
 
