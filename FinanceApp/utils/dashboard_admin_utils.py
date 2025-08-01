@@ -96,13 +96,13 @@ class DashboardCalculator:
         except Exception as e:
             logger.error(f"Ошибка в calculate_metrics: {e}", exc_info=True)
             return DashboardCalculator._get_empty_dashboard_data()
-        
+
     @staticmethod
     def _calculate_redis_stats(queryset):
         """Рассчитывает статистику из Redis по запросам трейдеров"""
         try:
             # Подготовка списка трейдеров
-            trader_titles_raw = queryset.values_list('trader__title', flat=True).distinct()
+            trader_titles_raw = queryset.values_list("trader__title", flat=True).distinct()
             trader_titles = [title for title in set(trader_titles_raw) if title]
 
             # Логируем исходные данные из queryset
@@ -128,7 +128,6 @@ class DashboardCalculator:
 
                     if not (redis_client.exists(success_key) or redis_client.exists(failure_key)):
                         continue
-
 
                     redis_client.zremrangebyscore(success_key, 0, cutoff)
                     redis_client.zremrangebyscore(failure_key, 0, cutoff)
@@ -158,11 +157,11 @@ class DashboardCalculator:
                     priorities_list.append(priority)
 
                     trader_priorities[trader_title] = {
-                        'success': success_count,
-                        'failure': failure_count,
-                        'total_requests': unique_requests,
-                        'priority_decimal': round(priority, 3),
-                        'priority': round(priority * 100, 1)  # для отображения в %
+                        "success": success_count,
+                        "failure": failure_count,
+                        "total_requests": unique_requests,
+                        "priority_decimal": round(priority, 3),
+                        "priority": round(priority * 100, 1),  # для отображения в %
                     }
 
                 except Exception as e:
@@ -179,28 +178,23 @@ class DashboardCalculator:
             avg_priority = (sum(priorities_list) / len(priorities_list) * 100) if priorities_list else 0.0
 
             # Сортируем трейдеров по приоритету и присваиваем ранги
-            sorted_traders = sorted(
-                trader_priorities.items(),
-                key=lambda x: x[1]['priority'],
-                reverse=True
-            )
+            sorted_traders = sorted(trader_priorities.items(), key=lambda x: x[1]["priority"], reverse=True)
             for rank, (name, data) in enumerate(sorted_traders, start=1):
-                trader_priorities[name]['rank'] = rank
+                trader_priorities[name]["rank"] = rank
 
             top_traders = sorted_traders[:5]
 
             redis_result = {
-                'total_requests': total_requests,
-                'total_success': total_success,
-                'total_failure': total_failure,
-                'request_conversion': round(request_conversion, 2),
-                'avg_priority': round(avg_priority, 2),
-                'trader_priorities': dict(sorted(trader_priorities.items(), key=lambda x: x[1]['priority'], reverse=True)),
-                'top_traders': top_traders
+                "total_requests": total_requests,
+                "total_success": total_success,
+                "total_failure": total_failure,
+                "request_conversion": round(request_conversion, 2),
+                "avg_priority": round(avg_priority, 2),
+                "trader_priorities": dict(sorted(trader_priorities.items(), key=lambda x: x[1]["priority"], reverse=True)),
+                "top_traders": top_traders,
             }
 
             return redis_result
-
 
         except redis.ConnectionError as e:
             logger.error(f"Ошибка подключения к Redis: {e}")
@@ -208,7 +202,6 @@ class DashboardCalculator:
         except Exception as e:
             logger.error(f"Ошибка расчета Redis статистики: {e}", exc_info=True)
             return DashboardCalculator._get_empty_redis_data()
-
 
     @staticmethod
     def _get_empty_redis_data():
