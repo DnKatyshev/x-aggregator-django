@@ -59,7 +59,7 @@ class PayupWebhookHandler(BaseWebhookHandler):
 
     def process(self):
         data = self.data.get("data")
-        order_id = data.get("id")
+        order_id = data.get("custom_order_id")
         if order_id is None:
             return False, "Missing order ID"
         if data.get("disputes"):
