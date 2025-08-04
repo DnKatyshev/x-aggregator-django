@@ -88,9 +88,7 @@ class Command(BaseCommand):
             # FORCE at least 5 traders for proper testing
             if len(real_traders) < 5:
                 self.stdout.write(self.style.WARNING(f"Only {len(real_traders)} real traders found, adding test traders"))
-                real_traders.extend([
-                    "TestTrader1", "TestTrader2", "TestTrader3", "TestTrader4", "TestTrader5"
-                ])
+                real_traders.extend(["TestTrader1", "TestTrader2", "TestTrader3", "TestTrader4", "TestTrader5"])
                 real_traders = real_traders[:5]  # Take exactly 5
 
             self.stdout.write(f"🎯 Using {len(real_traders)} traders: {real_traders}")
@@ -99,7 +97,8 @@ class Command(BaseCommand):
 
             # Create merchant request UUIDs - each will be EITHER success OR failure (never both)
             merchant_requests = [
-                f"merchant-request-{i}" for i in range(15)  # 15 unique merchant requests
+                f"merchant-request-{i}"
+                for i in range(15)  # 15 unique merchant requests
             ]
 
             self.stdout.write(f"🎯 Testing NEW logic (team lead's fix):")
@@ -114,50 +113,41 @@ class Command(BaseCommand):
             for i, trader in enumerate(real_traders):
                 trader_successes = 0
                 trader_failures = 0
-                
-                self.stdout.write(f"\n🔄 Processing trader {i+1}/{len(real_traders)}: {trader}")
-                
+
+                self.stdout.write(f"\n🔄 Processing trader {i + 1}/{len(real_traders)}: {trader}")
+
                 # Each merchant request gets processed by this trader
                 for j, merchant_uuid in enumerate(merchant_requests):
                     event_time = current_time - (j * 60)  # Every minute
-                    
+
                     # Determine if this merchant request succeeds or fails with this trader
                     # Using a deterministic pattern so results are predictable
                     request_succeeds = (i + j) % 3 != 0  # ~67% success rate
-                    
+
                     if request_succeeds:
                         # SUCCESS: Everything worked, record at the end
-                        data = {
-                            "id": merchant_uuid,
-                            "amount": 1000 + (j * 100),
-                            "received_time": 0.5 + (j * 0.1)
-                        }
+                        data = {"id": merchant_uuid, "amount": 1000 + (j * 100), "received_time": 0.5 + (j * 0.1)}
                         redis_client.zadd(f"trader:{trader}:success", {json.dumps(data): event_time})
                         trader_successes += 1
                     else:
                         # FAILURE: Something failed during the process
-                        data = {
-                            "id": merchant_uuid,
-                            "amount": 1000 + (j * 100),
-                            "reason": f"Failed during processing with {trader}"
-                        }
+                        data = {"id": merchant_uuid, "amount": 1000 + (j * 100), "reason": f"Failed during processing with {trader}"}
                         redis_client.zadd(f"trader:{trader}:failure", {json.dumps(data): event_time})
                         trader_failures += 1
 
                 total_successes += trader_successes
                 total_failures += trader_failures
-                
+
                 total_requests = trader_successes + trader_failures
                 priority = (trader_successes / total_requests * 100) if total_requests > 0 else 0
 
                 self.stdout.write(
-                    f"   ✅ {trader}: {trader_successes} success, {trader_failures} failure, "
-                    f"{total_requests} total (priority: {priority:.1f}%)"
+                    f"   ✅ {trader}: {trader_successes} success, {trader_failures} failure, {total_requests} total (priority: {priority:.1f}%)"
                 )
 
             # Expected results with new logic - FIXED CALCULATION
             total_redis_entries = len(merchant_requests) * len(real_traders)  # 15 × 5 = 75
-            
+
             self.stdout.write(self.style.SUCCESS("\n🎯 Expected Results with NEW Logic:"))
             self.stdout.write(f"   - Unique merchant requests: {len(merchant_requests)}")
             self.stdout.write(f"   - Number of traders: {len(real_traders)}")
@@ -166,7 +156,7 @@ class Command(BaseCommand):
             self.stdout.write(f"   - Failure entries across all traders: {total_failures}")
             self.stdout.write(f"   - Math check: {total_successes} + {total_failures} = {total_successes + total_failures}")
             self.stdout.write(f"   - Should equal total entries: {total_redis_entries} ✅")
-            
+
             # The key deduplication test
             self.stdout.write(f"\n🔍 Deduplication Test:")
             self.stdout.write(f"   - Each of {len(merchant_requests)} UUIDs appears in {len(real_traders)} traders")
@@ -176,117 +166,122 @@ class Command(BaseCommand):
 
             self.stdout.write(self.style.SUCCESS(f"\nCreated cross-trader test data:"))
             self.stdout.write(f"   📊 {total_redis_entries} Redis entries")
-            self.stdout.write(f"   🎯 {len(merchant_requests)} unique merchant requests") 
+            self.stdout.write(f"   🎯 {len(merchant_requests)} unique merchant requests")
             self.stdout.write(f"   👥 {len(real_traders)} traders")
 
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"Error creating sample data: {e}"))
             import traceback
+
             self.stdout.write(traceback.format_exc())
-            
+
     def _inspect_redis_data(self):
         self.stdout.write(self.style.WARNING("🔍 Inspecting Redis Data - Checking for UUID Overlap"))
-        
+
         try:
             # Find all trader keys
             success_keys = redis_client.keys("trader:*:success")
             failure_keys = redis_client.keys("trader:*:failure")
-            
+
             if not success_keys and not failure_keys:
                 self.stdout.write("No trader keys found in Redis")
                 return
-            
+
             # Collect all UUIDs from success and failure sets
             all_success_uuids = set()
             all_failure_uuids = set()
             trader_data = {}
-            
+
             # Process success keys
             for key in success_keys:
                 if isinstance(key, bytes):
-                    key = key.decode('utf-8')
-                    
-                trader_name = key.split(':')[1]
+                    key = key.decode("utf-8")
+
+                trader_name = key.split(":")[1]
                 if trader_name not in trader_data:
-                    trader_data[trader_name] = {'success': set(), 'failure': set()}
-                
+                    trader_data[trader_name] = {"success": set(), "failure": set()}
+
                 entries = redis_client.zrange(key, 0, -1)
                 for entry in entries:
                     if isinstance(entry, bytes):
-                        entry = entry.decode('utf-8')
-                    
+                        entry = entry.decode("utf-8")
+
                     try:
                         data = json.loads(entry)
                         uuid = data.get("id")
                         if uuid:
                             all_success_uuids.add(uuid)
-                            trader_data[trader_name]['success'].add(uuid)
+                            trader_data[trader_name]["success"].add(uuid)
                     except json.JSONDecodeError:
                         continue
-            
+
             # Process failure keys
             for key in failure_keys:
                 if isinstance(key, bytes):
-                    key = key.decode('utf-8')
-                    
-                trader_name = key.split(':')[1]
+                    key = key.decode("utf-8")
+
+                trader_name = key.split(":")[1]
                 if trader_name not in trader_data:
-                    trader_data[trader_name] = {'success': set(), 'failure': set()}
-                
+                    trader_data[trader_name] = {"success": set(), "failure": set()}
+
                 entries = redis_client.zrange(key, 0, -1)
                 for entry in entries:
                     if isinstance(entry, bytes):
-                        entry = entry.decode('utf-8')
-                    
+                        entry = entry.decode("utf-8")
+
                     try:
                         data = json.loads(entry)
                         uuid = data.get("id")
                         if uuid:
                             all_failure_uuids.add(uuid)
-                            trader_data[trader_name]['failure'].add(uuid)
+                            trader_data[trader_name]["failure"].add(uuid)
                     except json.JSONDecodeError:
                         continue
-            
+
             # Check for overlap (should be ZERO with new logic)
             overlapping_uuids = all_success_uuids.intersection(all_failure_uuids)
             all_unique_uuids = all_success_uuids.union(all_failure_uuids)
-            
+
             self.stdout.write(f"\n📊 UUID Analysis (New Logic Check):")
             self.stdout.write(f"   Total success UUIDs: {len(all_success_uuids)}")
             self.stdout.write(f"   Total failure UUIDs: {len(all_failure_uuids)}")
             self.stdout.write(f"   Total unique UUIDs: {len(all_unique_uuids)}")
             self.stdout.write(f"   Overlapping UUIDs: {len(overlapping_uuids)}")
-            
+
             # Verify new logic
             expected_total = len(all_success_uuids) + len(all_failure_uuids)
             if len(overlapping_uuids) == 0:
                 self.stdout.write(f"   ✅ NEW LOGIC WORKING: No UUID appears in both success and failure")
-                self.stdout.write(f"   ✅ Math check: {len(all_success_uuids)} + {len(all_failure_uuids)} = {expected_total} = {len(all_unique_uuids)}")
+                self.stdout.write(
+                    f"   ✅ Math check: {len(all_success_uuids)} + {len(all_failure_uuids)} = {expected_total} = {len(all_unique_uuids)}"
+                )
             else:
                 self.stdout.write(f"   ❌ OLD LOGIC DETECTED: {len(overlapping_uuids)} UUIDs appear in both sets")
-                self.stdout.write(f"   ❌ Math check: {len(all_success_uuids)} + {len(all_failure_uuids)} = {expected_total} ≠ {len(all_unique_uuids)}")
-                
+                self.stdout.write(
+                    f"   ❌ Math check: {len(all_success_uuids)} + {len(all_failure_uuids)} = {expected_total} ≠ {len(all_unique_uuids)}"
+                )
+
                 # Show some overlapping UUIDs
                 if overlapping_uuids:
                     self.stdout.write(f"   🔍 Sample overlapping UUIDs:")
                     for uuid in list(overlapping_uuids)[:3]:
                         self.stdout.write(f"      '{uuid}' (appears in both success and failure)")
-            
+
             # Per-trader analysis
             self.stdout.write(f"\n👥 Per-Trader Analysis:")
             for trader_name, data in trader_data.items():
-                success_count = len(data['success'])
-                failure_count = len(data['failure'])
-                trader_overlap = data['success'].intersection(data['failure'])
-                total_unique = len(data['success'].union(data['failure']))
-                
+                success_count = len(data["success"])
+                failure_count = len(data["failure"])
+                trader_overlap = data["success"].intersection(data["failure"])
+                total_unique = len(data["success"].union(data["failure"]))
+
                 self.stdout.write(f"   {trader_name}:")
                 self.stdout.write(f"      Success: {success_count}, Failure: {failure_count}")
                 self.stdout.write(f"      Overlap: {len(trader_overlap)}, Total unique: {total_unique}")
-                
+
                 if len(trader_overlap) > 0:
                     self.stdout.write(f"      ❌ This trader has overlapping UUIDs")
-                
+
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"Error inspecting Redis data: {e}"))
 
@@ -296,7 +291,7 @@ class Command(BaseCommand):
         try:
             # Clear ALL trader keys to remove old logic data
             all_trader_keys = redis_client.keys("trader:*")
-            
+
             if all_trader_keys:
                 deleted = redis_client.delete(*all_trader_keys)
                 self.stdout.write(self.style.SUCCESS(f"Deleted {deleted} keys (including old logic data)"))
@@ -305,7 +300,7 @@ class Command(BaseCommand):
 
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"Error clearing test data: {e}"))
-            
+
     def _test_dashboard_calculation(self):
         self.stdout.write(self.style.WARNING("🧮 Testing Dashboard Calculation"))
 
@@ -372,4 +367,3 @@ class Command(BaseCommand):
 # python manage.py test_redis_dashboard --test-dashboard
 # python manage.py test_redis_dashboard --clear-test-data
 # python manage.py test_redis_dashboard --health --test-connection --create-sample --test-dashboard
-
