@@ -309,9 +309,7 @@ class HeaderTokenAuthentication(BaseAuthentication):
         return merchant, None
 
     def _generate_hmac_signature(self, request_body: str, secret: str, path_and_query: str = None) -> str:
-        request_json = json.dumps(request_body)
-        signature_string = request_json if not path_and_query else request_json + path_and_query
-        print(signature_string)
+        signature_string = request_body if not path_and_query else request_body + path_and_query
         return hmac.new(secret.encode("utf-8"), signature_string.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
