@@ -244,6 +244,13 @@ class SubmitCreateOrderView(APIView):
             logger.error(traceback.format_exc())
             return Response({"detail": "Ошибка при обращении к внутреннему API", "error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 
+        # Если реквизиты не найдены
+        if resp.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND):
+            return Response(
+                {"detail": "Реквизиты не найдены. Попробуйте сделать запрос ещё раз, пожалуйста"},
+                status=resp.status_code
+            )
+        
         if resp.status_code not in (200, 201):
             try:
                 error_json = resp.json()
