@@ -637,8 +637,6 @@ def setup_dashboard_context(request, admin_instance, extra_context):
                 dashboard_data = DashboardCalculator.calculate_metrics(filtered_qs, user_groups)
 
                 # Отладочная информация для проверки передаваемых данных
-                logger.info(f"Передача в шаблон - conversion: {dashboard_data.get('conversion', 'MISSING')}")
-                logger.info(f"Передача в шаблон - redis_stats: {dashboard_data.get('redis_stats', 'MISSING')}")
                 logger.debug(f"Redis trader count: {len(dashboard_data.get('redis_stats', {}).get('trader_priorities', {}))}")
 
                 extra_context["dashboard_data"] = dashboard_data
