@@ -611,7 +611,6 @@ document.addEventListener('DOMContentLoaded', function() {
 let refreshCount = 0;
 setInterval(function() {
     refreshCount++;
-    console.log(`📊 Обновление данных дашборда #${refreshCount}`);
     
     // Минимальный индикатор обновления
     const indicator = document.createElement('div');
@@ -654,7 +653,6 @@ setInterval(function() {
             
             if (newDashboard && currentDashboard) {
                 currentDashboard.innerHTML = newDashboard.innerHTML;
-                console.log('📊 Данные дашборда обновлены');
                 
                 // Переинициализация обработчиков событий после обновления
                 const event = new Event('DOMContentLoaded');
