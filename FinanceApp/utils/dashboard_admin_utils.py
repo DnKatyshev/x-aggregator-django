@@ -15,7 +15,10 @@ from django.contrib import messages
 from django.utils import timezone
 import datetime
 import redis
+from FinanceApp.serializers import _cleanup_old_events
 from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
+import json
+from collections import defaultdict
 
 # Добавить после logger = logging.getLogger(__name__)
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_CASCADE_DB)
@@ -99,28 +102,19 @@ class DashboardCalculator:
 
     @staticmethod
     def _calculate_redis_stats(queryset):
-        """Рассчитывает статистику из Redis по запросам трейдеров"""
+        """Рассчитывает статистику из Redis по уникальным запросам (UUID)"""
         try:
-            # Подготовка списка трейдеров
             trader_titles_raw = queryset.values_list("trader__title", flat=True).distinct()
             trader_titles = [title for title in set(trader_titles_raw) if title]
 
-            # Логируем исходные данные из queryset
-            from collections import Counter
-
-            trader_counts = Counter(queryset.values_list("trader__title", flat=True))
-            unique_traders = list(trader_counts.keys())
-
-            # Инициализация счётчиков
-            total_success = 0
-            total_failure = 0
-            total_unique_requests = 0
+            total_success_uuids = set()
+            total_failure_uuids = set()
             trader_priorities = {}
-            priorities_list = []  # Для расчёта среднего приоритета
+            priorities_list = []
 
             for trader_title in trader_titles:
                 try:
-                    # Удаляем старые события (старше часа)
+                    # Clean old events
                     now = timezone.now().timestamp()
                     cutoff = now - 3600
                     success_key = f"trader:{trader_title}:success"
@@ -132,24 +126,54 @@ class DashboardCalculator:
                     redis_client.zremrangebyscore(success_key, 0, cutoff)
                     redis_client.zremrangebyscore(failure_key, 0, cutoff)
 
-                    # Считаем успехи и неудачи
-                    success_count = redis_client.zcard(success_key)
-                    failure_count = redis_client.zcard(failure_key)
+                    # Get all entries for this trader
+                    success_entries = redis_client.zrange(success_key, 0, -1)
+                    failure_entries = redis_client.zrange(failure_key, 0, -1)
 
-                    # Объединяем множества для уникальных UUID-запросов
-                    union_key = f"trader:{trader_title}:all"
-                    redis_client.zunionstore(union_key, [success_key, failure_key])
-                    unique_requests = redis_client.zcard(union_key)
-                    redis_client.delete(union_key)
+                    # Extract unique UUIDs from JSON entries
+                    success_uuids = set()
+                    failure_uuids = set()
+
+                    # Parse success entries to extract UUIDs
+                    for entry in success_entries:
+                        try:
+                            if isinstance(entry, bytes):
+                                entry = entry.decode("utf-8")
+                            data = json.loads(entry)
+                            uuid = data.get("id")
+                            if uuid:
+                                success_uuids.add(uuid)
+                        except (json.JSONDecodeError, KeyError, UnicodeDecodeError) as e:
+                            logger.warning(f"Failed to parse success entry for {trader_title}: {entry}, error: {e}")
+                            continue
+
+                    # Parse failure entries to extract UUIDs
+                    for entry in failure_entries:
+                        try:
+                            if isinstance(entry, bytes):
+                                entry = entry.decode("utf-8")
+                            data = json.loads(entry)
+                            uuid = data.get("id")
+                            if uuid:
+                                failure_uuids.add(uuid)
+                        except (json.JSONDecodeError, KeyError, UnicodeDecodeError) as e:
+                            logger.warning(f"Failed to parse failure entry for {trader_title}: {entry}, error: {e}")
+                            continue
+
+                    # Count unique UUIDs for this trader
+                    success_count = len(success_uuids)
+                    failure_count = len(failure_uuids)
+                    all_unique_uuids = success_uuids.union(failure_uuids)
+                    unique_requests = len(all_unique_uuids)
 
                     if unique_requests == 0:
                         continue
 
-                    total_success += success_count
-                    total_failure += failure_count
-                    total_unique_requests += unique_requests
+                    # Add to global counters
+                    total_success_uuids.update(success_uuids)
+                    total_failure_uuids.update(failure_uuids)
 
-                    # Вычисляем приоритет (0-1)
+                    # Calculate priority based on unique requests for this trader
                     if success_count == 0 and failure_count > 0:
                         priority = 0.0
                     else:
@@ -161,7 +185,7 @@ class DashboardCalculator:
                         "failure": failure_count,
                         "total_requests": unique_requests,
                         "priority_decimal": round(priority, 3),
-                        "priority": round(priority * 100, 1),  # для отображения в %
+                        "priority": round(priority * 100, 1),
                     }
 
                 except Exception as e:
@@ -172,12 +196,16 @@ class DashboardCalculator:
                 logger.warning("⚠️ No active traders found with Redis data")
                 return DashboardCalculator._get_empty_redis_data()
 
-            # Рассчитываем метрики по всем трейдерам
-            total_requests = total_unique_requests
-            request_conversion = (total_success / total_requests * 100) if total_requests else 0.0
+            # Calculate totals based on unique UUIDs across all traders
+            total_unique_success = len(total_success_uuids)
+            total_unique_failure = len(total_failure_uuids)
+            all_unique_requests = total_success_uuids.union(total_failure_uuids)
+            total_unique_requests = len(all_unique_requests)
+
+            request_conversion = (total_unique_success / total_unique_requests * 100) if total_unique_requests else 0.0
             avg_priority = (sum(priorities_list) / len(priorities_list) * 100) if priorities_list else 0.0
 
-            # Сортируем трейдеров по приоритету и присваиваем ранги
+            # Sort traders by priority and assign ranks
             sorted_traders = sorted(trader_priorities.items(), key=lambda x: x[1]["priority"], reverse=True)
             for rank, (name, data) in enumerate(sorted_traders, start=1):
                 trader_priorities[name]["rank"] = rank
@@ -185,9 +213,9 @@ class DashboardCalculator:
             top_traders = sorted_traders[:5]
 
             redis_result = {
-                "total_requests": total_requests,
-                "total_success": total_success,
-                "total_failure": total_failure,
+                "total_requests": total_unique_requests,
+                "total_success": total_unique_success,
+                "total_failure": total_unique_failure,
                 "request_conversion": round(request_conversion, 2),
                 "avg_priority": round(avg_priority, 2),
                 "trader_priorities": dict(sorted(trader_priorities.items(), key=lambda x: x[1]["priority"], reverse=True)),
@@ -202,6 +230,60 @@ class DashboardCalculator:
         except Exception as e:
             logger.error(f"Ошибка расчета Redis статистики: {e}", exc_info=True)
             return DashboardCalculator._get_empty_redis_data()
+
+    # Also update get_priority function to count unique UUIDs
+    def get_priority(trader: str) -> float:
+        """
+        Получаем приоритет (разницу успехов и неуспехов) за последний час
+        Считаем по уникальным UUID, а не по количеству записей
+        """
+        _cleanup_old_events(trader)
+
+        success_key = f"trader:{trader}:success"
+        failure_key = f"trader:{trader}:failure"
+
+        # Get all entries
+        success_entries = redis_client.zrange(success_key, 0, -1)
+        failure_entries = redis_client.zrange(failure_key, 0, -1)
+
+        # Extract unique UUIDs
+        success_uuids = set()
+        failure_uuids = set()
+
+        # Parse success entries
+        for entry in success_entries:
+            try:
+                if isinstance(entry, bytes):
+                    entry = entry.decode("utf-8")
+                data = json.loads(entry)
+                uuid = data.get("id")
+                if uuid:
+                    success_uuids.add(uuid)
+            except (json.JSONDecodeError, KeyError, UnicodeDecodeError):
+                continue
+
+        # Parse failure entries
+        for entry in failure_entries:
+            try:
+                if isinstance(entry, bytes):
+                    entry = entry.decode("utf-8")
+                data = json.loads(entry)
+                uuid = data.get("id")
+                if uuid:
+                    failure_uuids.add(uuid)
+            except (json.JSONDecodeError, KeyError, UnicodeDecodeError):
+                continue
+
+        succ = len(success_uuids)
+        fail = len(failure_uuids)
+        total = succ + fail
+
+        if total == 0:
+            return 1
+        elif succ == 0 and fail > 0:
+            return 0
+        else:
+            return (succ / total) - 0.001
 
     @staticmethod
     def _get_empty_redis_data():
@@ -554,8 +636,6 @@ def setup_dashboard_context(request, admin_instance, extra_context):
                 dashboard_data = DashboardCalculator.calculate_metrics(filtered_qs, user_groups)
 
                 # Отладочная информация для проверки передаваемых данных
-                logger.info(f"Передача в шаблон - conversion: {dashboard_data.get('conversion', 'MISSING')}")
-                logger.info(f"Передача в шаблон - redis_stats: {dashboard_data.get('redis_stats', 'MISSING')}")
                 logger.debug(f"Redis trader count: {len(dashboard_data.get('redis_stats', {}).get('trader_priorities', {}))}")
 
                 extra_context["dashboard_data"] = dashboard_data

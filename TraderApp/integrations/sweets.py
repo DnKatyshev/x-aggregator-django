@@ -5,6 +5,7 @@ import logging
 import httpx
 
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_datamap, register_trader
 from config.settings import SWEETS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
@@ -13,6 +14,7 @@ from TraderApp.models import TraderBanks
 logger = logging.getLogger(__name__)
 
 
+@register_trader("Sweets")
 class Sweets:
     PAYMENT_METHOD_MAPPING = {
         "card": "c2c",
@@ -132,6 +134,7 @@ class Sweets:
         ]
 
 
+@register_datamap("Sweets")
 class SweetsDataMap(DataMap):
     STATUS_MAPPING = {
         "Approved": Orders.Status.COMPLETED,
@@ -144,42 +147,42 @@ class SweetsDataMap(DataMap):
         "sbp": "sbp",
     }
 
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("deal_id", "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("type_pay"), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         return self.raw.get("amount_rub", 0.0)
 
-    def outgoing_amount(self) -> float:
+    def _outgoing_amount(self) -> float:
         return self.raw.get("amount_usdt", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("exchange_rate", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         trader_bank = TraderBanks.objects.filter(trader__title="Sweets", code=self.raw.get("bank")).first() if self.raw.get("bank") else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         return self.raw.get("bank_details", "") if self.payment_method() == "card" else ""
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         return self.raw.get("bank_details", "") if self.payment_method() == "sbp" else ""
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         return self.raw.get("full_name", "")
 
-    def status_url(self) -> str:
+    def _status_url(self) -> str:
         return self.raw.get("result_url", "")
 
-    def signature(self) -> str:
+    def _signature(self) -> str:
         return self.raw.get("signature", "")
 
     def validate_signature(self) -> bool:
@@ -187,4 +190,4 @@ class SweetsDataMap(DataMap):
             build_sign = ""  # TODO  Добавить вариант для новых заказов
         else:
             build_sign = hashlib.sha256(f"{self.incoming_amount()}:{self.id()}:{SWEETS_API_KEY}".encode()).hexdigest()
-        return build_sign == self.signature()
+        return build_sign == self.signature

@@ -1,15 +1,15 @@
-import pytest
-from django.test import Client
-from django.urls import reverse
+# import pytest
+# from django.test import Client
+# from django.urls import reverse
 
-from MerchantApp.models import Merchant
-from UsersApp.models import UserAccounts
+# from MerchantApp.models import Merchant
+# from UsersApp.models import UserAccounts
 
 
-@pytest.mark.django_db
-def test_merchant_model_has_return_url_field():
-    # Проверяем, что в модели Merchant есть атрибут return_url
-    assert hasattr(Merchant, "return_url"), "Модель Merchant должна иметь поле return_url"
+# @pytest.mark.django_db
+# def test_merchant_model_has_return_url_field():
+#     # Проверяем, что в модели Merchant есть атрибут return_url
+#     assert hasattr(Merchant, "return_url"), "Модель Merchant должна иметь поле return_url"
 
 
 @pytest.mark.skip

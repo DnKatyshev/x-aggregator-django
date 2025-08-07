@@ -8,11 +8,13 @@ from nacl.signing import SigningKey
 
 from AppealsApp.models import Appeal
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_datamap, register_trader
 from config.settings import PAYUP_API_KEY, PAYUP_API_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
 
+@register_trader("PayUp")
 class PayUp:
     PAYMENT_METHOD_MAPPING = {
         "card": "CARD",
@@ -151,6 +153,7 @@ class PayUp:
         return True
 
 
+@register_datamap("PayUp")
 class PayupDataMap(DataMap):
     STATUS_MAPPING = {
         "SUCCESS": Orders.Status.COMPLETED,
@@ -169,38 +172,42 @@ class PayupDataMap(DataMap):
         "MTP_INTERNATIONAL": "",
     }
 
-    def id(self) -> str:
+    def __init__(self, raw: dict, new=True):
+        super().__init__(raw, new)
+        self.webhook_url = self._webhook_url()
+
+    def _id(self) -> str:
         order = self.raw.get("order", {})
         return order.get("id", "")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("order_type", ""), "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
         return self.PAYMENT_METHOD_MAPPING.get(requisite.get("payment_method"), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         order = self.raw.get("order", {})
         return self.STATUS_MAPPING.get(order.get("status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         order = self.raw.get("order", {})
         amount = order.get("amount", {})
         return amount.get("fiat_value", 0.0)
 
-    def outgoing_amount(self) -> float:
+    def _outgoing_amount(self) -> float:
         order = self.raw.get("order", {})
         amount = order.get("amount", {})
         return amount.get("usdt_value", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         order = self.raw.get("order", {})
         amount = order.get("amount", {})
         return amount.get("usdt_exchange_rate", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
         bank = requisite.get("bank", {})
@@ -208,39 +215,21 @@ class PayupDataMap(DataMap):
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    # {'order': {
-    #   'amount': {'fiat_value': 6305, 'usdt_exchange_rate': 81.82, 'usdt_value': 77.059398},
-    #   'created_at': '2025-07-30T18:34:11.299154246Z', 'custom_order_id': None, 'disputes': [],
-    #   'expires_at': '2025-07-30T18:44:11.35420967Z',
-    #   'fee': {'amount': {'fiat_value': 598.97, 'usdt_exchange_rate': 81.82, 'usdt_value': 7.320642},
-    #   'tariff': {'value': 0.095, 'percentage': 9}},
-    #   'id': '72209dfa-9ab3-45cd-8629-4b517479df9f',
-    #   'requisite': {
-    #       'value': '2201040100880417',
-    #       'payment_method': 'CARD',
-    #       'holder': 'МАМАКАЕВ И',
-    #       'bank': {'currency': 'RUB', 'name': 'unistream_bank'}
-    #   },
-    #   'status': 'PENDING', 'updated_at': '2025-07-30T18:34:11.394592866Z',
-    #   'webhook_url': 'https://goatx.me/api/order/order_webhook/931fe874-a091-4b69-8aee-385c66aa13b8/'
-    #   }
-    # }
-
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
-        return requisite.get("value", "") if self.payment_method() == "card" else ""
+        return requisite.get("value", "") if self.payment_method == "card" else ""
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
-        return requisite.get("value", "") if self.payment_method() == "sbp" else ""
+        return requisite.get("value", "") if self.payment_method == "sbp" else ""
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         order = self.raw.get("order", {})
         requisite = order.get("requisite", {})
         return requisite.get("holder", "")
 
-    def webhook_url(self) -> str:
+    def _webhook_url(self) -> str:
         order = self.raw.get("order", {})
         return order.get("webhook_url", "")

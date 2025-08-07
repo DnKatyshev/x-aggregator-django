@@ -6,7 +6,7 @@ import httpx
 import redis
 
 from json import JSONDecodeError
-from typing import Optional, Any
+from typing import Optional
 
 from django.db.models import Q, QuerySet
 from django.forms.models import model_to_dict
@@ -16,17 +16,8 @@ from rest_framework import serializers
 from MainApp.models import Currencies, Way
 from MerchantApp.models import MerchantContracts
 from TraderApp.integrations import ORDER_DATA
-from TraderApp.integrations.bnpay import BNPay
-from TraderApp.integrations.cryptopoly import Cryptopoly
-from TraderApp.integrations.fireex import Fireex
-from TraderApp.integrations.goldenpay import GoldenPay
-from TraderApp.integrations.pandapay import PandaPay
-from TraderApp.integrations.payup import PayUp
-from TraderApp.integrations.sweets import Sweets
-from TraderApp.integrations.xpayments import XPayments
-from TraderApp.integrations.paymatrix import Paymatrix
-from TraderApp.integrations.aispay import AisPay
-from TraderApp.models import Trader, TraderContract, TraderContractRange, TraderDetails
+from TraderApp.integrations.registry import TRADER_REQUEST
+from TraderApp.models import TraderContractRange, TraderDetails
 from config.settings import REDIS_CASCADE_DB, REDIS_HOST, REDIS_PORT
 from utils.calculate import CalcCourse
 
@@ -98,7 +89,7 @@ def _cleanup_old_events(trader: str, window_seconds=3600) -> None:
     redis_client.zremrangebyscore(f"trader:{trader}:failure", 0, cutoff)
 
 
-def record_redis(trader: str, id: str, amount: float, way: str="", received_time: float = 0.0, reason: str = "", success=False) -> None:
+def record_redis(trader: str, id: str, amount: float, way: str = "", received_time: float = 0.0, reason: str = "", success=False) -> None:
     data = {"id": id, "amount": amount, "way": way}
     if success:
         data.update({"received_time": received_time})
@@ -185,9 +176,12 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     for r in ranges:
         way_codes = [way_in] if way_in else [w.get("code") for w in m_contract.ways.values("code")]
         for code in way_codes:
-            headers, payload = gen_payload(r.contract.trader, fake_order, code)
-            tasks.append((str(r.id), r.contract.trader, headers, payload))
-            trader_set.add(r.contract.trader.title)
+            if trader_request := TRADER_REQUEST.get(r.contract.trader.title):
+                headers, payload = trader_request().create_order(fake_order, code)
+                tasks.append((str(r.id), r.contract.trader, headers, payload))
+                trader_set.add(r.contract.trader.title)
+            else:
+                continue
     priority_map = {title: get_priority(title) for title in trader_set}
     logger.info(f"Приоритеты трейдеров: {priority_map}")
     tasks.sort(key=lambda t: priority_map.get(t[1].title, 0), reverse=True)
@@ -197,76 +191,109 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
         success, data, error = fetch(trader_obj.address_received, payload, trader_obj.title, headers)
         time_requisite = timezone.now() - start_request
         if not success:
-            txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены, ошибка сетевого запроса", extra={"start_time": start})
-            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount,
-                         reason="Ошибка сетевого запроса", success=False)
+            txn_logger.warning(
+                f"Реквизиты от {trader_obj.title} не получены, ошибка сетевого запроса {error}",
+                extra={"start_time": start, "merchant": m_contract.merchant.title},
+            )
+            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount, reason="Ошибка сетевого запроса", success=False)
             continue
         trader_handler = ORDER_DATA.get(trader_obj.title)
         trader_order_data = trader_handler(data)
         if not trader_order_data.is_valid():
-            txn_logger.warning(f"Реквизиты от {trader_obj.title} не получены: {trader_order_data.raw}", extra={"start_time": start})
+            txn_logger.warning(
+                f"Реквизиты от {trader_obj.title} не получены: {trader_order_data.raw}",
+                extra={"start_time": start, "merchant": m_contract.merchant.title},
+            )
             record_redis(
-                trader_obj.title, str(fake_order.id), fake_order.incoming_amount, trader_order_data.payment_method(),
-                reason="Реквизиты не получены или некорректные", success=False
+                trader_obj.title,
+                str(fake_order.id),
+                fake_order.incoming_amount,
+                trader_order_data.payment_method,
+                reason="Реквизиты не получены или некорректные",
+                success=False,
             )
             continue
-        card = trader_order_data.requisite_card()
-        phone = trader_order_data.requisite_phone()
-        fio = trader_order_data.requisite_fio()
-        # account = trader_order_data   # TODO раскоментить для банковских счетов
-        # bank_id_code = trader_order_data
-        update_status_url = trader_order_data.status_url()
-        method_requisite = trader_order_data.payment_method()
-        bank_requisite = trader_order_data.bank()
-        if not bank_requisite:
-            txn_logger.warning(f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}", extra={"start_time": start})
-            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount,
-                         trader_order_data.payment_method(), reason="Не удалось получить банк", success=False)
+        if not trader_order_data.bank:
+            txn_logger.warning(
+                f"От платежки {trader_obj.title} банк не удалось получить: {trader_order_data.raw}",
+                extra={"start_time": start, "merchant": m_contract.merchant.title},
+            )
+            record_redis(
+                trader_obj.title,
+                str(fake_order.id),
+                fake_order.incoming_amount,
+                trader_order_data.payment_method,
+                reason="Не удалось получить банк",
+                success=False,
+            )
             continue
         current_range = next((x for x in ranges if str(x.id) == range_id), None)
         tc = current_range.contract
-        currency = Currencies.objects.filter(asset=tc.direction.give_away.asset, bank__code=bank_requisite).first()
+        currency = Currencies.objects.filter(asset=tc.direction.give_away.asset, bank__code=trader_order_data.bank).first()
         if not currency:
-            txn_logger.warning(f"Currencies not found: asset {tc.direction.give_away.asset}, bank {bank_requisite}", extra={"start_time": start})
-            record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount,
-                         trader_order_data.payment_method(), reason="Не удалось получить валюту", success=False)
+            txn_logger.warning(
+                f"Currencies not found: asset {tc.direction.give_away.asset}, bank {trader_order_data.bank}",
+                extra={"start_time": start, "merchant": m_contract.merchant.title},
+            )
+            record_redis(
+                trader_obj.title,
+                str(fake_order.id),
+                fake_order.incoming_amount,
+                trader_order_data.payment_method,
+                reason="Не удалось получить валюту",
+                success=False,
+            )
             continue
         conditions = Q()
-        if card:
-            conditions &= Q(card_number=card)
-        if phone:
-            conditions &= Q(phone_number=phone)
+        if trader_order_data.requisite_card:
+            conditions &= Q(card_number=trader_order_data.requisite_card)
+        if trader_order_data.requisite_phone:
+            conditions &= Q(phone_number=trader_order_data.requisite_phone)
         existing = TraderDetails.objects.filter(trader=trader_obj, currency=currency).filter(conditions).first() if conditions else None
         if existing:
             if not existing.is_details_active:
-                txn_logger.warning(f"Реквизиты {existing.id} отключены, ищем следующие", extra={"start_time": start})
-                record_redis(trader_obj.title, str(fake_order.id), fake_order.incoming_amount,
-                             trader_order_data.payment_method(), reason="Реквизиты отключены", success=False)
+                txn_logger.warning(
+                    f"Реквизиты {existing.id} отключены, ищем следующие", extra={"start_time": start, "merchant": m_contract.merchant.title}
+                )
+                record_redis(
+                    trader_obj.title,
+                    str(fake_order.id),
+                    fake_order.incoming_amount,
+                    trader_order_data.payment_method,
+                    reason="Реквизиты отключены",
+                    success=False,
+                )
                 continue
             td = existing
         else:
             td = TraderDetails.objects.create(
                 trader=trader_obj,
                 currency=currency,
-                card_number=card,
-                fio=fio,
-                phone_number=phone,
+                card_number=trader_order_data.requisite_card,
+                fio=trader_order_data.requisite_fio,
+                phone_number=trader_order_data.requisite_phone,
                 is_details_active=True,
             )
-        results.append((current_range, td, update_status_url, method_requisite))
+        results.append((current_range, td, trader_order_data.status_url, trader_order_data.payment_method))
         record_redis(
-            trader_obj.title, str(fake_order.id), fake_order.incoming_amount, trader_order_data.payment_method(),
-            received_time=time_requisite.microseconds / 1000000, success=True
+            trader_obj.title,
+            str(fake_order.id),
+            fake_order.incoming_amount,
+            trader_order_data.payment_method,
+            received_time=time_requisite.microseconds / 1000000,
+            success=True,
         )
         break
     if not results:
         if og_amount == 0 and m_contract.amount_up:
             txn_logger.info(
-                f"Retry get_best_requisite: initial amount {incoming_amount} failed, retry with {incoming_amount + 1}", extra={"start_time": start}
+                f"Retry get_best_requisite: initial amount {incoming_amount} failed, retry with {incoming_amount + 1}",
+                extra={"start_time": start, "merchant": m_contract.merchant.title},
             )
             return get_best_requisite(m_contract, incoming_amount + 1, ranges, start, og_amount=incoming_amount, way_in=way_in)
         txn_logger.info(
-            f"Create order failed: Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})", extra={"start_time": start}
+            f"Create order failed: Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})",
+            extra={"start_time": start, "merchant": m_contract.merchant.title},
         )
         raise serializers.ValidationError(f"Не удалось получить реквизиты (og_amount={og_amount}, last_amount={incoming_amount})")
     best_range, best_td, check_status_url, way = results[0]
@@ -302,33 +329,6 @@ def get_best_requisite(m_contract: MerchantContracts, incoming_amount, ranges, s
     fake_order.merchant_deadline = m_contract.sla
     fake_order.trader_deadline = m_contract.lifetime_order
     return fake_order
-
-
-def gen_payload(trader: Trader, order: Orders, way):
-    """Возвращает (headers, payload)"""
-    match trader.title:
-        case "XPayments":
-            return {}, XPayments().create_order(order, way)
-        case "Cryptopoly":
-            return Cryptopoly().create_order(order, trader, way)
-        case "PayUp":
-            return PayUp().create_order(order, way)
-        case "Sweets":
-            return Sweets().create_order(order, way)
-        case "GoldenPay":
-            return GoldenPay().create_order(order, way)
-        case "PandaPay":
-            return PandaPay().create_order(order, way)
-        case "Fireex":
-            return {}, Fireex().create_order(order, way)
-        case "BNPay":
-            return BNPay().create_order(order, way)
-        case "Paymatrix":
-            return Paymatrix().create_order(order, way)
-        case "AisPay":
-            return AisPay().create_order(order, way)
-        case _:
-            return {}, {"currency": order.direction.give_away.code}
 
 
 def find_trader_range(merchant_contract: MerchantContracts, incoming_amount: float, way_str: str) -> QuerySet[TraderContractRange]:

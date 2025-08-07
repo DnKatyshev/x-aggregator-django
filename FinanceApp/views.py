@@ -397,12 +397,12 @@ class ReceiveOrderStatus(APIView):
         trader_hendler = ORDER_DATA.get(order.trader.title)  # TODO продумать унификацию под любые платежки
         trader_data = trader_hendler(request.data, new=False)
         api_key = order.trader.user_account.api_key if not order.trader.api_platform else order.trader.api_platform
-        in_amount = trader_data.incoming_amount()
+        in_amount = trader_data.incoming_amount
         signature_calculated = hashlib.sha256(f"{in_amount}:{order.id}:{api_key}".encode()).hexdigest()
         if signature_calculated != signature:
             txn_logger.warning(f"Error change order status: {request.data}")
             return Response({"error": "Неверная сигнатура"}, status=status.HTTP_403_FORBIDDEN)
-        tr_status = trader_data.status()
+        tr_status = trader_data.status
         if tr_status not in Orders.Status.values:
             logger.warning(f"Error status: {tr_status} - {request.data}")
             return Response({"error": "Несуществующий статус"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
@@ -413,7 +413,7 @@ class ReceiveOrderStatus(APIView):
             case Orders.Status.CANCELED:
                 if order.status not in [Orders.Status.CANCELED, Orders.Status.COMPLETED]:
                     order.canceled()
-        txn_logger.info(f"message: От {order.trader.title} по заявке {trader_data.id()} получен статус {tr_status}")
+        txn_logger.info(f"message: От {order.trader.title} по заявке {trader_data.id} получен статус {tr_status}")
         return Response({"message": "Статус обновлён"}, status=status.HTTP_200_OK)
 
 
@@ -530,24 +530,24 @@ class Webhook(APIView):
         if not order_data.validate_signature():
             logger.warning(f"Error: [{trader}] not verified")
             return Response({"error": "Неверная подпись"}, status=status.HTTP_401_UNAUTHORIZED)
-        order = Orders.objects.filter(id=order_data.id()).first()
+        order = Orders.objects.filter(id=order_data.id).first()
         if not order:
-            logger.warning(f"Error: [{trader}] Заказ не найден {order_data.id()}")
+            logger.warning(f"Error: [{trader}] Заказ не найден {order_data.id}")
             return Response({"error": "Заказ не найден"}, status=status.HTTP_404_NOT_FOUND)
-        match order_data.status():
+        match order_data.status:
             case Orders.Status.COMPLETED:
                 if order.status != Orders.Status.COMPLETED:
                     order.completed()
-                    txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.COMPLETED}")
+                    txn_logger.info(f"Update order: [{trader}] {order_data.id} - {Orders.Status.COMPLETED}")
                 else:
-                    logger.info(f"Update order: [{trader}] статус уже был {order_data.status()}")
+                    logger.info(f"Update order: [{trader}] статус уже был {order_data.status}")
             case Orders.Status.CANCELED:
                 if order.status not in [Orders.Status.CANCELED, Orders.Status.COMPLETED]:
                     order.canceled()
-                    txn_logger.info(f"Update order: [{trader}] {order_data.id()} - {Orders.Status.CANCELED}")
+                    txn_logger.info(f"Update order: [{trader}] {order_data.id} - {Orders.Status.CANCELED}")
                 else:
-                    logger.info(f"Update order: [{trader}] статус уже был {order_data.status()}")
+                    logger.info(f"Update order: [{trader}] статус уже был {order_data.status}")
             case _:
-                logger.warning(f"Warning: [{trader}] Не конечный статус {order_data.status()}")
+                logger.warning(f"Warning: [{trader}] Не конечный статус {order_data.status}")
                 return Response({"Warning": "Не конечный статус"}, status=status.HTTP_200_OK)
         return Response({"status": "ok"}, status=status.HTTP_202_ACCEPTED)
