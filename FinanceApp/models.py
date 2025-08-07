@@ -42,7 +42,7 @@ class Orders(models.Model):
     ALLOWED_TRANSITIONS = {
         Status.PENDING: [Status.COMPLETED, Status.CANCELED],
         Status.DISPUTE: [Status.COMPLETED, Status.CANCELED],
-        Status.COMPLETED: [Status.DISPUTE],
+        Status.COMPLETED: [],
         Status.CANCELED: [Status.DISPUTE],
     }
 
@@ -134,15 +134,18 @@ class Orders(models.Model):
     def __str__(self):
         return f"{self.incoming_amount} {self.direction.give_away.name} 🡆 {self.outgoing_amount} {self.direction.receive.name}"
 
+    @property
+    def has_no_balance_operations(self):
+        return self.balance_operations.count() == 0
+
     def _validate_transition(self, new_status):
-        if new_status == self.status and new_status != Orders.Status.PENDING and (timezone.now() - self.updated_at).total_seconds() > 1:
-            print(new_status, self.status)
-            logger.info(f"Транзакция не разрешана из {self.status} в {new_status}")
-            # ничего не должно произойти
-            return False
         allowed = self.ALLOWED_TRANSITIONS.get(self.status, [])
-        if new_status not in allowed and new_status != Orders.Status.PENDING and (timezone.now() - self.updated_at).total_seconds() > 1:
-            raise ValidationError(f"Invalid status transition: {self.status} → {new_status}")
+        if new_status == Orders.Status.PENDING and self.status == Orders.Status.PENDING and self.has_no_balance_operations:
+            return True
+        elif new_status == self.status or new_status not in allowed:
+            logger.info(f"Транзакция не разрешана из {self.status} в {new_status}")
+            return False
+
         return True
 
     def _get_owner(self):
@@ -163,7 +166,7 @@ class Orders(models.Model):
             obj.save()
         # прибавляем
         for obj, (field, amount) in increase_fields.items():
-            logger.info(f"increased {obj, field, getattr(obj, field) - amount}")
+            logger.info(f"increased {obj, field, getattr(obj, field) + amount}")
             setattr(obj, field, getattr(obj, field) + amount)
             obj.save()
 
@@ -199,23 +202,10 @@ class Orders(models.Model):
         if self._validate_transition(self.Status.CANCELED) == False:
             return
 
-        if self.status == self.Status.COMPLETED:
-            self._adjust_balances(
-                {self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)},
-                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
-            )
-            create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_commision_balance_operation(self)
-            owner = self._get_owner()
-            if owner:
-                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
-                create_owner_withdraw_balance_operation(self, owner)
-        else:
-            # Otherwise just unfreeze trader balance
-            self._adjust_balances(
-                {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
-                {self.trader: ("balance", self.outgoing_amount + self.commission)},
-            )
+        self._adjust_balances(
+            {self.trader: ("frozen_balance", self.outgoing_amount + self.commission)},
+            {self.trader: ("balance", self.outgoing_amount + self.commission)},
+        )
         self.status = self.Status.CANCELED
         self.save()
         create_balance_operations_on_cancel(self)
@@ -252,22 +242,8 @@ class Orders(models.Model):
         if self._validate_transition(self.Status.DISPUTE) == False:
             return
 
-        if self.status == self.Status.COMPLETED:
-            self._adjust_balances({self.merchant: ("balance", self.outgoing_amount), self.trader: ("balance", self.commission_trader)}, {})
-            create_merchant_withdraw_balance_operation(self)
-            create_trader_withdraw_commision_balance_operation(self)
-            if owner := self._get_owner():
-                self._adjust_balances({owner: ("balance", self.commission_owner)}, {})
-                create_owner_withdraw_balance_operation(self, owner)
-            if merchant_agent := self.merchant_agent:
-                self._adjust_balances({merchant_agent: ("balance", self.commission_merchant_agent)}, {})
-                create_merchant_agent_withdraw(self)
-            if trader_agent := self.trader_agent:
-                self._adjust_balances({trader_agent: ("balance", self.commission_trader_agent)}, {})
-                create_trader_agent_withdraw(self)
-        else:
-            self._adjust_balances({self.trader: ("balance", self.outgoing_amount + self.commission)}, {})
-            create_trader_withdraw_balance_operation(self)
+        self._adjust_balances({self.trader: ("balance", self.outgoing_amount + self.commission)}, {})
+        create_trader_withdraw_balance_operation(self)
 
         self._adjust_balances(
             {},
@@ -287,15 +263,16 @@ class Orders(models.Model):
         periodic_task.save()
 
     def recount_amounts(self, incoming_amount):
+        if self.incoming_amount == incoming_amount:
+            return
+
         order = self
         order.og_amount = order.incoming_amount
         order.incoming_amount = incoming_amount
         order.save()
 
-        og_amount = order.og_amount
         og_outgoing_amount = order.outgoing_amount
         og_commission = order.commission
-        og_commission_trader = order.commission_trader
 
         merchant_contract = MerchantContracts.objects.filter(merchant=order.merchant, direction=order.direction).first()
         selected_range = (
@@ -308,55 +285,36 @@ class Orders(models.Model):
             .order_by("fee")
             .first()
         )
-        outgoing, abs_fee = CalcCourse._basic_calc(
-            order.rate,
-            order.incoming_amount,
+        course_dict = {"course": order.rate, "calculated": order.rate < 1}
+        calc_data_fee = CalcCourse().get_all_fee(
+            merchant_contract.direction,
+            incoming_amount,
+            merchant_contract.stock_market,
             merchant_contract.fee,
-            order.rate > 1,
+            selected_range.fee,
+            agent_merch_fee_percent=order.commission_merchant_agent,
+            agent_trader_fee_percent=order.commission_trader_agent,
+            old_course=course_dict,
         )
-        order.outgoing_amount = outgoing
-        order.commission = abs_fee
-        order.commission_trader = abs_fee * selected_range.fee * 0.1
+
+        order.outgoing_amount = calc_data_fee["outgoing"]
+        order.commission = calc_data_fee["abs_fee"]
+        order.commission_trader = calc_data_fee["trader_fee"]
+        order.commission_merchant_agent = calc_data_fee["agent_merch_fee"]
+        order.commission_trader_agent = calc_data_fee["agent_trader_fee"]
+        order.commission_owner = calc_data_fee["owner_fee"]
 
         if (og_outgoing_amount + og_commission) > (order.outgoing_amount + order.commission):
             diff = (og_outgoing_amount + og_commission) - (order.outgoing_amount + order.commission)
             order.trader.frozen_balance -= diff
-            order.balance_operations.create(
-                user=order.trader.user_account,
-                sum=diff,
-                amount_before=order.trader.frozen_balance,
-                amount_after=order.trader.frozen_balance - diff,
-                type=BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
-            )
             order.trader.balance += diff
-            order.balance_operations.create(
-                user=order.trader.user_account,
-                sum=diff,
-                amount_before=order.trader.balance,
-                amount_after=order.trader.balance + diff,
-                type=BalanceOperation.Type.TRADER_DEPOSIT,
-            )
-            order.trader.save()
+            create_balance_operations_on_recount_amount_less_than_og(order, diff)
         elif (og_outgoing_amount + og_commission) < (order.outgoing_amount + order.commission):
             diff = (order.outgoing_amount + order.commission) - (og_outgoing_amount + og_commission)
             order.trader.frozen_balance += diff
-            order.balance_operations.create(
-                user=order.trader.user_account,
-                sum=diff,
-                amount_before=order.trader.frozen_balance,
-                amount_after=order.trader.frozen_balance + diff,
-                type=BalanceOperation.Type.BALANCE_FREEZE,
-            )
             order.trader.balance -= diff
-            order.balance_operations.create(
-                user=order.trader.user_account,
-                sum=diff,
-                amount_before=order.trader.balance,
-                amount_after=order.trader.balance - diff,
-                type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
-            )
-            order.trader.save()
-
+            create_balance_operations_on_recount_amount_more_than_og(order, -diff)
+        order.trader.save()
         order.save()
 
     def save(self, *args, **kwargs):
@@ -528,12 +486,14 @@ def create_owner_withdraw_balance_operation(order, owner):
 
 
 def create_trader_withdraw_balance_operation(order):
+    from .utils.order_payment_utils import round4
+
     return order.balance_operations.create(
-        user=order.trader.user_account,
-        sum=order.outgoing_amount + order.commission,
-        amount_before=order.trader.balance + order.outgoing_amount + order.commission,
-        amount_after=order.trader.balance,
         type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
+        user=order.trader.user_account,
+        sum=round4(order.outgoing_amount + order.commission),
+        amount_before=round4(order.trader.balance + order.outgoing_amount + order.commission),
+        amount_after=round4(order.trader.balance),
     )
 
 
@@ -548,12 +508,14 @@ def create_trader_withdraw_commision_balance_operation(order):
 
 
 def create_trader_frozen_balance_operation(order):
+    from .utils.order_payment_utils import round4
+
     return order.balance_operations.create(
-        user=order.trader.user_account,
-        sum=order.outgoing_amount + order.commission,
-        amount_before=order.trader.frozen_balance - order.outgoing_amount - order.commission,
-        amount_after=order.trader.frozen_balance,
         type=BalanceOperation.Type.BALANCE_FREEZE,
+        user=order.trader.user_account,
+        sum=round4(order.outgoing_amount + order.commission),
+        amount_before=round4(order.trader.frozen_balance - order.outgoing_amount - order.commission),
+        amount_after=round4(order.trader.frozen_balance),
     )
 
 
@@ -706,4 +668,42 @@ def create_trader_agent_withdraw(order):
         sum=round4(order.commission_trader_agent),
         amount_before=round4(order.trader_agent.balance + order.commission_trader_agent),
         amount_after=round4(order.trader_agent.balance),
+    )
+
+
+def create_balance_operations_on_recount_amount_more_than_og(order, diff):
+    from .utils.order_payment_utils import round4
+
+    order.balance_operations.create(
+        type=BalanceOperation.Type.BALANCE_FREEZE,
+        user=order.trader.user_account,
+        sum=round4(diff),
+        amount_before=round4(order.trader.frozen_balance),
+        amount_after=round4(order.trader.frozen_balance + diff),
+    )
+    order.balance_operations.create(
+        type=BalanceOperation.Type.TRADER_BALANCE_WITHDRAW,
+        user=order.trader.user_account,
+        sum=round4(diff),
+        amount_before=round4(order.trader.balance),
+        amount_after=round4(order.trader.balance - diff),
+    )
+
+
+def create_balance_operations_on_recount_amount_less_than_og(order, diff):
+    from .utils.order_payment_utils import round4
+
+    order.balance_operations.create(
+        type=BalanceOperation.Type.FROZEN_BALANCE_WITHDRAW,
+        user=order.trader.user_account,
+        sum=round4(diff),
+        amount_before=round4(order.trader.frozen_balance + diff),
+        amount_after=round4(order.trader.frozen_balance),
+    )
+    order.balance_operations.create(
+        type=BalanceOperation.Type.TRADER_DEPOSIT,
+        user=order.trader.user_account,
+        sum=round4(diff),
+        amount_before=round4(order.trader.balance - diff),
+        amount_after=round4(order.trader.balance),
     )
