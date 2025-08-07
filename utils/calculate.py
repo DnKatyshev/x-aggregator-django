@@ -112,6 +112,7 @@ class CalcCourse:
         trader_fee_percent=0.0,
         agent_merch_fee_percent=0.0,
         agent_trader_fee_percent=0.0,
+        old_course=None,
     ) -> dict:
         """
         Метод рассчитывает все комиссии
@@ -124,11 +125,16 @@ class CalcCourse:
         :param agent_trader_fee_percent:
         :return: outgoing, abs_fee, trader_fee, agent_merch_fee, agent_trader_fee, owner_fee, sm_course, sm
         """
+
         symbol = direction.symbol
-        course_dict = SMIService().get_course(symbol=symbol, stock_market=stock_market)[0]
+        if old_course:
+            course_dict = old_course
+        else:
+            course_dict = SMIService().get_course(symbol=symbol, stock_market=stock_market)[0]
         if not course_dict:
             logger.warning(f"Не удалось получить курс {direction.symbol} в бирже {stock_market}")
             raise
+
         outgoing, abs_fee = self._basic_calc(course_dict.get("course"), incoming, merchant_fee_percent, course_dict.get("calculated"))
         _, trader_fee = self._basic_calc(course_dict.get("course"), incoming, trader_fee_percent, course_dict.get("calculated"))
         _, agent_merch_fee = self._basic_calc(course_dict.get("course"), incoming, agent_merch_fee_percent, course_dict.get("calculated"))

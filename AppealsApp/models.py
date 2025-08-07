@@ -103,25 +103,30 @@ class Appeal(models.Model):
         return f"Апелляция #{self.id} - Заявка {self.order.id} ({self.status})"
 
     def handle_status_change(self, is_new, old_status=None):
+        if self.order.status != Orders.Status.DISPUTE:
+            self.order.dispute()
+
         if self.order.status == APPEAL_TO_ORDER_STATUS_MAPPING[self.status]:
+            logger.warning(f"{self.order.id} уже в нужном статусе, статус не изменен")
+            return
+
+        if self.order._validate_transition(APPEAL_TO_ORDER_STATUS_MAPPING[self.status]) == False:
+            logger.warning(
+                f"{self.order.id} переход из {self.order.status} в {APPEAL_TO_ORDER_STATUS_MAPPING[self.status]} не разрешен, статус не изменен"
+            )
             return
 
         try:
-            if is_new and self.order.status != Orders.Status.DISPUTE:
-                self.order.dispute()
-            elif not is_new and self.status == Appeal.Status.PENDING and old_status != Appeal.Status.PENDING:
-                self.order.dispute()
-
             if self.status == Appeal.Status.APPROVED:
-                self.order.dispute()
-                self.order.recount_amounts(self.sum)
-                self.order.completed()
-
+                if self.order.status != Orders.Status.COMPLETED:
+                    self.order.recount_amounts(self.sum)
+                    self.order.completed()
             elif self.status == Appeal.Status.CANCELLED:
-                self.order.dispute()
-                self.order.canceled()
+                if self.order.status != Orders.Status.CANCELED:
+                    self.order.canceled()
             logger.info("Calling send_appeal_status_changed_message for appeal %s", self.id)
-        except Exception:
+        except Exception as e:
+            logger.info(f"произошла ошибка во время обновления статуса ордера по апелляции {str(e)}")
             if not is_new:
                 Appeal.objects.filter(id=self.id).update(status=old_status)
 
@@ -179,9 +184,10 @@ class Appeal(models.Model):
             is_new = True
 
         if not self.pk:
-            if self.status == Appeal.Status.PENDING:
-                if Appeal.objects.filter(order=order, status=Appeal.Status.PENDING).exists():
-                    raise ValidationError("There is already a pending appeal for this order.")
+            # if self.status == Appeal.Status.PENDING:
+            if Appeal.objects.filter(order=order, status=Appeal.Status.PENDING).exists():
+                raise ValidationError("There is already a pending appeal for this order.")
+
         if not self.expiration_datetime:
             expire_time = order.merchant.contracts.filter(direction=order.direction).first().lifetime_order
             self.expiration_datetime = timezone.now() + timedelta(minutes=expire_time)

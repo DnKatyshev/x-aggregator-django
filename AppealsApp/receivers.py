@@ -6,14 +6,12 @@ from django.utils import timezone
 
 from AppealsApp.models import Appeal
 from bot.tasks import send_appeal_status_changed_message
-from TraderApp.integrations.xpayments import XPayments
 
 from .integrations.services import INTEGRATION_REGISTRY
 from .integrations.utils import get_service_name
 from FinanceApp.models import Orders
 
 logger = logging.getLogger(__name__)
-xcreads = XPayments()
 
 
 @receiver(post_save, sender=Appeal)

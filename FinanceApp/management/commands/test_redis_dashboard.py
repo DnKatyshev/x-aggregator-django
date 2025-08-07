@@ -367,7 +367,7 @@ class Command(BaseCommand):
 # python manage.py test_redis_dashboard --test-dashboard
 # python manage.py test_redis_dashboard --clear-test-data
 # python manage.py test_redis_dashboard --health --test-connection --create-sample --test-dashboard
-File: management / commands / test_redis_dashboard.py
+# File: management / commands / test_redis_dashboard.py
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone

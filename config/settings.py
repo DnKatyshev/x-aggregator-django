@@ -12,6 +12,7 @@ load_dotenv(BASE_DIR / "important/.env")
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
 DEBUG = os.getenv("DEBUG", "False") == "True"
 ENV_TYPE = os.getenv("ENV_TYPE", "Production")
+TEST = os.environ.get("TEST", None)
 
 ALLOWED_HOSTS = ["*"]
 
@@ -43,7 +44,6 @@ INSTALLED_APPS = [
     "OwnerApp",
     "utils",
     "bot",
-    "metrics",
     "agents",
 ]
 
@@ -160,15 +160,23 @@ REDIS_PORT = os.getenv("REDIS_PORT", "6379")
 REDIS_CELERY_DB = 0
 REDIS_CASCADE_DB = 1
 
-CELERY_BROKER_URL = f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CELERY_DB}"
-CELERY_RESULT_BACKEND = f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CELERY_DB}"
+if TEST:
+    CELERY_BROKER_URL = "memory://"
+    CELERY_RESULT_BACKEND = "cache+memory://"
+    CELERY_ALWAYS_EAGER = True
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = True
+else:
+    CELERY_BROKER_URL = f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CELERY_DB}"
+    CELERY_RESULT_BACKEND = f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CELERY_DB}"
+
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
 URL_SMI = os.getenv("URL_SMI", "http://localhost:9000/")
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", None)
+BOT_TOKEN = os.getenv("BOT_TOKEN")
 
 XPAYMENTS_API_KEY = os.getenv("XPAYMENTS_API_KEY", None)
 
