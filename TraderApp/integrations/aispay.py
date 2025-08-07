@@ -1,14 +1,10 @@
 import hashlib
-import hmac
 import json
 import logging
-import uuid
-
-import httpx
-from django.utils import timezone
 
 from FinanceApp.models import Orders
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_trader, register_datamap
 from TraderApp.models import TraderBanks
 from config.settings import AISPAY_API_KEY, AISPAY_SECRET
 import hmac
@@ -16,6 +12,7 @@ import hmac
 logger = logging.getLogger(__name__)
 
 
+@register_trader("AisPay")
 class AisPay:
     PAYMENT_METHOD_MAPPING = {
         "card": 2,
@@ -38,7 +35,7 @@ class AisPay:
         }
         return headers, payload
 
-    def create_order(self, order: Orders, way: str) -> dict:
+    def create_order(self, order: Orders, way: str) -> tuple[dict, dict]:
         data = {
             "client": str(order.merchant.id),
             "merchant_request_id": str(order.id),
@@ -49,7 +46,7 @@ class AisPay:
         headers, payload = self._gen_header_and_payload(data)
         return headers, payload
 
-    def get_banks(self) -> dict:
+    def get_banks(self) -> list:
         return [
             ("5b8100bf-e723-4d12-a49b-58651ea3ce18", "Сбербанк"),
             ("a0204840-f544-4ffc-a0d0-272315d3e33b", "T-Банк"),
@@ -240,67 +237,63 @@ class AisPay:
         ]
 
 
+@register_datamap("AisPay")
 class AisPayDataMap(DataMap):
-    STATUS_MAPPING = {"FAILED": Orders.Status.CANCELED, "PROCESSING": Orders.Status.PENDING, "SUCCESS": Orders.Status.COMPLETED}
+    STATUS_MAPPING = {"FAILED": Orders.Status.CANCELED, "PROCESSING": Orders.Status.PENDING,
+                      "SUCCESS": Orders.Status.COMPLETED}
     operation_type = {}
     PAYMENT_METHOD_MAPPING = {
         2: "card",
         1: "sbp",
     }
 
-    def __init__(self, raw: dict, new=True):
-        self.raw = raw or {}
-        self.new = new
-
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("request_proprietary_id")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         return "in"
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("payment_method"), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         return self.raw.get("amount_to_pay", 0.0)
 
-    def outgoing_amount(self) -> float:
+    def _outgoing_amount(self) -> float:
         return self.raw.get("crypto_amount", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("crypto_rate", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         if (bank_id := self.raw.get("bank_id", None)) is None:
             return ""
         if (bank := TraderBanks.objects.filter(trader__title="AisPay", code=bank_id).first()) is None:
             return ""
         return bank.goatx_bank.code
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         return self.raw.get("card_number", "")
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         return self.raw.get("phone_number", "")
 
-    def requisite_bank_account(self) -> str:
+    def _requisite_bank_account(self) -> str:
         return self.raw.get("bank_account", None) or self.raw.get("bic_number", None) or ""
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         return self.raw.get("name", "")
+
+    def _signature(self) -> str:
+        return self.raw.get("sign", {})
 
     def validate_signature(self):
         if not self.new:
-            if "sign" not in self.raw:
-                return False
-            sign = self.raw.pop("sign")
             msg = json.dumps(self.raw, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-            generated_signature = hmac.new(key=AISPAY_SECRET.encode("utf-8"), msg=msg, digestmod=hashlib.sha256).hexdigest()
-            return generated_signature == sign
+            generated_signature = hmac.new(key=AISPAY_SECRET.encode("utf-8"), msg=msg,
+                                           digestmod=hashlib.sha256).hexdigest()
+            return generated_signature == self.signature
         return True
-
-    def __str__(self) -> str:
-        return str(self.clean())

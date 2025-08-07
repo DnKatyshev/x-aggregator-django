@@ -213,7 +213,6 @@ class DashboardCalculator:
             top_traders = sorted_traders[:5]
 
             redis_result = {
-
                 "total_requests": total_unique_requests,
                 "total_success": total_unique_success,
                 "total_failure": total_unique_failure,

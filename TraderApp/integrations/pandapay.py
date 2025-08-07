@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from FinanceApp.models import Orders
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_trader, register_datamap
 from TraderApp.models import TraderBanks
 from config.settings import PANDAPAY_API_KEY, PANDAPAY_SECRET
 
@@ -16,6 +17,7 @@ from config.settings import PANDAPAY_API_KEY, PANDAPAY_SECRET
 logger = logging.getLogger(__name__)
 
 
+@register_trader("PandaPay")
 class PandaPay:
     PAYMENT_METHOD_MAPPING = {
         "card": "card",
@@ -242,6 +244,7 @@ class PandaPay:
         ]
 
 
+@register_datamap("PandaPay")
 class PandaPayDataMap(DataMap):
     STATUS_MAPPING = {
         "completed": Orders.Status.COMPLETED,
@@ -265,29 +268,29 @@ class PandaPayDataMap(DataMap):
         "phoneTopUp": "",
     }
 
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("merchant_order_id", "")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         return self.OPERATION_TYPE.get(self.raw.get("type", "payin"), "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
         return self.PAYMENT_METHOD_MAPPING.get(requisite_data.get("type", ""), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         return self.raw.get("amount", 0.0)
 
-    def outgoing_amount(self) -> float:
+    def _outgoing_amount(self) -> float:
         return self.raw.get("amount_usdt", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("exchange_rate", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
         trader_bank = (
             TraderBanks.objects.filter(trader__title="PandaPay", code=requisite_data.get("bank_code")).first()
@@ -297,17 +300,17 @@ class PandaPayDataMap(DataMap):
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
-        return requisite_data.get("requisites", "") if self.payment_method() == "card" else ""
+        return requisite_data.get("requisites", "") if self.payment_method == "card" else ""
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
-        return requisite_data.get("requisites", "") if self.payment_method() == "sbp" else ""
+        return requisite_data.get("requisites", "") if self.payment_method == "sbp" else ""
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         requisite_data = self.raw.get("requisite_data", {})
         return requisite_data.get("owner_full_name", "")
 
-    def status_url(self) -> str:
+    def _status_url(self) -> str:
         return f"https://api.pandapay24.com/orders/{self.raw.get('uuid', '')}"

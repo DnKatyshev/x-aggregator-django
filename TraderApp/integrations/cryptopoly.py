@@ -7,11 +7,13 @@ from urllib.parse import urljoin
 import httpx
 
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_trader, register_datamap
 from config.settings import CRYPTOPOLY_API_KEY, CRYPTOPOLY_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import Trader, TraderBanks
 
 
+@register_trader("Cryptopoly")
 class Cryptopoly:
     """
     Клиент для интеграции с Merchant и Public API Cryptopoly.
@@ -73,9 +75,9 @@ class Cryptopoly:
 
     # Merchant API Endpoints
 
-    def create_order(self, order: Orders, trader: Trader, option: str, **kwargs):
+    def create_order(self, order: Orders, option: str, **kwargs):
         path = "/api/merchant/invoices"
-        token_sign = f"{order.incoming_amount}:{order.id}:{trader.user_account.api_key}"
+        token_sign = f"{order.incoming_amount}:{order.id}:{self.api_key}"
         data = {
             "type": "in",
             "amount": str(order.incoming_amount),
@@ -168,6 +170,7 @@ class Cryptopoly:
         return self._public_request("GET", path)
 
 
+@register_datamap("Cryptopoly")
 class CryptopolyDataMap(DataMap):
     STATUS_MAPPING = {
         "new": "",
@@ -192,32 +195,31 @@ class CryptopolyDataMap(DataMap):
         super().__init__(raw, new)
         self.raw = raw or {}
         self.raw = self.raw if self.raw.get("deals") else {}
-        self.new = new
 
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("internalId", "")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         return self.STATUS_MAPPING.get(deals.get("type", ""), "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         return self.PAYMENT_METHOD_MAPPING.get(deals.get("paymentOption"), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         return self.STATUS_MAPPING.get(deals.get("status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         sum = self.raw.get("sum", {})
         return sum.get("amount", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         return deals.get("rate", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         trader_bank = (
             TraderBanks.objects.filter(trader__title="Cryptopoly", code=deals.get("paymentMethod")).first() if deals.get("paymentMethod") else []
@@ -225,20 +227,20 @@ class CryptopolyDataMap(DataMap):
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
-        return requisites.get("requisites", "") if self.payment_method() == "card" else ""
+        return requisites.get("requisites", "") if self.payment_method == "card" else ""
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
-        return requisites.get("requisites", "") if self.payment_method() == "sbp" else ""
+        return requisites.get("requisites", "") if self.payment_method == "sbp" else ""
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         deals = self.raw.get("deals", {})[0] if self.raw.get("deals") else {}
         requisites = deals.get("requisites", {})
         return requisites.get("holder", "")
 
-    def status_url(self) -> str:
+    def _status_url(self) -> str:
         return self.raw.get("invoiceUrl", "")
