@@ -1,11 +1,15 @@
+import glob
 import os
+import re
 from logging import Filter, LogRecord
+from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 
 from django.utils import timezone
 from uvicorn.logging import DefaultFormatter
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+ARCHIVE_DIR_NAME = "arhiv"
 
 
 class TransactionTimingFilter(Filter):
@@ -20,6 +24,40 @@ class TransactionTimingFilter(Filter):
         if not hasattr(record, "merchant"):
             record.merchant = "-"
         return True
+
+
+class ArchiveTimedRotatingFileHandler(TimedRotatingFileHandler):
+    """Rotate logs daily and move previous files into 'arhiv' with dates in names."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.suffix = "%Y-%m-%d"
+        self.extMatch = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+    def rotation_filename(self, default_name: str) -> str:
+        date_str = default_name.split(".")[-1]
+        dir_name = os.path.dirname(self.baseFilename)
+        base_name = os.path.basename(self.baseFilename)
+        name, ext = os.path.splitext(base_name)
+        archive_dir = os.path.join(dir_name, ARCHIVE_DIR_NAME)
+        return os.path.join(archive_dir, f"{name}_{date_str}{ext}")
+
+    def rotate(self, source: str, dest: str) -> None:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        super().rotate(source, dest)
+
+    def getFilesToDelete(self):
+        dir_name = os.path.dirname(self.baseFilename)
+        archive_dir = os.path.join(dir_name, ARCHIVE_DIR_NAME)
+        if not os.path.exists(archive_dir):
+            return []
+        base_name = os.path.basename(self.baseFilename)
+        name, ext = os.path.splitext(base_name)
+        pattern = os.path.join(archive_dir, f"{name}_*{ext}")
+        files = sorted(glob.glob(pattern))
+        if len(files) <= self.backupCount:
+            return []
+        return files[: len(files) - self.backupCount]
 
 
 LOG_DIR = os.path.join(BASE_DIR, "var", "logs")
@@ -52,10 +90,10 @@ LOGGING = {
     "handlers": {
         "file": {
             "level": "INFO",
-            "class": "logging.handlers.RotatingFileHandler",
+            "class": "config.logging_config.ArchiveTimedRotatingFileHandler",
             "filename": os.path.join(LOG_DIR, "debug.log"),
-            "maxBytes": 5 * 1024 * 1024,
-            "backupCount": 5,
+            "when": "midnight",
+            # "backupCount": 5,
             "formatter": "uvicorn",
         },
         "console": {
@@ -65,10 +103,10 @@ LOGGING = {
         },
         "txn_file": {
             "level": "INFO",
-            "class": "logging.handlers.RotatingFileHandler",
+            "class": "config.logging_config.ArchiveTimedRotatingFileHandler",
             "filename": os.path.join(LOG_DIR, "transactions.log"),
-            "maxBytes": 10 * 1024 * 1024,
-            "backupCount": 10,
+            "when": "midnight",
+            # "backupCount": 10,
             "formatter": "txn",
             "filters": ["transaction_timing"],
         },
