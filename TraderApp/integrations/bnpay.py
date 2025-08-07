@@ -1,18 +1,17 @@
 import hashlib
 import hmac
 import logging
-import httpx
 from django.utils import timezone
 
-from AppealsApp.models import Appeal, File
 from TraderApp.integrations.basic import DataMap
-from config.settings import ENV_TYPE, BNPAY_API_KEY, BNPAY_SECRET
+from TraderApp.integrations.registry import register_datamap, register_trader
+from config.settings import BNPAY_API_KEY, BNPAY_SECRET
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
 logger = logging.getLogger(__name__)
 
-
+@register_trader("BNPay")
 class BNPay:
     def __init__(self, api_key=BNPAY_API_KEY, secret_key=BNPAY_SECRET):
         self.url = "https://bnpay.world"
@@ -124,6 +123,7 @@ class BNPay:
         ]
 
 
+@register_datamap("BNPay")
 class BNPayDataMap(DataMap):
     STATUS_MAPPING = {
         1: Orders.Status.PENDING,
@@ -158,10 +158,10 @@ class BNPayDataMap(DataMap):
 
     """
 
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("operation_id", "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         if not self.raw.get("is_sbp") and not self.raw.get("is_wire") and not self.raw.get("is_tpay") and not self.raw.get("is_spay"):
             return "card"
         elif self.raw.get("is_sbp"):
@@ -174,34 +174,34 @@ class BNPayDataMap(DataMap):
             return ""
         return "card"
 
-    def status(self) -> str:
+    def _status(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("state"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         return self.raw.get("amount", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("price", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         bank = self.raw.get("bank", {})
         trader_bank = TraderBanks.objects.filter(trader__title="BNPay", code=bank.get("id")).first() if bank else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         return self.raw.get("card_number", "")
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         return self.raw.get("phone_number", "")
 
-    def requisite_bank_account(self) -> str:
+    def _requisite_bank_account(self) -> str:
         return self.raw.get("bank_account", "")
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         return self.raw.get("requisite", "")
 
-    def signature(self) -> str:
+    def _signature(self) -> str:
         headers = self.raw.get("headers", {})
         return headers.get("SIGNATURE", "").lower()
 
@@ -212,5 +212,5 @@ class BNPayDataMap(DataMap):
     def validate_signature(self) -> bool:
         message = BNPAY_API_KEY + self.timestamp()
         build_sign = hmac.new(BNPAY_SECRET.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
-        logger.info(f'build_sign: "{message}" - {build_sign}, signature: {self.signature()}')
-        return build_sign == self.signature()
+        logger.info(f'build_sign: "{message}" - {build_sign}, signature: {self.signature}')
+        return build_sign == self.signature

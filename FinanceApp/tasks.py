@@ -198,7 +198,7 @@ def check_status(self, order_id, url: str) -> None:
         return
     trader_handler = ORDER_DATA.get(order.trader.title)
     trader_data = trader_handler(data)
-    if trader_data.status() == Orders.Status.COMPLETED:
+    if trader_data.status == Orders.Status.COMPLETED:
         if order.appeals.filter(status=Appeal.Status.PENDING).exists():
             appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
             appeal.status = Appeal.Status.APPROVED
@@ -209,8 +209,8 @@ def check_status(self, order_id, url: str) -> None:
         pt.enabled = False
         pt.expires = timezone.now()
         pt.save()
-        logger.info(f"Order {order_id} завершен статус ({trader_data.status()}). Отключаю таск.")
-    elif trader_data.status() == Orders.Status.CANCELED:
+        logger.info(f"Order {order_id} завершен статус ({trader_data.status}). Отключаю таск.")
+    elif trader_data.status == Orders.Status.CANCELED:
         if order.appeals.filter(status=Appeal.Status.PENDING).exists():
             appeal = order.appeals.filter(status=Appeal.Status.PENDING).last()
             appeal.status = Appeal.Status.CANCELLED
@@ -221,7 +221,7 @@ def check_status(self, order_id, url: str) -> None:
         pt.enabled = False
         pt.expires = timezone.now()
         pt.save()
-        logger.info(f"Order {order_id} завершен статус ({trader_data.status()}). Отключаю таск.")
+        logger.info(f"Order {order_id} завершен статус ({trader_data.status}). Отключаю таск.")
     else:
-        logger.info(f"Order {order_id} статус ({trader_data.status()}).")
+        logger.info(f"Order {order_id} статус ({trader_data.status}).")
         return

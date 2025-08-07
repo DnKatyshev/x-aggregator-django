@@ -4,12 +4,15 @@ import httpx
 
 from AppealsApp.models import Appeal, File
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_trader, register_datamap
 from config.settings import FIREEX_API_KEY, ENV_TYPE
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
 logger = logging.getLogger(__name__)
 
+
+@register_trader("Fireex")
 
 class Fireex:
     PAYMENT_METHOD_MAPPING = {
@@ -26,7 +29,7 @@ class Fireex:
         self.login = "GoatX" if ENV_TYPE != "development" else "GoatX"
         self.api_key = api_key
 
-    def create_order(self, order: Orders, way: str) -> dict:
+    def create_order(self, order: Orders, way: str) -> tuple[dict, dict]:
         data = {
             "currency": order.direction.give_away.asset.code,
             "merchant": self.id_xp,
@@ -39,7 +42,7 @@ class Fireex:
         if order.direction.give_away.asset.code != "RUB":
             data["operation"] = "Вывод"
             data["card"] = order.card
-        return data
+        return {}, data
 
     def create_appeal(self, appeal: Appeal, order_id: str) -> dict:
         data = {
@@ -79,6 +82,7 @@ class Fireex:
         return response
 
 
+@register_datamap("Fireex")
 class FireexDataMap(DataMap):
     STATUS_MAPPING = {
         "completed": Orders.Status.COMPLETED,
@@ -115,16 +119,16 @@ class FireexDataMap(DataMap):
         6. **b2c_qr** - перевод на счет юридического лица через QR-код/ссылку на сервис НСПК для перевода по СБП
     """
 
-    def id(self) -> str:
+    def _id(self) -> str:
         if self.new:
             return self.raw.get("invid", "")
         else:
             return self.raw.get("InvId", "")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         return self.raw.get("operation", "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         if self.new:
             if not self.raw.get("sbp") and not self.raw.get("account_transfer") and not self.raw.get("trans_gov"):
                 return "card"
@@ -138,43 +142,43 @@ class FireexDataMap(DataMap):
         else:
             return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("PaymentMethod"), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         if self.new:
             return self.STATUS_MAPPING.get(self.raw.get("status"), "")
         else:
             return self.STATUS_MAPPING.get(self.raw.get("Status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         if self.new:
             return self.raw.get("sum", 0.0)
         else:
             return self.raw.get("OutSum", 0.0)  # FactSum использовать когда будем принимать измененые суммы
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("curs", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         trader_bank = TraderBanks.objects.filter(trader__title="Fireex", code=self.raw.get("bank")).first() if self.raw.get("bank") else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("number", "")
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("telefon", "")
 
-    def requisite_bank_account(self) -> str:
+    def _requisite_bank_account(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("account_number", "")
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("fio", "")
 
-    def signature(self) -> str:
+    def _signature(self) -> str:
         return self.raw.get("signature", "") if self.new else self.raw.get("SignatureValue", "")
 
     def validate_signature(self) -> bool:
@@ -183,4 +187,4 @@ class FireexDataMap(DataMap):
         else:
             build_sign = hashlib.sha256(f"{self.incoming_amount()}:{self.id()}:{FIREEX_API_KEY}".encode()).hexdigest()
         logger.info(f'build_sign: "{self.incoming_amount()}:{self.id()}:{FIREEX_API_KEY}" - {build_sign}, signature: {self.signature()}')
-        return build_sign == self.signature()
+        return build_sign == self.signature

@@ -4,11 +4,12 @@ import httpx
 
 from AppealsApp.models import Appeal, File
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_datamap, register_trader
 from config.settings import ENV_TYPE, XPAYMENTS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
-
+@register_trader("XPayments")
 class XPayments:
     PAYMENT_METHOD_MAPPING = {
         "card": "any-bank",
@@ -21,7 +22,7 @@ class XPayments:
         self.login = "GOATX" if ENV_TYPE != "development" else "Goat"
         self.api_key = api_key
 
-    def create_order(self, order: Orders, way: str) -> dict:
+    def create_order(self, order: Orders, way: str) -> tuple[dict, dict]:
         data = {
             "currency": order.direction.give_away.asset.code,
             "merchant": self.id_xp,
@@ -34,7 +35,7 @@ class XPayments:
         if order.direction.give_away.asset.code != "RUB":
             data["operation"] = "Вывод"
             data["card"] = order.card
-        return data
+        return {}, data
 
     def create_appeal(self, appeal: Appeal, order_id: str) -> dict:
         data = {
@@ -74,6 +75,7 @@ class XPayments:
         return response
 
 
+@register_datamap("XPayments")
 class XPaymentsDataMap(DataMap):
     STATUS_MAPPING = {
         "completed": Orders.Status.COMPLETED,
@@ -88,16 +90,16 @@ class XPaymentsDataMap(DataMap):
         "account-transfer": "bank_account",
     }
 
-    def id(self) -> str:
+    def _id(self) -> str:
         if self.new:
             return self.raw.get("invid", "")
         else:
             return self.raw.get("InvId", "")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         return self.raw.get("operation", "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         if self.new:
             if not self.raw.get("sbp") and not self.raw.get("account_transfer") and not self.raw.get("trans_gov"):
                 return "card"
@@ -111,48 +113,51 @@ class XPaymentsDataMap(DataMap):
         else:
             return self.PAYMENT_METHOD_MAPPING.get(self.raw.get("PaymentMethod"), "")
 
-    def status(self) -> str:
+    def _status(self) -> str:
         if self.new:
             return self.STATUS_MAPPING.get(self.raw.get("status"), "")
         else:
             return self.STATUS_MAPPING.get(self.raw.get("Status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         if self.new:
             return self.raw.get("sum", 0.0)  # if not self.raw.get("fact_sum") else self.raw.get("fact_sum", 0.0)
         else:
             return self.raw.get("OutSum", 0.0)  # FactSum
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("curs", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         trader_bank = TraderBanks.objects.filter(trader__title="XPayments", code=self.raw.get("bank")).first() if self.raw.get("bank") else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("number", "")
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("telefon", "")
 
-    def requisite_bank_account(self) -> str:
+    def _requisite_bank_account(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("account_number", "")
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         requisite = self.raw.get("card", {})
         return requisite.get("fio", "")
 
-    def signature(self) -> str:
-        return self.raw.get("signature", "")
+    def _signature(self) -> str:
+        if self.new:
+            return self.raw.get("signature", "")
+        else:
+            return self.raw.get("SignatureValue", "")
 
-    def validate_signature(self) -> bool:
+    def _validate_signature(self) -> bool:
         if self.new:
             build_sign = ""  # TODO  Добавить вариант для новых заказов
         else:
-            build_sign = hashlib.sha256(f"{self.incoming_amount()}:{self.id()}:{XPAYMENTS_API_KEY}".encode()).hexdigest()
-        return build_sign == self.signature()
+            build_sign = hashlib.sha256(f"{self.incoming_amount}:{self.id}:{XPAYMENTS_API_KEY}".encode()).hexdigest()
+        return build_sign == self.signature

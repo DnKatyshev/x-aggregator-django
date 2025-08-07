@@ -68,7 +68,7 @@ class CheckSignatureView(APIView):
         new_invid = generate_invid(invid, ts)
 
         # Формируем URL
-        #base_url = "http://127.0.0.1:8000/merchant/"
+        # base_url = "http://127.0.0.1:8000/merchant/"
         base_url = "https://goatx.me/merchant/"
         query = f"?sum={sum_}&invid={new_invid}&merchant_id={merchant_id}&timestamp={timestamp}&signature={signature}"
         return Response({"ok": True, "url": base_url + query})
@@ -246,17 +246,17 @@ class SubmitCreateOrderView(APIView):
 
         # Если реквизиты не найдены
         if resp.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND):
-            return Response(
-                {"detail": "Реквизиты не найдены. Попробуйте сделать запрос ещё раз, пожалуйста"},
-                status=resp.status_code
-            )
-        
+            return Response({"detail": "Реквизиты не найдены. Попробуйте сделать запрос ещё раз, пожалуйста"}, status=resp.status_code)
+
         if resp.status_code not in (200, 201):
             try:
                 error_json = resp.json()
             except ValueError:
                 error_json = resp.text
-            return Response({"detail": "Реквизиты не найдены. Попробуйте сделать запрос ещё раз, пожалуйста", "errors": error_json}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {"detail": "Реквизиты не найдены. Попробуйте сделать запрос ещё раз, пожалуйста", "errors": error_json},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         try:
             resp_json = resp.json()
