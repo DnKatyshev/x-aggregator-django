@@ -164,7 +164,6 @@ def test_balance_operations_on_dispute_to_complete_with_sum_more_than_og(user, s
     assert balance_operations[6].type == BalanceOperation.Type.BALANCE_FREEZE
     assert balance_operations[6].user == second_user
     assert balance_operations[6].sum == round4(diff)
-    print(order.trader.frozen_balance)
     assert balance_operations[6].amount_before == round4(og_frozen_balance - diff)
     assert balance_operations[6].amount_after == round4(og_frozen_balance)
 

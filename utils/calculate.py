@@ -131,7 +131,6 @@ class CalcCourse:
             course_dict = old_course
         else:
             course_dict = SMIService().get_course(symbol=symbol, stock_market=stock_market)[0]
-            print(course_dict)
         if not course_dict:
             logger.warning(f"Не удалось получить курс {direction.symbol} в бирже {stock_market}")
             raise
