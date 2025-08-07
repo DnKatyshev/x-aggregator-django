@@ -1,17 +1,17 @@
 import pyotp
-from urllib.parse import urljoin
 from http import HTTPStatus
 import httpx
 
 from django.utils import timezone
 from datetime import timedelta
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_datamap, register_trader
 from config.settings import PAYMATRIX_OTP_TOKEN, PAYMATRIX_SSO_LOGIN
 from FinanceApp.models import Orders
-from TraderApp.models import Trader, TraderBanks
+from TraderApp.models import TraderBanks
 from MainApp.utils import is_phone_number
 
-
+@register_trader("Paymatrix")
 class Paymatrix:
     PAYMENT_METHOD_MAPPING = {
         "sbp": "SBP",
@@ -156,6 +156,7 @@ class Paymatrix:
         ]
 
 
+@register_datamap("Paymatrix")
 class PaymatrixDataMap(DataMap):
     STATUS_MAPPING = {
         "opened": Orders.Status.PENDING,
@@ -184,28 +185,27 @@ class PaymatrixDataMap(DataMap):
     у остальных и так по названию понятно
     """
 
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("id", "")
 
-    def operation(self) -> str:
+    def _operation(self) -> str:
         return "in"
 
-    def payment_method(self) -> str:
-        print(self.raw.get("pan"), is_phone_number(self.raw.get("pan")))
+    def _payment_method(self) -> str:
         if is_phone_number(self.raw.get("pan")):
             return "sbp"
         return "card"
 
-    def status(self) -> str:
+    def _status(self) -> str:
         return self.STATUS_MAPPING.get(self.raw.get("status"), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         return self.raw.get("cost", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("base_rate_merch", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         banks = self.raw.get("support_banks", {})
         if banks is None:
             return ""
@@ -213,15 +213,11 @@ class PaymatrixDataMap(DataMap):
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         return self.raw.get("pan", "")
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         return self.raw.get("phone", "")
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         return self.raw.get("seller_name", "")
-
-    def validate_signature(self):
-        # нечего валидировать, у них нет сигнатуры
-        return True

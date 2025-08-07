@@ -1,14 +1,14 @@
 import json
 import re
-
 import httpx
 
 from TraderApp.integrations.basic import DataMap
+from TraderApp.integrations.registry import register_datamap, register_trader
 from config.settings import GOLDENPAY_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
-
+@register_trader("GoldenPay")
 class GoldenPay:
     PAYMENT_METHOD_MAPPING = {
         "card": "card",
@@ -88,6 +88,8 @@ class GoldenPay:
         ]
 
 
+@register_datamap("GoldenPay")
+
 class GoldenPayDataMap(DataMap):
     STATUS_MAPPING = {
         "confirmed": Orders.Status.COMPLETED,
@@ -102,41 +104,41 @@ class GoldenPayDataMap(DataMap):
         "worldwide": "",
     }
 
-    def id(self) -> str:
+    def _id(self) -> str:
         return self.raw.get("id", "")
 
-    def payment_method(self) -> str:
+    def _payment_method(self) -> str:
         pattern = re.compile(r"(?:\d{4} ?){4}")
         requisite = self.raw.get("requisite", {})
         number = requisite.get("number", "")
         return "card" if pattern.search(number) else "sbp"
 
-    def status(self) -> str:
+    def _status(self) -> str:
         return self.STATUS_MAPPING.get("pending", "") if self.new else self.STATUS_MAPPING.get(self.raw.get("status", ""), "")
 
-    def incoming_amount(self) -> float:
+    def _incoming_amount(self) -> float:
         return self.raw.get("amount", 0.0)
 
-    def outgoing_amount(self) -> float:
+    def _outgoing_amount(self) -> float:
         return self.raw.get("amount_by_currency", 0.0)
 
-    def rate(self) -> float:
+    def _rate(self) -> float:
         return self.raw.get("rate", 0.0)
 
-    def bank(self) -> str:
+    def _bank(self) -> str:
         requisite = self.raw.get("requisite", {})
         trader_bank = TraderBanks.objects.filter(trader__title="GoldenPay", code=requisite.get("bank")).first() if requisite.get("bank") else []
         goatx_bank = trader_bank.goatx_bank if trader_bank else ""
         return goatx_bank.code if goatx_bank else ""
 
-    def requisite_card(self) -> str:
+    def _requisite_card(self) -> str:
         requisite = self.raw.get("requisite", {})
-        return requisite.get("number", "") if self.payment_method() == "card" else ""
+        return requisite.get("number", "") if self.payment_method == "card" else ""
 
-    def requisite_phone(self) -> str:
+    def _requisite_phone(self) -> str:
         requisite = self.raw.get("requisite", {})
-        return requisite.get("number", "") if self.payment_method() == "sbp" else ""
+        return requisite.get("number", "") if self.payment_method == "sbp" else ""
 
-    def requisite_fio(self) -> str:
+    def _requisite_fio(self) -> str:
         requisite = self.raw.get("requisite", {})
         return requisite.get("holder_name", "")
