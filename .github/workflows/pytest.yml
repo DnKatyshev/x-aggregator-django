@@ -23,6 +23,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
+        cp important/.env.ci important/.env
 
     - name: Run pytest
       run: |
