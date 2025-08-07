@@ -9,6 +9,7 @@ from TraderApp.integrations.fireex import Fireex
 from TraderApp.integrations.goldenpay import GoldenPay
 from TraderApp.integrations.pandapay import PandaPay
 from TraderApp.integrations.payup import PayUp
+from TraderApp.integrations.registry import TRADER_REQUEST
 from TraderApp.integrations.sweets import Sweets
 from TraderApp.integrations.xpayments import XPayments
 from TraderApp.integrations.paymatrix import Paymatrix
@@ -19,24 +20,10 @@ logger = logging.getLogger(__name__)
 
 
 class MappingBanks:
-    def __init__(self):
-        self.partner_data = {
-            "PayUp": PayUp().get_banks(),
-            "XPayments": XPayments().get_banks(),
-            "Cryptopoly": Cryptopoly().get_banks(),
-            "Sweets": Sweets().get_banks(),
-            "GoldenPay": GoldenPay().get_banks(),
-            "PandaPay": PandaPay().get_banks(),
-            "Fireex": Fireex().get_banks(),
-            "BNPay": BNPay().get_banks(),
-            "Paymatrix": Paymatrix().get_banks(),
-            "AisPay": AisPay().get_banks(),
-        }
-
     def mapping(self):
         traders = Trader.objects.all()
         for trader in traders:
-            banks = self.partner_data.get(trader.title)
+            banks = TRADER_REQUEST.get(trader.title).get_banks()
             if not banks:
                 logger.warning(f"Нет данных банков для партнёра {trader.title}")
                 continue
