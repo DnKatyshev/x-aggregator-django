@@ -229,7 +229,7 @@ class WellbitCreateView(APIView):
         )
         req = created_order.requisite.card_number if clean_data.payment_method == "card" else created_order.requisite.phone_number
         response = request.data
-        response.update({"payment_credential": req, "payment_bank": merchant_bank.code})
+        response.update({"payment_credential": req, "payment_credential_owner": created_order.requisite.fio, "payment_bank": merchant_bank.code})
         signature = HeaderTokenAuthentication()._generate_hmac_signature_with_sorting(Wellbit().secret_key, response)
         headers = {"x-api-key": Wellbit().api_key, "x-api-token": signature}
         return Response(response, status=status.HTTP_200_OK, headers=headers)
