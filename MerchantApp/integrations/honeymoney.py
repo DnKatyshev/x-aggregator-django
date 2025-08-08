@@ -367,21 +367,21 @@ class HoneyMoneyView(APIView):
             case "card":
                 payload = {
                     "id": str(created_order.id),
-                    "cardNumber": created_order.requisite.card_number,
+                    "cardNumber": created_order.requisite.card_number.replace(" ", ""),
                     "owner": created_order.requisite.fio,
                     "bankName": merchant_bank.code,
                 }
             case "sbp":
                 payload = {
                     "id": str(created_order.id),
-                    "phoneNumber": created_order.requisite.phone_number,
+                    "phoneNumber": created_order.requisite.phone_number.replace(" ", "").replace("-", ""),
                     "owner": created_order.requisite.fio,
                     "bankName": merchant_bank.code,
                 }
             case "bank_account":
                 payload = {
                     "id": str(created_order.id),
-                    "accountNumber": created_order.requisite.phone_number,
+                    "accountNumber": created_order.requisite.phone_number.replace(" ", "").replace("-", ""),
                     "owner": created_order.requisite.fio,
                     "bankName": merchant_bank.code,
                 }
@@ -390,7 +390,7 @@ class HoneyMoneyView(APIView):
             case "cross-border":
                 payload = {
                     "id": str(created_order.id),
-                    "phoneNumber": created_order.requisite.phone_number,
+                    "phoneNumber": created_order.requisite.phone_number.replace(" ", "").replace("-", ""),
                     "owner": created_order.requisite.fio,
                     "bankName": merchant_bank.code,
                     "amount": 1003,

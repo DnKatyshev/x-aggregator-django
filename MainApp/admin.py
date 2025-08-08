@@ -16,7 +16,7 @@ class AssetsAdmin(admin.ModelAdmin):
 
     def logo_preview(self, obj):
         if obj.logo:
-            return mark_safe(f'<img src="{obj.logo.url}" style="max-height: 200px;" />')
+            return mark_safe(f'<img src="{obj.logo.url}" style="max-height: 32px;" />')
         return "Нет изображения"
 
     logo_preview.short_description = "Превью логотипа"
@@ -59,7 +59,7 @@ class BanksAdmin(admin.ModelAdmin):
 
     def logo_preview(self, obj):
         if obj.logo:
-            return mark_safe(f'<img src="{obj.logo.url}" style="max-height: 200px;" />')
+            return mark_safe(f'<img src="{obj.logo.url}" style="max-height: 32px;" />')
         return "Нет изображения"
 
     logo_preview.short_description = "Превью логотипа"
@@ -114,7 +114,7 @@ class StockMarketsAdmin(admin.ModelAdmin):
 
     def logo_preview(self, obj):
         if obj.logo:
-            return mark_safe(f'<img src="{obj.logo.url}" style="max-height: 200px;" />')
+            return mark_safe(f'<img src="{obj.logo.url}" style="max-height: 32px;" />')
         return "Нет изображения"
 
     logo_preview.short_description = "Превью логотипа"
