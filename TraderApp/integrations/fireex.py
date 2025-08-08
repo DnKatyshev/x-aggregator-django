@@ -13,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 @register_trader("Fireex")
-
 class Fireex:
     PAYMENT_METHOD_MAPPING = {
         "card": "any-bank",
