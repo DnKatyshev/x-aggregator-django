@@ -11,6 +11,7 @@ from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 from MainApp.utils import is_phone_number
 
+
 @register_trader("Paymatrix")
 class Paymatrix:
     PAYMENT_METHOD_MAPPING = {

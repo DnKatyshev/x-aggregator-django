@@ -9,6 +9,7 @@ from config.settings import ENV_TYPE, XPAYMENTS_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
+
 @register_trader("XPayments")
 class XPayments:
     PAYMENT_METHOD_MAPPING = {

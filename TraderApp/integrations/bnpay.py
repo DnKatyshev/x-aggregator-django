@@ -11,6 +11,7 @@ from TraderApp.models import TraderBanks
 
 logger = logging.getLogger(__name__)
 
+
 @register_trader("BNPay")
 class BNPay:
     def __init__(self, api_key=BNPAY_API_KEY, secret_key=BNPAY_SECRET):

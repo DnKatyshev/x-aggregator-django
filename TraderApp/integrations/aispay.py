@@ -239,8 +239,7 @@ class AisPay:
 
 @register_datamap("AisPay")
 class AisPayDataMap(DataMap):
-    STATUS_MAPPING = {"FAILED": Orders.Status.CANCELED, "PROCESSING": Orders.Status.PENDING,
-                      "SUCCESS": Orders.Status.COMPLETED}
+    STATUS_MAPPING = {"FAILED": Orders.Status.CANCELED, "PROCESSING": Orders.Status.PENDING, "SUCCESS": Orders.Status.COMPLETED}
     operation_type = {}
     PAYMENT_METHOD_MAPPING = {
         2: "card",
@@ -293,7 +292,6 @@ class AisPayDataMap(DataMap):
     def validate_signature(self):
         if not self.new:
             msg = json.dumps(self.raw, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-            generated_signature = hmac.new(key=AISPAY_SECRET.encode("utf-8"), msg=msg,
-                                           digestmod=hashlib.sha256).hexdigest()
+            generated_signature = hmac.new(key=AISPAY_SECRET.encode("utf-8"), msg=msg, digestmod=hashlib.sha256).hexdigest()
             return generated_signature == self.signature
         return True

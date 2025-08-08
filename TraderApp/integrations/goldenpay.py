@@ -8,6 +8,7 @@ from config.settings import GOLDENPAY_API_KEY
 from FinanceApp.models import Orders
 from TraderApp.models import TraderBanks
 
+
 @register_trader("GoldenPay")
 class GoldenPay:
     PAYMENT_METHOD_MAPPING = {
@@ -89,7 +90,6 @@ class GoldenPay:
 
 
 @register_datamap("GoldenPay")
-
 class GoldenPayDataMap(DataMap):
     STATUS_MAPPING = {
         "confirmed": Orders.Status.COMPLETED,
